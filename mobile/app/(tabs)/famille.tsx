@@ -151,12 +151,12 @@ export default function FamilleTab() {
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
           {LINKS.filter((l) => !isChild || !ADULT_ONLY.includes(l.label)).map(({ label, detail, href, Icon, tint }) => (
             <Pressable key={label} onPress={() => router.push(href)} accessibilityRole="button" accessibilityLabel={`${label}, ${detail}`} style={{ flexBasis: "47%", flexGrow: 1 }}>
-              <Card style={{ gap: 4, padding: space.md, minHeight: 92 }}>
+              <Card style={{ gap: 4, padding: space.md, minHeight: 92, alignItems: "center", justifyContent: "center" }}>
                 <Icon size={20} color={tint()} />
-                <Text size={14} weight="semibold" style={{ marginTop: space.xs }} numberOfLines={1}>
+                <Text size={14} weight="semibold" center style={{ marginTop: space.xs }} numberOfLines={1}>
                   {label}
                 </Text>
-                <Text size={11} tone="faint" numberOfLines={1}>
+                <Text size={11} tone="faint" center numberOfLines={1}>
                   {detail}
                 </Text>
               </Card>
