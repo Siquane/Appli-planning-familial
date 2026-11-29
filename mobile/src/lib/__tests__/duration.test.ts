@@ -5,12 +5,15 @@ describe("custom task duration", () => {
     expect(parseDuration("1", "15")).toBe(75);
     expect(parseDuration("", "40")).toBe(40);
     expect(parseDuration("2", "")).toBe(120);
+    // Une longue journée de travail.
+    expect(parseDuration("8", "40")).toBe(520);
+    expect(parseDuration("16", "")).toBe(960);
   });
 
   it("refuses what the server would refuse", () => {
     expect(parseDuration("", "")).toBeNull();
     expect(parseDuration("0", "3")).toBeNull();
-    expect(parseDuration("8", "30")).toBeNull();
+    expect(parseDuration("16", "30")).toBeNull();
     expect(parseDuration("1", "75")).toBeNull();
     expect(parseDuration("1,5", "")).toBeNull();
   });

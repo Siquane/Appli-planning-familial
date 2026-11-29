@@ -1,7 +1,7 @@
 // Custom task duration typed as hours + minutes (« Autre »). Same bounds as
-// the server: 5 min to 8 h.
+// the server: 5 min to 16 h (une longue journée de travail).
 export const MIN_DURATION = 5;
-export const MAX_DURATION = 480;
+export const MAX_DURATION = 960;
 
 /** Minutes from the two fields, or null if empty, not a number or out of bounds. */
 export function parseDuration(hours: string, minutes: string): number | null {

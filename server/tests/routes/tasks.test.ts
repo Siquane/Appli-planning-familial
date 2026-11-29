@@ -91,6 +91,15 @@ describe("tasks CRUD", () => {
     expect(res.status).toBe(400);
   });
 
+  it("accepts a long work day, up to 16 hours", async () => {
+    const { accessToken } = await signup(app);
+    const ok = await request(app).post("/tasks").set(authHeader(accessToken)).send({ ...baseTask, category: "Travail", duration: 520 });
+    expect(ok.status).toBe(201);
+    expect(ok.body.task.duration).toBe(520);
+    const tooLong = await request(app).post("/tasks").set(authHeader(accessToken)).send({ ...baseTask, duration: 961 });
+    expect(tooLong.status).toBe(400);
+  });
+
   it("isolates tasks between users", async () => {
     const userA = await signup(app, { email: "a@passerelle.test" });
     const userB = await signup(app, { email: "b@passerelle.test" });

@@ -54,7 +54,7 @@ const taskSchema = z.object({
   category: z.enum(["École", "Travail", "Maison", "Santé", "Loisirs"]),
   weekday: z.number().int().min(0).max(6),
   time: z.string().regex(/^\d{2}:\d{2}$/),
-  duration: z.number().int().min(5).max(480).default(30),
+  duration: z.number().int().min(5).max(960).default(30),
   priority: z.enum(["high", "medium", "low"]).default("medium"),
   deadlineWeekday: z.number().int().min(0).max(6).nullable().optional(),
   recurring: z.boolean().default(false),
