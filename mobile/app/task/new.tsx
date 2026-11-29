@@ -162,7 +162,7 @@ export default function TaskFormScreen() {
   if (!title.trim()) missing.push("un titre");
   // Création sur plusieurs jours : une heure par jour si l'interrupteur est activé.
   const times = resolveTimes(weekdays, time, perDayTimes, dayTimes);
-  if (customDuration && parseDuration(customFields.hours, customFields.minutes) === null) missing.push("une durée entre 5 min et 8 h");
+  if (customDuration && parseDuration(customFields.hours, customFields.minutes) === null) missing.push("une durée entre 5 min et 16 h");
   if (!autoPlacement && !allTimesValid(times)) missing.push("une heure valide (HH:MM)");
   const isValid = missing.length === 0;
   const [savingSeries, setSavingSeries] = useState(false);
@@ -310,7 +310,7 @@ export default function TaskFormScreen() {
           )}
           {customDuration && parseDuration(customFields.hours, customFields.minutes) === null && (
             <Text size={12} tone="danger" accessibilityLiveRegion="polite">
-              Entre 5 min et 8 h, minutes de 0 à 59.
+              Entre 5 min et 16 h, minutes de 0 à 59.
             </Text>
           )}
         </View>
