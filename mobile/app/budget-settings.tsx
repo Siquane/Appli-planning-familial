@@ -143,7 +143,7 @@ function CapRow({ category, label, limitCents }: { category: string; label: stri
         onChangeText={setText}
         onEndEditing={save}
         placeholder="Aucun"
-        placeholderTextColor={color.neutral600}
+        placeholderTextColor={color.neutral500}
         keyboardType="decimal-pad"
         style={[inputStyle, { width: 110, textAlign: "right" }]}
         accessibilityLabel={`Plafond ${label}`}
@@ -205,7 +205,7 @@ function AddCategory() {
         onChangeText={setName}
         onSubmitEditing={add}
         placeholder="Ex. Jardin, Bricolage…"
-        placeholderTextColor={color.neutral600}
+        placeholderTextColor={color.neutral500}
         style={[inputStyle, { flex: 1, paddingVertical: 9 }]}
       />
       <Button label="Ajouter" variant="secondary" onPress={add} disabled={!name.trim()} loading={create.isPending} />

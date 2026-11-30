@@ -7,12 +7,11 @@ import { router } from "expo-router";
 import { Text } from "../components/Text";
 import { Card } from "../components/Card";
 import { Button } from "../components/Button";
-import { CalendarIcon, ChartIcon, ChevronLeftIcon, DocumentIcon, ChevronRightIcon, PlusIcon, ProfileIcon, RecurringIcon, SparkleIcon, TargetIcon, WarningIcon } from "../components/icons";
+import { CalendarIcon, ChartIcon, ShareIcon, ChevronLeftIcon, DocumentIcon, ChevronRightIcon, PlusIcon, ProfileIcon, RecurringIcon, SparkleIcon, TargetIcon, WarningIcon } from "../components/icons";
 import { useDrifts, useExpenseCategories, useForecast, useMembers, useMonthlyBudget, usePlan, useSavingsGoals, useSplitGroups } from "../hooks/useApi";
 import { ProgressRing } from "../components/PlanningParts";
 import { useAuthStore } from "../state/authStore";
 import { mySide } from "../lib/splits";
-import { monthRing } from "../lib/money";
 import { budgetToCsv, categoryLabel, currentMonth, formatEuros, monthLabel, shiftMonth, shortDay } from "../lib/money";
 import { color, radius, space } from "../theme/tokens";
 import { budgetTrial, hasBudgetPack, trialNotice } from "../lib/premium";
@@ -41,11 +40,10 @@ export function MonthlyBudgetBody({ onOpenShared }: { onOpenShared?: () => void 
   const biggest = Math.max(0, ...byCategory.map((c) => c.totalCents));
   const isCurrent = month === currentMonth();
   const overCount = byCategory.filter((c) => c.limitCents !== null && c.totalCents > c.limitCents).length;
-  // L'anneau : la part des plafonds utilisée ; sans plafond, l'avancée du mois.
+  // L'anneau : la part des plafonds utilisée ; sans plafond, une invitation à en fixer un.
   const capped = byCategory.filter((c) => c.limitCents !== null);
   const capTotal = capped.reduce((n, c) => n + (c.limitCents ?? 0), 0);
   const cappedSpent = capped.reduce((n, c) => n + c.totalCents, 0);
-  const ring = monthRing(month, capTotal, cappedSpent);
   const { data: goals = [] } = useSavingsGoals(premium);
   const goal = goals.find((g) => g.savedCents < g.targetCents) ?? null;
   const user = useAuthStore((s) => s.user);
@@ -77,29 +75,42 @@ export function MonthlyBudgetBody({ onOpenShared }: { onOpenShared?: () => void 
         </View>
 
         <PrivateNote what="budget" />
-        {notice && (
+        {/* Fin d'essai proche : ça presse, l'avis reste en haut. L'offre d'essai, elle, passe en bas de page. */}
+        {notice && notice.kind === "ending" && (
           <Pressable onPress={() => router.push("/premium")} accessibilityLabel={notice.text}>
-            <Card style={{ gap: space.xs, borderWidth: notice.kind === "ending" ? 1 : 0, borderColor: color.accent400 }}>
+            <Card style={{ gap: space.xs, borderWidth: 1, borderColor: color.accent400 }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
                 <SparkleIcon size={18} color={color.accent400} />
-                <Text size={13} weight="medium" tone={notice.kind === "ending" ? "accent" : "text"} style={{ flex: 1 }}>
+                <Text size={13} weight="medium" tone="accent" style={{ flex: 1 }}>
                   {notice.text}
                 </Text>
               </View>
-              <MoreLink label={notice.kind === "offer" ? "Essayer maintenant" : "Voir Budget+"} />
+              <MoreLink label="Voir Budget+" />
             </Card>
           </Pressable>
         )}
 
-        <Card style={{ flexDirection: "row", alignItems: "center", gap: space.lg, padding: space.md, borderWidth: 1, borderColor: color.pillar3 + "40" }}>
-          <ProgressRing done={ring.done} total={ring.total} size={76} stroke={7} tint={overCount > 0 ? color.danger : color.pillar3}>
-            <Text heading weight="semibold" size={14}>
-              {ring.percent} %
-            </Text>
-            <Text size={9} tone="faint">
-              {ring.caption}
-            </Text>
-          </ProgressRing>
+        <Card bracket style={{ flexDirection: "row", alignItems: "center", gap: space.lg, padding: space.md, borderWidth: 1, borderColor: color.pillar3 + "40" }}>
+          {capTotal > 0 ? (
+            <ProgressRing done={cappedSpent} total={capTotal} size={76} stroke={7} tint={overCount > 0 ? color.danger : color.pillar3}>
+              <Text heading weight="semibold" size={14}>
+                {Math.round((cappedSpent / capTotal) * 100)} %
+              </Text>
+              <Text size={9} tone="faint">
+                des plafonds
+              </Text>
+            </ProgressRing>
+          ) : (
+            // Sans plafond, un pourcentage se lirait « budget épuisé » : l'anneau invite plutôt à en fixer un.
+            <Pressable onPress={() => router.push("/budget-settings")} accessibilityRole="button" accessibilityLabel="Fixer un plafond pour le mois">
+              <View style={{ width: 76, height: 76, borderRadius: 38, borderWidth: 2, borderStyle: "dashed", borderColor: color.pillar3, alignItems: "center", justifyContent: "center", gap: 2 }}>
+                <PlusIcon size={16} color={color.pillar3} />
+                <Text size={10} weight="semibold" center style={{ color: color.pillar3, lineHeight: 12 }}>
+                  {"Fixe un\nplafond"}
+                </Text>
+              </View>
+            </Pressable>
+          )}
           <View style={{ flex: 1, gap: 2 }}>
             <Text size={12} tone="faint">
               Total du mois · {expenses.length} dépense{expenses.length !== 1 ? "s" : ""}
@@ -259,57 +270,29 @@ export function MonthlyBudgetBody({ onOpenShared }: { onOpenShared?: () => void 
           </View>
         )}
 
-        <View style={{ flexDirection: "row", gap: space.sm }}>
-          <Button
-            label="Bilan & export"
-            icon={<ChartIcon size={17} color={color.pillar3} />}
-            trailing={premium ? undefined : <SparkleIcon size={14} color={color.accent400} />}
-            variant="secondary"
-            style={{ flex: 1 }}
-            onPress={() => router.push("/budget-report")}
-          />
-          <Button
-            label="Épargne"
-            icon={<TargetIcon size={17} color={color.pillar3} />}
-            trailing={premium ? undefined : <SparkleIcon size={14} color={color.accent400} />}
-            variant="secondary"
-            style={{ flex: 1 }}
-            onPress={() => router.push("/savings")}
-          />
+        {/* Les outils tiennent sur une rangée d'icônes : visibles d'un coup d'œil sans prendre la moitié de l'écran. */}
+        <View style={{ flexDirection: "row", gap: space.xs }} accessibilityRole="toolbar">
+          <ToolTile label="Bilan" Icon={ChartIcon} paid={!premium} onPress={() => router.push("/budget-report")} />
+          <ToolTile label="Épargne" Icon={TargetIcon} paid={!premium} onPress={() => router.push("/savings")} />
+          <ToolTile label="Calendrier" a11y="Calendrier des prélèvements" Icon={CalendarIcon} paid={!premium} onPress={() => router.push(`/debits?month=${month}`)} />
+          <ToolTile label="Relevé" a11y="Importer un relevé" Icon={DocumentIcon} paid={!premium} onPress={() => router.push("/statement-import")} />
+          {expenses.length > 0 && (
+            <ToolTile
+              label="Tableur"
+              a11y="Exporter le mois en tableur"
+              Icon={ShareIcon}
+              onPress={() => {
+                const csv = budgetToCsv(
+                  expenses,
+                  (c) => categoryLabel(options, c),
+                  (id) => members.find((m) => m.id === id)?.name ?? "",
+                );
+                Share.share({ title: `Budget ${monthLabel(month)}`, message: csv }).catch(() => {});
+              }}
+            />
+          )}
         </View>
-        <Button
-          label="Calendrier des prélèvements"
-          icon={<CalendarIcon size={17} color={color.pillar3} />}
-          trailing={premium ? undefined : <SparkleIcon size={14} color={color.accent400} />}
-          variant="secondary"
-          block
-          onPress={() => router.push(`/debits?month=${month}`)}
-        />
-        <Button
-          label="Importer un relevé"
-          icon={<DocumentIcon size={18} color={color.pillar3} />}
-          trailing={premium ? undefined : <SparkleIcon size={14} color={color.accent400} />}
-          variant="secondary"
-          block
-          needsNetwork
-          onPress={() => router.push("/statement-import")}
-        />
 
-        {expenses.length > 0 && (
-          <Button
-            label="Exporter le mois (tableur)"
-            variant="ghost"
-            block
-            onPress={() => {
-              const csv = budgetToCsv(
-                expenses,
-                (c) => categoryLabel(options, c),
-                (id) => members.find((m) => m.id === id)?.name ?? "",
-              );
-              Share.share({ title: `Budget ${monthLabel(month)}`, message: csv }).catch(() => {});
-            }}
-          />
-        )}
 
         {!isLoading && expenses.length === 0 && (
           <Card>
@@ -348,6 +331,19 @@ export function MonthlyBudgetBody({ onOpenShared }: { onOpenShared?: () => void 
             })}
           </View>
         )}
+        {notice && notice.kind !== "ending" && (
+          <Pressable onPress={() => router.push("/premium")} accessibilityLabel={notice.text}>
+            <Card style={{ gap: space.xs }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+                <SparkleIcon size={18} color={color.accent400} />
+                <Text size={13} weight="medium" style={{ flex: 1 }}>
+                  {notice.text}
+                </Text>
+              </View>
+              <MoreLink label={notice.kind === "offer" ? "Essayer maintenant" : "Voir Budget+"} />
+            </Card>
+          </Pressable>
+        )}
       </View>
   );
 }
@@ -368,4 +364,28 @@ function MonthArrow({ onPress, label, children }: { onPress: () => void; label: 
 /** A forecast is an estimate: show whole tens of euros. */
 function roundEuros(cents: number) {
   return Math.round(cents / 1000) * 1000;
+}
+
+/** Un outil Budget(+) : icône et nom court, l'étincelle marque une fonction payante. */
+function ToolTile({ label, a11y, Icon, paid, onPress }: { label: string; a11y?: string; Icon: (p: { size?: number; color?: string }) => React.ReactNode; paid?: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${a11y ?? label}${paid ? ", avec Budget+" : ""}`}
+      style={({ pressed }) => ({ flex: 1, alignItems: "center", gap: 6, paddingVertical: space.sm, borderRadius: radius.md, borderWidth: 1, borderColor: color.divider, backgroundColor: pressed ? color.pressed : "transparent" })}
+    >
+      <View>
+        <Icon size={20} color={color.pillar3} />
+        {paid && (
+          <View style={{ position: "absolute", top: -6, right: -10 }}>
+            <SparkleIcon size={11} color={color.accent400} />
+          </View>
+        )}
+      </View>
+      <Text size={11} weight="medium" center numberOfLines={1}>
+        {label}
+      </Text>
+    </Pressable>
+  );
 }

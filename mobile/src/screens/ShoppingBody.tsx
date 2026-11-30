@@ -4,7 +4,7 @@ import { TextInput, View } from "react-native";
 import { Text, scaled } from "../components/Text";
 import { Card } from "../components/Card";
 import { Button } from "../components/Button";
-import { CheckIcon, CloseIcon } from "../components/icons";
+import { CheckIcon, CloseIcon, PlusIcon } from "../components/icons";
 import { useAddShoppingItem, useClearCheckedShopping, useDeleteShoppingItem, useShoppingFromMenu, useShoppingList, useToggleShoppingItem } from "../hooks/useApi";
 import { useToastStore } from "../state/toastStore";
 import { fromMenuMessage } from "../lib/shopping";
@@ -57,9 +57,11 @@ export function ShoppingBody() {
           returnKeyType="done"
           placeholder="Ajouter un article…"
           accessibilityLabel="Article à ajouter à la liste"
-          placeholderTextColor={color.neutral600}
+          placeholderTextColor={color.neutral500}
           style={{
             flex: 1,
+            // Sans minWidth 0, le champ garde sa largeur « naturelle » et pousse « Ajouter » hors de l'écran.
+            minWidth: 0,
             color: color.text,
             fontFamily: font.body,
             fontSize: scaled(15),
@@ -74,7 +76,19 @@ export function ShoppingBody() {
         <Button label="Ajouter" variant="secondary" onPress={onAdd} disabled={!label.trim()} loading={add.isPending} />
       </View>
 
-      <Button label={`Ajouter les ingrédients du menu ${menuOfWeek(weekTitle(week))}`} variant="ghost" block onPress={onFromMenu} loading={fromMenu.isPending} />
+      {/* Raccourci discret : une ligne, à gauche, sous le champ (il ne doit pas peser plus que la liste). */}
+      <Pressable
+        onPress={fromMenu.isPending ? undefined : onFromMenu}
+        accessibilityRole="button"
+        accessibilityState={{ busy: fromMenu.isPending }}
+        hitSlop={8}
+        style={{ flexDirection: "row", alignItems: "center", gap: space.xs, alignSelf: "flex-start", paddingVertical: space.xs }}
+      >
+        <PlusIcon size={14} color={color.accent} />
+        <Text size={14} weight="medium" tone="accent" numberOfLines={1}>
+          {fromMenu.isPending ? "Ajout des ingrédients…" : `Ingrédients du menu ${menuOfWeek(weekTitle(week))}`}
+        </Text>
+      </Pressable>
 
       {!isLoading && items.length === 0 && (
         <Card>

@@ -21,7 +21,7 @@ import type { Meal, MealType, Recipe, Weekday } from "../api/types";
 const MEAL_TYPES: { type: MealType; short: string; label: string }[] = [
   { type: "petit-déjeuner", short: "Matin", label: "Petit-déjeuner" },
   { type: "déjeuner", short: "Midi", label: "Déjeuner" },
-  { type: "goûter", short: "16 h", label: "Goûter" },
+  { type: "goûter", short: "Après-midi", label: "Goûter" },
   { type: "dîner", short: "Soir", label: "Dîner" },
 ];
 
@@ -65,7 +65,7 @@ export function MealsBody({ onOpenShopping }: { onOpenShopping?: () => void }) {
         accessibilityRole="button"
         accessibilityLabel={dinner.label ? `${isToday ? "Ce soir" : WEEKDAYS_FULL[selected] + " soir"} : ${dinner.label}` : "Dîner pas encore prévu, l'ajouter"}
       >
-        <Card style={{ flexDirection: "row", alignItems: "center", gap: space.md, padding: space.md, borderWidth: 1, borderColor: tint() + "40", backgroundColor: color.surface }}>
+        <Card bracket style={{ flexDirection: "row", alignItems: "center", gap: space.md, padding: space.md, borderWidth: 1, borderColor: tint() + "40", backgroundColor: color.surface }}>
           <View style={{ width: 56, height: 56, borderRadius: radius.lg, backgroundColor: tint() + "29", alignItems: "center", justifyContent: "center" }}>
             <MealIcon size={28} color={tint()} />
           </View>
@@ -104,6 +104,16 @@ export function MealsBody({ onOpenShopping }: { onOpenShopping?: () => void }) {
         )}
       </View>
 
+      {/* Semaine vide : la proposition de menus passe avant les créneaux, au lieu d'attendre sous la ligne de flottaison. */}
+      {empty && (
+        <View style={{ gap: space.xs }}>
+          <Button label="Proposer les menus de la semaine" icon={<SparkleIcon size={18} color={color.onGradient} />} variant="primary" block onPress={() => router.push("/meal/plan")} />
+          <Text size={13} tone="muted" center>
+            Passerelle évite les plats des deux semaines d'avant et d'après.
+          </Text>
+        </View>
+      )}
+
       <View style={{ gap: space.sm }}>
         {MEAL_TYPES.map(({ type, short, label: typeLabel }) => {
           const { label } = find(type);
@@ -113,7 +123,6 @@ export function MealsBody({ onOpenShopping }: { onOpenShopping?: () => void }) {
             <Pressable key={type} onPress={() => router.push(editHref(type))} accessibilityRole="button" accessibilityLabel={`${typeLabel} : ${label ?? (atCanteen ? "cantine" : "ajouter un repas")}`}>
               <Card
                 row
-                bracket={!highlight}
                 style={{
                   alignItems: "center",
                   gap: space.md,
@@ -123,7 +132,7 @@ export function MealsBody({ onOpenShopping }: { onOpenShopping?: () => void }) {
                   ...(highlight ? { borderWidth: 1.5, borderColor: tint(), boxShadow: `0 0 18px ${tint()}40` } : null),
                 }}
               >
-                <Text mono size={12} style={{ width: 52, color: highlight ? tint() : color.neutral400 }}>
+                <Text size={12} style={{ width: 72, color: highlight ? tint() : color.neutral400 }}>
                   {short}
                 </Text>
                 <View style={{ flex: 1, gap: 4 }}>
@@ -171,17 +180,8 @@ export function MealsBody({ onOpenShopping }: { onOpenShopping?: () => void }) {
         </Pressable>
       )}
 
-      <Button
-        label={empty ? "Proposer les menus de la semaine" : "Générer les menus de la semaine"}
-        icon={<SparkleIcon size={18} color={color.onGradient} />}
-        variant="primary"
-        block
-        onPress={() => router.push("/meal/plan")}
-      />
-      {empty && (
-        <Text size={13} tone="muted" center>
-          Passerelle évite les plats des deux semaines d'avant et d'après.
-        </Text>
+      {!empty && (
+        <Button label="Générer les menus de la semaine" icon={<SparkleIcon size={18} color={color.onGradient} />} variant="primary" block onPress={() => router.push("/meal/plan")} />
       )}
     </View>
   );

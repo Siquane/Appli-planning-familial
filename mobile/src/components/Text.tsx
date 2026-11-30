@@ -39,7 +39,10 @@ export function Text({ size = TYPE.body, weight = "regular", tone = "text", mono
     // Airier lines for reading text, tighter for titles.
     lineHeight: Math.round(scaled(size) * (heading ? 1.25 : 1.4)),
     color: toneColor[tone],
-    fontFamily: mono ? font.mono : heading ? (weight === "semibold" ? font.headingSemibold : font.heading) : weightFont[weight],
+    // `mono` (heures, durées, montants) : Inter avec des chiffres de même largeur. Les colonnes restent
+    // alignées sans sortir de la charte (Space Grotesk + Inter), contrairement à la police à chasse fixe du téléphone.
+    fontFamily: heading && !mono ? (weight === "semibold" ? font.headingSemibold : font.heading) : weightFont[weight],
+    fontVariant: mono ? ["tabular-nums"] : undefined,
     textAlign: center ? "center" : undefined,
   };
   // The phone's text size setting is honoured, up to 1.4×, so screens don't overflow.

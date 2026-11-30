@@ -62,7 +62,7 @@ export function MemberBubbles({ bubbles, selectedId, onSelect, all }: { bubbles:
       onPress={onPress}
       accessibilityRole="tab"
       accessibilityState={{ selected }}
-      accessibilityLabel={`${label}, ${sub.replace("/", " sur ")}`}
+      accessibilityLabel={`${label}, ${sub.replace("/", " sur ")} à cocher`}
       style={{ alignItems: "center", gap: 3, width: 58 }}
     >
       {ring}
@@ -126,11 +126,17 @@ export function PlanningHero({
   lines: { kind: "meal" | "budget" | "stars" | "plain"; text: string; danger?: boolean; onPress?: () => void }[];
 }) {
   return (
-    <Card style={{ flexDirection: "row", alignItems: "center", gap: space.lg, paddingVertical: space.md, paddingHorizontal: space.md, borderWidth: 1, borderColor: (tint ?? color.accent) + "40" }}>
+    <Card bracket style={{ flexDirection: "row", alignItems: "center", gap: space.lg, paddingVertical: space.md, paddingHorizontal: space.md, borderWidth: 1, borderColor: (tint ?? color.accent) + "40" }}>
       <ProgressRing done={done} total={total} size={70} stroke={7} tint={tint}>
-        <Text heading weight="semibold" size={17} accessibilityLabel={`${done} sur ${total}`}>
-          {done}/{total}
-        </Text>
+        {/* École et Travail ne se cochent pas : l'anneau ne compte que les tâches à cocher, et le dit. */}
+        <View accessible accessibilityLabel={`${done} tâche${done > 1 ? "s" : ""} faite${done > 1 ? "s" : ""} sur ${total} à cocher`} style={{ alignItems: "center" }}>
+          <Text heading weight="semibold" size={17}>
+            {done}/{total}
+          </Text>
+          <Text size={9} tone="faint">
+            à cocher
+          </Text>
+        </View>
       </ProgressRing>
       <View style={{ flex: 1, gap: 4 }}>
         <Text heading weight="semibold" size={16}>

@@ -193,8 +193,9 @@ export const ProfileIcon = makeIcon(
 // Feuille de note à coin corné.
 export const NoteIcon = makeIcon(
   [
-    { kind: "path", d: "M6 3.5h9l4 4V19a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19V5a1.5 1.5 0 0 1 1-1.5z", tint: true },
-    { kind: "path", d: "M15 3.5V8h4M8.5 11.5h7M8.5 15h5" },
+    // Un pense-bête au coin replié (le document, lui, est une page avec un onglet).
+    { kind: "path", d: "M6.5 4h11A1.5 1.5 0 0 1 19 5.5V14l-6 6H6.5A1.5 1.5 0 0 1 5 18.5v-13A1.5 1.5 0 0 1 6.5 4z", tint: true },
+    { kind: "path", d: "M13 20v-4.5a1.5 1.5 0 0 1 1.5-1.5H19M8.5 8.5h7M8.5 11.5h4" },
   ],
   16,
 );
@@ -367,3 +368,59 @@ export function BulletIcon({ size = 8, color = "currentColor" }: IconProps) {
     </Svg>
   );
 }
+
+// « Toutes les tâches » : une liste à puces.
+export const ListIcon = makeIcon(
+  [
+  { kind: "dot", cx: 5.5, cy: 7, r: 1.2 },
+  { kind: "dot", cx: 5.5, cy: 12, r: 1.2 },
+  { kind: "dot", cx: 5.5, cy: 17, r: 1.2 },
+  { kind: "path", d: "M9.5 7h9M9.5 12h9M9.5 17h9" },
+  ],
+  16,
+);
+
+// Sorties & idées : un soleil.
+export const SunIcon = makeIcon(
+  [
+  { kind: "ring", cx: 12, cy: 12, r: 4, tint: true },
+  { kind: "path", d: "M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4" },
+  ],
+  16,
+);
+
+// Dépense partagée : deux pièces qui se partagent.
+export const SplitIcon = makeIcon(
+  [
+  { kind: "ring", cx: 9, cy: 12, r: 5, tint: true },
+  { kind: "ring", cx: 15, cy: 12, r: 5 },
+  ],
+  16,
+);
+
+// Partager : un lien.
+export const LinkIcon = makeIcon(
+  [
+  { kind: "path", d: "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.2 1.2" },
+  { kind: "path", d: "M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.2-1.2" },
+  ],
+  16,
+);
+
+// Accès à l'appli : un téléphone.
+export const PhoneIcon = makeIcon(
+  [
+  { kind: "path", d: "M8.5 3h7A1.5 1.5 0 0 1 17 4.5v15a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 19.5v-15A1.5 1.5 0 0 1 8.5 3z", tint: true },
+  { kind: "path", d: "M10.5 18h3" },
+  ],
+  16,
+);
+
+// Exporter / envoyer : une flèche qui sort d'une boîte.
+export const ShareIcon = makeIcon(
+  [
+  { kind: "path", d: "M8 10H6.5A1.5 1.5 0 0 0 5 11.5v7A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5v-7a1.5 1.5 0 0 0-1.5-1.5H16", tint: true },
+  { kind: "path", d: "M12 14V3.5M8.5 7L12 3.5 15.5 7" },
+  ],
+  16,
+);

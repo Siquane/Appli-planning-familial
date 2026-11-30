@@ -61,13 +61,14 @@ export default function BudgetScreen() {
         <MonthlyBudgetBody onOpenShared={isChild ? undefined : () => setPart("partages")} />
       ) : (
         <>
-      <Button label="Nouveau groupe" variant="primary" block icon={<PlusIcon size={16} color={color.bg} />} onPress={() => router.push("/comptes/new")} />
-
-      {kids.length > 0 && <AdvancesCard kids={kids} />}
-
+      {/* Liste vide : on explique d'abord, le bouton vient ensuite. */}
       {!isLoading && groups.length === 0 ? (
         <EmptyState title="Qui doit combien à qui ?" detail="Crée un groupe (les frais des enfants avec l'autre parent, des vacances entre amis…). Note qui a payé quoi, Passerelle fait les comptes." />
       ) : null}
+
+      <Button label="Nouveau groupe" variant="primary" block icon={<PlusIcon size={16} color={color.bg} />} onPress={() => router.push("/comptes/new")} />
+
+      {kids.length > 0 && <AdvancesCard kids={kids} />}
 
       <View style={{ gap: space.sm }}>
         {active.map((g) => (

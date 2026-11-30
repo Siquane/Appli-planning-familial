@@ -16,7 +16,7 @@ import { TabHeader } from "../../src/components/PageHeader";
 import { MemberBubbles, NowLine, PlanningHero, starsLine } from "../../src/components/PlanningParts";
 import { CervelleQuizCard } from "../../src/components/CervelleQuizCard";
 import { Cascade, SlideIn, useDirection } from "../../src/components/motion";
-import { ChevronRightIcon, RecurringIcon, ReshuffleIcon, GiftIcon, PartyIcon } from "../../src/components/icons";
+import { ChevronRightIcon, ListIcon, ReshuffleIcon, GiftIcon, PartyIcon, SunIcon } from "../../src/components/icons";
 import { shiftWeek, shortDate, tasksOn } from "../../src/lib/appointments";
 import { useMeals, useMembers, useMonthlyBudget, useRecipes, useTaskDone, useTasks, useToggleTaskDone } from "../../src/hooks/useApi";
 import { cheerLine, memberColor, memberProgress, nextTask, nowLineIndex, starsToWin, untilLabel } from "../../src/lib/planningView";
@@ -59,6 +59,8 @@ export default function HomeScreen() {
   const filterCategories = usePlanningFilterStore((s) => s.categories);
   const setFilterCategories = usePlanningFilterStore((s) => s.setCategories);
   const activeCategories = filterCategories.filter((c) => (TASK_CATEGORIES as string[]).includes(c));
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filtersShown = filtersOpen || activeCategories.length > 0;
   const hydrateFilter = usePlanningFilterStore((s) => s.hydrate);
   useEffect(() => {
     hydrateFilter();
@@ -179,12 +181,6 @@ export default function HomeScreen() {
       <View style={{ gap: space.sm }}>
         <WeekNav week={week} current={currentWeek} onPrev={() => goToWeek(weekOffset - 1)} onNext={() => goToWeek(weekOffset + 1)} />
         <WeekStrip selected={selected} onSelect={setSelected} today={isCurrentWeek ? today : null} week={week} />
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.xs }}>
-          <Chip label="Toutes" selected={activeCategories.length === 0} onPress={() => setFilterCategories([])} size="sm" />
-          {TASK_CATEGORIES.map((c) => (
-            <Chip key={c} label={c} selected={activeCategories.includes(c)} onPress={() => setFilterCategories(toggleMember(activeCategories, c, TASK_CATEGORIES))} size="sm" />
-          ))}
-        </ScrollView>
         {!isCurrentWeek && (
           <Pressable onPress={() => goToWeek(0)} accessibilityRole="button" style={{ alignSelf: "center", paddingVertical: space.xs }}>
             <Text size={13} tone="accent">
@@ -199,12 +195,34 @@ export default function HomeScreen() {
           <Text heading weight="semibold" size={16}>
             {selectedMember && !isChild ? `${WEEKDAYS_FULL[selected]} ${de(selectedMember.name)}` : `${WEEKDAYS_FULL[selected]} ${shortDate(day)}`}
           </Text>
-          {dayTasks.length > 0 && (
-            <Text size={12} tone="faint">
-              {dayTasks.length} tâche{dayTasks.length > 1 ? "s" : ""}
-            </Text>
-          )}
+          <View style={{ flexDirection: "row", alignItems: "baseline", gap: space.sm }}>
+            {dayTasks.length > 0 && (
+              <Text size={12} tone="faint">
+                {dayTasks.length} tâche{dayTasks.length > 1 ? "s" : ""}
+              </Text>
+            )}
+            {/* Les catégories restent repliées derrière « Filtrer » : les tâches remontent dans l'écran. */}
+            <Pressable
+              onPress={() => setFiltersOpen(!filtersShown)}
+              hitSlop={12}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: filtersShown }}
+              accessibilityLabel={activeCategories.length > 0 ? `Filtrer par catégorie, ${activeCategories.join(", ")}` : "Filtrer par catégorie"}
+            >
+              <Text size={13} weight="medium" tone="accent">
+                {activeCategories.length > 0 ? `Filtre : ${activeCategories.join(", ")}` : "Filtrer"}
+              </Text>
+            </Pressable>
+          </View>
         </View>
+        {filtersShown && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.xs }}>
+            <Chip label="Toutes" selected={activeCategories.length === 0} onPress={() => setFilterCategories([])} size="sm" />
+            {TASK_CATEGORIES.map((c) => (
+              <Chip key={c} label={c} selected={activeCategories.includes(c)} onPress={() => setFilterCategories(toggleMember(activeCategories, c, TASK_CATEGORIES))} size="sm" />
+            ))}
+          </ScrollView>
+        )}
         {!isLoading && dayTasks.length === 0 && (
           <Card>
             <EmptyState title="Journée libre" detail="Rien de prévu ce jour-là. Profites-en, ou ajoute une tâche avec le « + »." />
@@ -228,7 +246,7 @@ export default function HomeScreen() {
 
       <Pressable onPress={() => router.push("/tasks")} accessibilityRole="button">
         <Card row style={{ alignItems: "center" }}>
-          <RecurringIcon size={16} color={color.accent400} />
+          <ListIcon size={16} color={color.accent400} />
           <Text size={15} weight="medium" style={{ flex: 1, marginLeft: space.sm }}>
             Toutes les tâches
           </Text>
@@ -242,7 +260,7 @@ export default function HomeScreen() {
       {!isChild ? (
         <Pressable onPress={() => router.push("/sorties")} accessibilityRole="button">
           <Card row style={{ alignItems: "center" }}>
-            <Text size={16}>🌤️</Text>
+            <SunIcon size={16} color={color.amber} />
             <Text size={15} weight="medium" style={{ flex: 1, marginLeft: space.sm }}>
               Sorties & idées
             </Text>
