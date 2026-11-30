@@ -5,6 +5,7 @@ import { Screen } from "../../src/components/Screen";
 import { Text } from "../../src/components/Text";
 import { TextField } from "../../src/components/TextField";
 import { Button } from "../../src/components/Button";
+import { PasserelleArch } from "../../src/components/Brand";
 import { useAuthStore } from "../../src/state/authStore";
 import { useSlowHint } from "../../src/hooks/useSlowHint";
 import { color, space } from "../../src/theme/tokens";
@@ -34,6 +35,10 @@ export default function LoginScreen() {
   return (
     <Screen keyboard style={{ justifyContent: "center", gap: space.lg }}>
       <View style={{ gap: space.xs }}>
+        {/* Première impression : l'arche aux 4 anneaux au-dessus du nom. */}
+        <View style={{ marginBottom: space.sm }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <PasserelleArch width={88} />
+        </View>
         <Text heading weight="semibold" size={28}>
           Passerelle
         </Text>

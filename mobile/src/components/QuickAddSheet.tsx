@@ -3,20 +3,22 @@ import { router, type Href } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Text } from "./Text";
 import { useIsChildAccount } from "../state/authStore";
-import { BookIcon, CalendarIcon, ClockIcon, DocumentIcon, MealIcon, NoteIcon, WalletIcon } from "./icons";
+import { BookIcon, CalendarIcon, ClockIcon, DocumentIcon, MealIcon, NoteIcon, SplitIcon, WalletIcon } from "./icons";
 import { color, radius, space } from "../theme/tokens";
 
-type Item = { label: string; hint: string; href: Href; Icon: (p: { size: number; color: string }) => React.JSX.Element };
+type Item = { label: string; hint: string; href: Href; Icon: (p: { size: number; color: string }) => React.JSX.Element; tint: () => string };
 
+// Rangés dans l'ordre des onglets, chacun à la couleur de son anneau :
+// Planning (cyan), Repas (bleu), Budget (indigo), Famille (violet).
 export const QUICK_ADD_ITEMS: Item[] = [
-  { label: "Tâche", hint: "Planning de la famille", href: "/task/new", Icon: CalendarIcon },
-  { label: "Rendez-vous", hint: "À une date précise", href: "/task/new?kind=appointment", Icon: ClockIcon },
-  { label: "Dépense du mois", hint: "Mon budget", href: "/expense/new", Icon: WalletIcon },
-  { label: "Dépense partagée", hint: "Avec l'autre parent, des amis…", href: "/comptes/expense", Icon: WalletIcon },
-  { label: "Document", hint: "Ordonnance, assurance…", href: "/document/new", Icon: DocumentIcon },
-  { label: "Recette", hint: "Livre de recettes", href: "/recipe/new", Icon: BookIcon },
-  { label: "Repas", hint: "Menu de la semaine", href: "/repas", Icon: MealIcon },
-  { label: "Note", hint: "Pour la famille ou pour toi", href: "/note/new", Icon: NoteIcon },
+  { label: "Tâche", hint: "Planning de la famille", href: "/task/new", Icon: CalendarIcon, tint: () => color.pillar1 },
+  { label: "Rendez-vous", hint: "À une date précise", href: "/task/new?kind=appointment", Icon: ClockIcon, tint: () => color.pillar1 },
+  { label: "Repas", hint: "Menu de la semaine", href: "/repas", Icon: MealIcon, tint: () => color.pillar2 },
+  { label: "Recette", hint: "Livre de recettes", href: "/recipe/new", Icon: BookIcon, tint: () => color.pillar2 },
+  { label: "Dépense du mois", hint: "Mon budget", href: "/expense/new", Icon: WalletIcon, tint: () => color.pillar3 },
+  { label: "Dépense partagée", hint: "Avec l'autre parent, des amis…", href: "/comptes/expense", Icon: SplitIcon, tint: () => color.pillar3 },
+  { label: "Document", hint: "Ordonnance, assurance…", href: "/document/new", Icon: DocumentIcon, tint: () => color.pillar4 },
+  { label: "Note", hint: "Pour la famille ou pour toi", href: "/note/new", Icon: NoteIcon, tint: () => color.pillar4 },
 ];
 
 // Opened by the central « + » of the tab bar: one tap to reach any "add" form.
@@ -50,7 +52,7 @@ export function QuickAddSheet({ visible, onClose }: { visible: boolean; onClose:
           <Text heading weight="semibold" size={17} style={{ marginBottom: space.sm }}>
             Ajouter
           </Text>
-          {QUICK_ADD_ITEMS.filter((i) => !isChild || !CHILD_HIDDEN.includes(i.label)).map(({ label, hint, href, Icon }) => (
+          {QUICK_ADD_ITEMS.filter((i) => !isChild || !CHILD_HIDDEN.includes(i.label)).map(({ label, hint, href, Icon, tint }) => (
             <Pressable
               key={label}
               onPress={() => go(href)}
@@ -66,8 +68,8 @@ export function QuickAddSheet({ visible, onClose }: { visible: boolean; onClose:
                 backgroundColor: pressed ? color.neutral900 : "transparent",
               })}
             >
-              <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: color.accent900, alignItems: "center", justifyContent: "center" }}>
-                <Icon size={18} color={color.accent300} />
+              <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: tint() + "24", alignItems: "center", justifyContent: "center" }}>
+                <Icon size={18} color={tint()} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text size={15} weight="medium">

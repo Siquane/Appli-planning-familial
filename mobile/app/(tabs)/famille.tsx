@@ -9,7 +9,7 @@ import { Avatar } from "../../src/components/Avatar";
 import { TextField } from "../../src/components/TextField";
 import { Button } from "../../src/components/Button";
 import { TabHeader } from "../../src/components/PageHeader";
-import { BookIcon, ChevronRightIcon, DocumentIcon, GiftIcon, NoteIcon, ProfileIcon, StarIcon } from "../../src/components/icons";
+import { BookIcon, ChevronRightIcon, DocumentIcon, GiftIcon, LinkIcon, NoteIcon, PhoneIcon, PlusIcon, StarIcon } from "../../src/components/icons";
 import { useChildAccesses, useCreateMember, useMembers, useStars } from "../../src/hooks/useApi";
 import { memberColor } from "../../src/lib/planningView";
 import { memberAge, weekKey } from "../../src/lib/stars";
@@ -28,8 +28,8 @@ const LINKS: { label: string; detail: string; href: Href; Icon: (p: { size: numb
   { label: "Documents", detail: "Carnets, assurances", href: "/documents", Icon: DocumentIcon, tint: () => color.pillar2 },
   { label: "Anniversaires", detail: "Et idées cadeaux", href: "/birthdays", Icon: GiftIcon, tint: () => color.pillar4 },
   { label: "Routines", detail: "Matin et soir", href: "/routines", Icon: BookIcon, tint: () => color.pillar3 },
-  { label: "Accès à l'appli", detail: "Comptes des enfants", href: "/family-access", Icon: ProfileIcon, tint: () => color.pillar1 },
-  { label: "Partager", detail: "Le planning, en lien", href: "/share", Icon: ProfileIcon, tint: () => color.pillar1 },
+  { label: "Accès à l'appli", detail: "Comptes des enfants", href: "/family-access", Icon: PhoneIcon, tint: () => color.pillar1 },
+  { label: "Partager", detail: "Le planning, en lien", href: "/share", Icon: LinkIcon, tint: () => color.pillar1 },
 ];
 
 // Ce qu'un compte enfant ne gère pas.
@@ -43,6 +43,8 @@ export default function FamilleTab() {
   const createMember = useCreateMember();
   const isChild = useIsChildAccount();
   const [name, setName] = useState("");
+  // Le champ « Prénom » ne s'ouvre qu'à la demande : ajouter un membre est rare.
+  const [adding, setAdding] = useState(false);
   const { data: accesses = [] } = useChildAccesses();
   const { data: stars } = useStars(weekKey());
   const connected = new Set(accesses.filter((a) => a.accountId).map((a) => a.memberId));
@@ -59,6 +61,7 @@ export default function FamilleTab() {
     if (!name.trim()) return;
     createMember.mutate({ name: name.trim(), tint: TINTS[members.length % TINTS.length] });
     setName("");
+    setAdding(false);
   }
 
   return (
@@ -101,7 +104,7 @@ export default function FamilleTab() {
           </View>
           {!isChild && (
             <Text size={13} tone="faint">
-              Touche un membre pour ses goûts, son régime et ses allergies, ou pour créer l'accès d'un enfant à Passerelle.
+              Touche un prénom pour ses goûts, ses allergies ou son accès à l'appli.
             </Text>
           )}
           <Card>
@@ -139,13 +142,29 @@ export default function FamilleTab() {
                 {!isChild && <ChevronRightIcon size={14} color={color.neutral500} />}
               </Pressable>
             ))}
+            {!isChild && !adding && (
+              <Pressable
+                onPress={() => setAdding(true)}
+                accessibilityRole="button"
+                style={{ flexDirection: "row", alignItems: "center", gap: space.sm, paddingVertical: space.sm, borderTopWidth: members.length > 0 ? 1 : 0, borderTopColor: color.divider }}
+              >
+                <View style={{ width: 34, height: 34, borderRadius: 17, borderWidth: 1.5, borderStyle: "dashed", borderColor: color.neutral500, alignItems: "center", justifyContent: "center" }}>
+                  <PlusIcon size={14} color={color.accent} />
+                </View>
+                <Text size={15} weight="medium" tone="accent">
+                  Ajouter un membre
+                </Text>
+              </Pressable>
+            )}
           </Card>
-          {!isChild && <View style={{ flexDirection: "row", gap: space.sm }}>
-            <View style={{ flex: 1 }}>
-              <TextField value={name} onChangeText={setName} placeholder="Prénom" accessibilityLabel="Prénom du nouveau membre" onSubmitEditing={addMember} returnKeyType="done" />
+          {!isChild && adding && (
+            <View style={{ flexDirection: "row", gap: space.sm }}>
+              <View style={{ flex: 1 }}>
+                <TextField value={name} onChangeText={setName} placeholder="Prénom" accessibilityLabel="Prénom du nouveau membre" onSubmitEditing={addMember} returnKeyType="done" autoFocus />
+              </View>
+              <Button label="Ajouter" variant="secondary" onPress={addMember} disabled={!name.trim() || createMember.isPending} />
             </View>
-            <Button label="Ajouter" variant="secondary" onPress={addMember} disabled={!name.trim() || createMember.isPending} />
-          </View>}
+          )}
         </View>
 
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>

@@ -64,7 +64,6 @@ export function TaskCard({
     >
       <Card
         row
-        bracket={!block && !soon}
         style={{
           alignItems: "center",
           gap: space.md,
