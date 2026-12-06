@@ -261,12 +261,10 @@ describe("Cervelle — quiz, mastery and game", () => {
     const quiz = await request(app).post(`${url}/sessions`).set(auth).send({ revisionId: revision.id, mode: "interro", seconds: 300, correct: 9, total: 10 });
     // A first interro: 5 coins for the work, no bonus for the mark.
     expect(quiz.body.session).toMatchObject({ percent: 90, score20: 18, coins: 5 });
-    // Three missions: one on the revisions, the timer, and one more.
+    // With a lesson, the three missions are about revising.
     const ids = quiz.body.missions.list.map((m: { id: string }) => m.id);
-    expect(ids).toHaveLength(3);
-    expect(ids[1]).toBe("minuteur");
-    expect(["fiche", "quiz", "questions"]).toContain(ids[0]);
-    expect(["planifier", "journal"]).toContain(ids[2]);
+    expect(ids).toEqual(["fiche", "questions", "quiz"]);
+    expect(quiz.body.missions.done).toBe(2);
 
     // Missions not finished: the chest stays closed.
     expect((await request(app).post(`${url}/chest`).set(auth)).status).toBe(400);
