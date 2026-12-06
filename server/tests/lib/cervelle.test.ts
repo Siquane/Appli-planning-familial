@@ -69,10 +69,10 @@ describe("game", () => {
     expect(equip(["casquette", "lunettes"], "couronne")).toEqual(["lunettes", "couronne"]);
   });
 
-  it("picks three daily missions that change with the day, never one the child can't do", () => {
+  it("with lessons, the three daily missions are about revising; without, they change with the day", () => {
     const ctx = {
       sessions: [{ mode: "fiches", correct: 0, total: 0 }, { mode: "qcm", correct: 7, total: 10 }],
-      answersToday: 15,
+      answersToday: 12,
       focusMinutes: 0,
       habitsChecked: 0,
       habitsPlanned: 0,
@@ -84,16 +84,18 @@ describe("game", () => {
       focusTarget: 25,
     };
     const a = missions(ctx, "learner:2026-11-16");
-    expect(a.total).toBe(3);
-    expect(a.list[0].done).toBe(true);
-    expect(a.list[1]).toMatchObject({ id: "minuteur", label: "Travailler 25 min avec le minuteur", done: false, progress: "0/25 min" });
-    expect(["planifier", "journal"]).toContain(a.list[2].id);
-    // Same day, same missions; other days, other picks.
-    expect(missions(ctx, "learner:2026-11-16").list.map((m) => m.id)).toEqual(a.list.map((m) => m.id));
-    const week = new Set(Array.from({ length: 14 }, (_, i) => missions({ ...ctx, habitsPlanned: 3, todosOpen: 2 }, `learner:day${i}`).list.map((m) => m.id).join()));
+    expect(a.list.map((m) => m.id)).toEqual(["fiche", "questions", "quiz"]);
+    expect(a.list.map((m) => m.done)).toEqual([true, false, true]);
+    expect(a.list[1].progress).toBe("12/15");
+    expect(a.done).toBe(2);
+    // No lesson yet: the other missions, timer first, different from day to day.
+    const none = { ...ctx, hasRevisions: false };
+    const b = missions(none, "x");
+    expect(b.list.map((m) => m.id)).not.toContain("quiz");
+    expect(b.list[0]).toMatchObject({ id: "minuteur", label: "Travailler 25 min avec le minuteur", progress: "0/25 min" });
+    expect(missions(none, "x").list.map((m) => m.id)).toEqual(b.list.map((m) => m.id));
+    const week = new Set(Array.from({ length: 14 }, (_, i) => missions({ ...none, habitsPlanned: 3, todosOpen: 2 }, `learner:day${i}`).list.map((m) => m.id).join()));
     expect(week.size).toBeGreaterThan(1);
-    // No revision yet: no revision mission.
-    expect(missions({ ...ctx, hasRevisions: false }, "x").list.map((m) => m.id)).not.toContain("quiz");
   });
 
   it("pays the timer by the minute, under a daily cap", () => {

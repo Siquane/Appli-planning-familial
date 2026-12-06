@@ -164,6 +164,16 @@ function hash(s: string): number {
  */
 export function missions(c: MissionContext, seed: string) {
   const pool = MISSIONS.filter((m) => m.available(c));
+  // Avec au moins une leçon prête, le chemin du jour ne parle que de réviser :
+  // lire une fiche, répondre à des questions, réussir un quiz (la récompense
+  // va à ce qu'on apprend, pas à ce qu'on coche). Les autres missions servent
+  // seulement tant qu'il n'y a pas encore de leçon.
+  if (c.hasRevisions) {
+    const list = ["fiche", "questions", "quiz"]
+      .map((id) => MISSIONS.find((m) => m.id === id)!)
+      .map((m) => ({ id: m.id, label: m.label(c), done: m.done(c), progress: m.progress ? m.progress(c) : (null as string | null) }));
+    return { list, done: list.filter((m) => m.done).length, total: list.length };
+  }
   const order = (m: MissionDef) => hash(`${seed}:${m.id}`);
   const revision = pool.filter((m) => ["fiche", "quiz", "questions"].includes(m.id)).sort((a, b) => order(a) - order(b))[0];
   const firsts = [revision, pool.find((m) => m.id === "minuteur")].filter((m): m is MissionDef => !!m);
