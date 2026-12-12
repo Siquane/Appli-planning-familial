@@ -6,6 +6,7 @@ import type { Learner, Prisma } from "@prisma/client";
 import { prisma } from "../db";
 import { dateForWeekday } from "../lib/dates";
 import { addDays, mondayOf, parisDay, weekdayOf } from "../lib/cervelle/days";
+import { worn } from "../lib/cervelle/shop";
 import {
   CHALLENGE_COINS,
   CHEERS,
@@ -142,7 +143,7 @@ async function ensureFriendCode(learner: Learner): Promise<string> {
   throw new Error("Could not create a friend code");
 }
 
-const publicLearner = (l: Learner) => ({ id: l.id, name: l.name, color: l.color, equipped: l.equipped, level: levelOf(l.xp).level });
+const publicLearner = (l: Learner) => ({ id: l.id, name: l.name, color: l.color, equipped: worn(l.equipped, l.owned, new Date()), level: levelOf(l.xp).level });
 
 // ─── Schemas ─────────────────────────────────────────────────────────────
 

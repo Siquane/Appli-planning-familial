@@ -1,4 +1,5 @@
 import type { Learner } from "@prisma/client";
+import { worn } from "../lib/cervelle/shop";
 import type { Request, Response, Router } from "express";
 import { z } from "zod";
 import { prisma } from "../db";
@@ -100,7 +101,7 @@ export function mountDuels(router: Router, d: { loadLearner: (req: Request, res:
       where: { OR: [{ fromId: learner.id }, { toId: learner.id }] },
       orderBy: { createdAt: "desc" },
       take: 20,
-      include: { from: { select: { name: true, color: true, equipped: true } }, to: { select: { name: true, color: true, equipped: true } } },
+      include: { from: { select: { name: true, color: true, equipped: true, owned: true } }, to: { select: { name: true, color: true, equipped: true, owned: true } } },
     });
     res.json({
       duels: duels.map((x) => {
@@ -111,7 +112,7 @@ export function mountDuels(router: Router, d: { loadLearner: (req: Request, res:
         return {
           id: x.id,
           title: x.revisionTitle,
-          friend: { name: friend.name, color: friend.color, equipped: friend.equipped },
+          friend: { name: friend.name, color: friend.color, equipped: worn(friend.equipped, friend.owned, new Date()) },
           sentByMe: mine,
           status: x.status,
           myScore,

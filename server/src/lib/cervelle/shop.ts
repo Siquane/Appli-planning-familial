@@ -158,8 +158,46 @@ export function unlockedBy(item: CatalogItem, badgeKeys: string[]): boolean {
   return badgeKeys.some((b) => b === k || b.startsWith(`${k}:`));
 }
 
-export function owns(item: CatalogItem, owned: string[], badgeKeys: string[]): boolean {
-  return owned.includes(item.id) || FREE.includes(item.id) || unlockedBy(item, badgeKeys);
+/**
+ * « Cadeau du jour » : an item every child may wear for free between two
+ * instants. Afterwards it is for sale again; whoever bought it keeps it, the
+ * others see it taken off Cervelle (see `worn`).
+ */
+export interface Gift {
+  item: string;
+  /** ISO instants, start included, end excluded. */
+  from: string;
+  to: string;
+}
+
+export const GIFTS: Gift[] = [
+  // Aurore boréale offerte : dimanche 13 décembre 2026, 8 h → lundi 14, 8 h (Paris).
+  { item: "aurore", from: "2026-12-13T07:00:00Z", to: "2026-12-14T07:00:00Z" },
+];
+
+/** The gift running at `now` for this item, if any. */
+export function giftOf(id: string, now: Date, gifts: Gift[] = GIFTS): Gift | null {
+  const t = now.getTime();
+  return gifts.find((g) => g.item === id && Date.parse(g.from) <= t && t < Date.parse(g.to)) ?? null;
+}
+
+/** The gift running at `now` (the first one), for the home banner. */
+export function giftNow(now: Date, gifts: Gift[] = GIFTS): Gift | null {
+  const t = now.getTime();
+  return gifts.find((g) => Date.parse(g.from) <= t && t < Date.parse(g.to)) ?? null;
+}
+
+/**
+ * Owned for good (bought, free, badge), or — when `now` is given — lent for
+ * the day by a running gift.
+ */
+export function owns(item: CatalogItem, owned: string[], badgeKeys: string[], now?: Date, gifts: Gift[] = GIFTS): boolean {
+  return owned.includes(item.id) || FREE.includes(item.id) || unlockedBy(item, badgeKeys) || (now !== undefined && giftOf(item.id, now, gifts) !== null);
+}
+
+/** What Cervelle really wears at `now`: a gift item goes away once its day is over, unless bought. */
+export function worn(equipped: string[], owned: string[], now: Date, gifts: Gift[] = GIFTS): string[] {
+  return equipped.filter((id) => owned.includes(id) || !gifts.some((g) => g.item === id) || giftOf(id, now, gifts) !== null);
 }
 
 /** Items a set of badges unlocks (badge rewards). */
@@ -176,11 +214,11 @@ export function equip(equipped: string[], id: string): string[] {
 }
 
 /** Keeps one item per slot, only known items that are owned. */
-export function cleanOutfit(items: string[], owned: string[], badgeKeys: string[]): string[] {
+export function cleanOutfit(items: string[], owned: string[], badgeKeys: string[], now?: Date): string[] {
   let out: string[] = [];
   for (const id of items) {
     const item = shopItem(id);
-    if (item && owns(item, owned, badgeKeys)) out = equip(out, id);
+    if (item && owns(item, owned, badgeKeys, now)) out = equip(out, id);
   }
   return out;
 }
