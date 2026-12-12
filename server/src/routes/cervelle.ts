@@ -295,7 +295,7 @@ export function serializeLearner(l: Learner) {
     bestStreak: l.bestStreak,
     mascot: levelOf(l.xp),
     owned: l.owned,
-    equipped: l.equipped,
+    equipped: shop.worn(l.equipped, l.owned, new Date()),
     timer: { focus: l.focusMinutes ?? timerDefaults(l.level).focus, pause: l.breakMinutes ?? timerDefaults(l.level).pause },
     studyProfile: l.studyProfile ?? null,
   };
@@ -1121,7 +1121,7 @@ cervelleRouter.get("/learners/:learnerId/home", async (req, res) => {
   if (!learner) return;
   const revisions = await revisionCards(learner.id);
   const dueReview = revisions.reduce((n, r) => n + r.counts.review, 0);
-  res.json({ learner: serializeLearner(learner), missions: await missionState(learner), revisions, dueReview });
+  res.json({ learner: serializeLearner(learner), missions: await missionState(learner), revisions, dueReview, gift: giftBanner(learner) });
 });
 
 cervelleRouter.post("/learners/:learnerId/chest", async (req, res) => {
@@ -1143,6 +1143,14 @@ cervelleRouter.post("/learners/:learnerId/chest", async (req, res) => {
   res.json({ coins: CHEST_COINS, learner: serializeLearner(updated) });
 });
 
+/** The « cadeau du jour » running now, for the home banner (null if none or already bought). */
+function giftBanner(learner: Learner) {
+  const g = shop.giftNow(new Date());
+  const item = g ? shopItem(g.item) : null;
+  if (!g || !item || learner.owned.includes(item.id)) return null;
+  return { item: item.id, name: item.name, slot: item.slot, price: item.price, until: g.to, wearing: learner.equipped.includes(item.id) };
+}
+
 const badgeKeysOf = async (learnerId: string) => (await prisma.learnerBadge.findMany({ where: { learnerId }, select: { key: true } })).map((x) => x.key);
 
 cervelleRouter.get("/learners/:learnerId/shop", async (req, res) => {
@@ -1150,9 +1158,13 @@ cervelleRouter.get("/learners/:learnerId/shop", async (req, res) => {
   if (!learner) return;
   const badgeKeys = await badgeKeysOf(learner.id);
   const today = parisDay();
+  const now = new Date();
+  const equippedNow = shop.worn(learner.equipped, learner.owned, now);
   res.json({
     coins: learner.coins,
-    items: SHOP.map((i) => ({
+    items: SHOP.map((i) => {
+      const gift = learner.owned.includes(i.id) ? null : shop.giftOf(i.id, now);
+      return {
       id: i.id,
       name: i.name,
       slot: i.slot,
@@ -1162,9 +1174,12 @@ cervelleRouter.get("/learners/:learnerId/shop", async (req, res) => {
       badge: i.badge?.label ?? null,
       how: howToGet(i, today),
       onSale: shop.onSale(i, today),
-      owned: shop.owns(i, learner.owned, badgeKeys),
-      equipped: learner.equipped.includes(i.id) || (shop.FREE.includes(i.id) && !learner.equipped.some((e) => shopItem(e)?.slot === i.slot)),
-    })),
+      // Lent by a running gift counts as owned (it can be worn); `gift` says it is only for the day.
+      owned: shop.owns(i, learner.owned, badgeKeys, now),
+      gift: gift ? { until: gift.to } : null,
+      equipped: equippedNow.includes(i.id) || (shop.FREE.includes(i.id) && !equippedNow.some((e) => shopItem(e)?.slot === i.slot)),
+      };
+    }),
     outfits: shop.readOutfits(learner.outfits),
   });
 });
@@ -1193,9 +1208,11 @@ cervelleRouter.post("/learners/:learnerId/shop/:itemId/equip", async (req, res) 
   if (!learner) return;
   const item = shopItem(String(req.params.itemId));
   if (!item) return res.status(404).json({ error: "Cet objet n'est plus dans la boutique." });
-  if (!shop.owns(item, learner.owned, await badgeKeysOf(learner.id))) return res.status(400).json({ error: item.kind === "badge" ? `Gagne d'abord le badge « ${item.badge?.label} ».` : "Achète-le d'abord." });
+  if (!shop.owns(item, learner.owned, await badgeKeysOf(learner.id), new Date())) return res.status(400).json({ error: item.kind === "badge" ? `Gagne d'abord le badge « ${item.badge?.label} ».` : "Achète-le d'abord." });
   const wear = req.body?.on !== false;
-  const equipped = wear ? equip(learner.equipped, item.id) : learner.equipped.filter((e) => e !== item.id);
+  const now = new Date();
+  const current = shop.worn(learner.equipped, learner.owned, now);
+  const equipped = wear ? equip(current, item.id) : current.filter((e) => e !== item.id);
   const updated = await prisma.learner.update({ where: { id: learner.id }, data: { equipped } });
   res.json({ learner: serializeLearner(updated) });
 });
@@ -1212,7 +1229,7 @@ cervelleRouter.put("/learners/:learnerId/shop/outfits/:n", async (req, res) => {
   const i = outfitIndex(String(req.params.n));
   if (i === null) return res.status(404).json({ error: "Cette tenue n'existe plus." });
   const outfits = shop.readOutfits(learner.outfits);
-  outfits[i] = shop.cleanOutfit(learner.equipped, learner.owned, await badgeKeysOf(learner.id));
+  outfits[i] = shop.cleanOutfit(shop.worn(learner.equipped, learner.owned, new Date()), learner.owned, await badgeKeysOf(learner.id), new Date());
   await prisma.learner.update({ where: { id: learner.id }, data: { outfits } });
   res.json({ outfits });
 });
@@ -1223,7 +1240,7 @@ cervelleRouter.post("/learners/:learnerId/shop/outfits/:n/wear", async (req, res
   const i = outfitIndex(String(req.params.n));
   const saved = i === null ? null : shop.readOutfits(learner.outfits)[i];
   if (!saved) return res.status(404).json({ error: "Mets au moins un objet à Cervelle avant d'enregistrer la tenue." });
-  const equipped = shop.cleanOutfit(saved, learner.owned, await badgeKeysOf(learner.id));
+  const equipped = shop.cleanOutfit(saved, learner.owned, await badgeKeysOf(learner.id), new Date());
   const updated = await prisma.learner.update({ where: { id: learner.id }, data: { equipped } });
   res.json({ learner: serializeLearner(updated) });
 });

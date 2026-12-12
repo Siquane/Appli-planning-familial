@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanOutfit, equip, onSale, owns, readOutfits, SHOP, shopItem, SLOTS } from "../../src/lib/cervelle/shop";
+import { cleanOutfit, equip, giftNow, giftOf, GIFTS, onSale, owns, worn, readOutfits, SHOP, shopItem, SLOTS } from "../../src/lib/cervelle/shop";
 
 const item = (id: string) => shopItem(id)!;
 
@@ -35,5 +35,33 @@ describe("Cervelle — boutique", () => {
   it("reads saved outfits safely", () => {
     expect(readOutfits(null)).toEqual([null, null, null]);
     expect(readOutfits([["casquette", 3], null, "x", ["y"]])).toEqual([["casquette"], null, null]);
+  });
+
+  it("lends the « cadeau du jour » for its 24 hours only, then takes it off unless bought", () => {
+    const gifts = [{ item: "aurore", from: "2026-12-13T07:00:00Z", to: "2026-12-14T07:00:00Z" }];
+    const before = new Date("2026-12-13T06:59:00Z");
+    const during = new Date("2026-12-13T15:00:00Z");
+    const after = new Date("2026-12-14T07:00:00Z");
+    expect(giftOf("aurore", during, gifts)).not.toBeNull();
+    expect(giftOf("aurore", before, gifts)).toBeNull();
+    expect(giftOf("aurore", after, gifts)).toBeNull();
+    expect(giftNow(during, gifts)?.item).toBe("aurore");
+    expect(owns(item("aurore"), [], [], during, gifts)).toBe(true);
+    expect(owns(item("aurore"), [], [], after, gifts)).toBe(false);
+    // Without a date (buying), the gift doesn't count: it can be bought to keep it.
+    expect(owns(item("aurore"), [], [])).toBe(false);
+    expect(worn(["aurore", "casquette"], ["casquette"], during, gifts)).toEqual(["aurore", "casquette"]);
+    expect(worn(["aurore", "casquette"], ["casquette"], after, gifts)).toEqual(["casquette"]);
+    expect(worn(["aurore"], ["aurore"], after, gifts)).toEqual(["aurore"]);
+    expect(cleanOutfit(["aurore"], [], [], after)).toEqual([]);
+  });
+
+  it("only offers items of the shop, for 24 hours at most", () => {
+    for (const g of GIFTS) {
+      expect(shopItem(g.item)).not.toBeNull();
+      const hours = (Date.parse(g.to) - Date.parse(g.from)) / 3_600_000;
+      expect(hours).toBeGreaterThan(0);
+      expect(hours).toBeLessThanOrEqual(24);
+    }
   });
 });
