@@ -63,9 +63,6 @@ export default function TabsLayout() {
     };
   }, []);
 
-  useEffect(() => {
-    if (tasks) syncTaskReminders(tasks);
-  }, [tasks]);
 
   const { data: birthdays } = useBirthdays();
   useEffect(() => {
@@ -85,6 +82,10 @@ export default function TabsLayout() {
   useEffect(() => {
     hydrateSettings();
   }, [hydrateSettings]);
+  const taskReminders = useSettingsStore((s) => s.taskReminders);
+  useEffect(() => {
+    if (tasks && digestHydrated) syncTaskReminders(tasks, taskReminders);
+  }, [tasks, digestHydrated, taskReminders]);
   useEffect(() => {
     if (tasks && digestHydrated) syncEveningDigest(tasks, eveningDigest);
   }, [tasks, digestHydrated, eveningDigest]);

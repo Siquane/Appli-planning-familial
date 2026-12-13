@@ -48,6 +48,19 @@ describe("syncTaskReminders", () => {
     const cancelled = N.cancelScheduledNotificationAsync.mock.calls.map((c) => c[0]);
     expect(cancelled).toEqual(["old-task"]);
   });
+
+  it("clears every task reminder when the phone's switch is off, and schedules none", async () => {
+    N.getAllScheduledNotificationsAsync.mockResolvedValue([{ identifier: "t" }, { identifier: "digest:0" }] as never);
+    await syncTaskReminders([task({ reminder: true })], false);
+    expect(N.cancelScheduledNotificationAsync.mock.calls.map((c) => c[0])).toEqual(["t"]);
+    expect(N.scheduleNotificationAsync).not.toHaveBeenCalled();
+  });
+
+  it("schedules tasks with a reminder when the switch is on", async () => {
+    N.getAllScheduledNotificationsAsync.mockResolvedValue([] as never);
+    await syncTaskReminders([task({ id: "a", reminder: true }), task({ id: "b" })], true);
+    expect(N.scheduleNotificationAsync.mock.calls.map((c) => (c[0] as { identifier: string }).identifier)).toEqual(["a"]);
+  });
 });
 
 describe("syncEveningDigest", () => {

@@ -96,11 +96,13 @@ export function reminderMoment(weekday: Weekday, time: string): { weekday: Weekd
 // identifiers are the task id, so this is the only place that needs to know
 // about reminders — no separate id bookkeeping. No-ops without permission or
 // on web (local scheduled notifications aren't meaningfully supported there).
-export async function syncTaskReminders(tasks: Task[]): Promise<void> {
+// `enabled` is the phone's master switch (Notifications screen): off clears
+// every task reminder here without touching each task's own setting.
+export async function syncTaskReminders(tasks: Task[], enabled = true): Promise<void> {
   if (Platform.OS === "web") return;
   if (!(await hasNotificationPermission())) return;
 
-  const desired = tasks.filter((t) => t.recurring && t.reminder);
+  const desired = enabled ? tasks.filter((t) => t.recurring && t.reminder) : [];
   const desiredIds = new Set(desired.map((t) => t.id));
 
   const scheduled = await Notifications.getAllScheduledNotificationsAsync();
