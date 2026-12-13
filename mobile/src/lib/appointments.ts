@@ -75,26 +75,3 @@ export function weekRange(week: string): string {
   const end = parseDay(addDays(week, 6));
   return start.getMonth() === end.getMonth() ? `${start.getDate()} – ${shortDate(addDays(week, 6))}` : `${shortDate(week)} – ${shortDate(addDays(week, 6))}`;
 }
-
-/** Moment du rappel d'un rendez-vous, ou null (pas de rappel, ou déjà passé). */
-export function remindAt(task: Pick<Task, "appointmentDate" | "time" | "remind">, now: Date = new Date()): Date | null {
-  if (!task.appointmentDate || !task.remind) return null;
-  const [h, m] = task.time.split(":").map(Number);
-  const start = parseDay(task.appointmentDate);
-  start.setHours(h, m, 0, 0);
-  let at: Date;
-  if (task.remind === "hour") {
-    at = new Date(start.getTime() - 60 * 60_000);
-  } else {
-    const [eh, em] = EVE_REMINDER_TIME.split(":").map(Number);
-    at = parseDay(addDays(task.appointmentDate, -1));
-    at.setHours(eh, em, 0, 0);
-  }
-  return at > now ? at : null;
-}
-
-/** Texte du rappel : « Demain 14:30 · Dentiste (Cabinet Dupont) ». */
-export function reminderText(task: Pick<Task, "title" | "time" | "location" | "remind">): string {
-  const where = task.location?.trim() ? ` (${task.location.trim()})` : "";
-  return `${task.remind === "eve" ? "Demain" : "Dans 1 h"} ${task.time} · ${task.title}${where}`;
-}

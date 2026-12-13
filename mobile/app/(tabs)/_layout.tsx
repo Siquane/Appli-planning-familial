@@ -95,8 +95,8 @@ export default function TabsLayout() {
     if (tasks && digestHydrated) syncMorningDigest(tasks, members ?? [], morningDigest, morningTime);
   }, [tasks, members, digestHydrated, morningDigest, morningTime]);
   useEffect(() => {
-    if (tasks && digestHydrated) syncAppointmentNotifications(tasks, members ?? [], { enabled: morningDigest, time: morningTime });
-  }, [tasks, members, digestHydrated, morningDigest, morningTime]);
+    if (tasks && digestHydrated) syncAppointmentNotifications(tasks, members ?? [], { enabled: morningDigest, time: morningTime }, taskReminders);
+  }, [tasks, members, digestHydrated, morningDigest, morningTime, taskReminders]);
 
   // Téléphone d'un enfant : notification les jours d'argent de poche.
   const { data: pocketMoney } = usePocketMoney();

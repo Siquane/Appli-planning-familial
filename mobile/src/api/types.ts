@@ -117,6 +117,8 @@ export interface Task {
   location: string;
   /** Rappel d'un rendez-vous : 1 h avant ou la veille à 20 h. */
   remind: "hour" | "eve" | null;
+  /** Rappels choisis : « m10 » (10 min avant), « eve » (la veille à 20 h), « morning » (le matin à 8 h). */
+  reminders?: string[];
 }
 
 /** Une tâche cochée « faite » un jour donné (« AAAA-MM-JJ »). */

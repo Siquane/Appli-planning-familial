@@ -9,6 +9,7 @@ import { syncTaskToCalendar, unsyncTaskFromCalendar } from "../services/calendar
 import type { Task } from "@prisma/client";
 import { patchSchema } from "../lib/validation";
 import { isMondayKey } from "../lib/stars";
+import { isReminderCode, legacyFromReminders, MAX_REMINDERS, normalizeReminders, remindersFromLegacy } from "../lib/taskReminders";
 
 export const tasksRouter = Router();
 tasksRouter.use(requireAuth);
@@ -39,6 +40,7 @@ function serializeTask(task: TaskWithMembers) {
     appointmentDate: task.appointmentDate,
     location: task.location,
     remind: task.remind,
+    reminders: task.reminders,
   };
 }
 
@@ -76,7 +78,25 @@ const taskSchema = z.object({
     .optional(),
   location: z.string().max(200).default(""),
   remind: z.enum(["hour", "eve"]).nullable().optional(),
+  reminders: z
+    .array(z.string().refine(isReminderCode, "Ce rappel n'est pas valable."))
+    .max(MAX_REMINDERS, `${MAX_REMINDERS} rappels au plus par tâche.`)
+    .optional(),
 });
+
+type TaskInput = Partial<z.infer<typeof taskSchema>>;
+
+/**
+ * Rappels à enregistrer et anciens champs qui vont avec. `undefined` quand la
+ * requête ne parle pas de rappel (modification d'autre chose).
+ */
+function reminderFields(d: TaskInput, isAppointment: boolean) {
+  let reminders: string[];
+  if (d.reminders !== undefined) reminders = normalizeReminders(d.reminders);
+  else if (d.reminder !== undefined || d.remind !== undefined) reminders = remindersFromLegacy(d, isAppointment);
+  else return undefined;
+  return { reminders, ...legacyFromReminders(reminders, isAppointment) };
+}
 
 /** Jour de la semaine (0 = lundi) et date stockée d'un rendez-vous. */
 function appointmentFields(day: string) {
@@ -123,7 +143,6 @@ tasksRouter.post("/", async (req, res) => {
       priority: d.priority,
       deadlineWeekday: d.deadlineWeekday ?? null,
       recurring: d.recurring,
-      reminder: d.reminder,
       flexible: d.flexible,
       synced: d.synced,
       notes: d.notes,
@@ -131,7 +150,7 @@ tasksRouter.post("/", async (req, res) => {
       stars: d.stars,
       inDigest: d.inDigest,
       location: d.location,
-      remind: d.appointmentDate ? (d.remind ?? null) : null,
+      ...(reminderFields(d, !!d.appointmentDate) ?? { reminders: [], reminder: false, remind: null }),
       appointmentDate: d.appointmentDate ?? null,
       ...(d.appointmentDate ? appointmentFields(d.appointmentDate) : {}),
       members: { create: d.memberIds.map((memberId) => ({ memberId })) },
@@ -156,11 +175,13 @@ tasksRouter.patch("/:id", async (req, res) => {
   if (childCannotEdit(req, existing)) return res.status(403).json(CHILD_EDIT_ERROR);
   const d = parsed.data;
 
-  const { memberIds, ...rest } = d;
+  const { memberIds, reminders: _r, reminder: _a, remind: _b, ...rest } = d;
+  const isAppointment = d.appointmentDate !== undefined ? !!d.appointmentDate : !!existing.appointmentDate;
   const task = await prisma.task.update({
     where: { id: existing.id },
     data: {
       ...rest,
+      ...(reminderFields(d, isAppointment) ?? {}),
       date: d.weekday !== undefined ? dateForWeekday(d.weekday as Weekday) : undefined,
       ...(d.appointmentDate ? appointmentFields(d.appointmentDate) : {}),
       ...(memberIds ? { members: { deleteMany: {}, create: memberIds.map((memberId) => ({ memberId })) } } : {}),
