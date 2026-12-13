@@ -11,7 +11,8 @@ import { Button } from "../components/Button";
 import { TopBar } from "../components/TopBar";
 import { useCreateTask, useMembers, useUpdateTask } from "../hooks/useApi";
 import { useToastStore } from "../state/toastStore";
-import { confirmReminderPermission } from "../lib/notifications";
+import { ReminderPicker } from "../components/ReminderPicker";
+import { taskReminders } from "../lib/taskReminders";
 import { appointmentDayLabel, dayKey, parseDay, weekdayOfDay } from "../lib/appointments";
 import { errorText } from "../lib/errors";
 import { goBack } from "../lib/navigation";
@@ -20,11 +21,6 @@ import type { Category, Task } from "../api/types";
 
 const CATEGORIES: Category[] = ["École", "Travail", "Maison", "Santé", "Loisirs"];
 const DURATIONS = [15, 30, 45, 60, 90, 120];
-const REMINDERS: { key: Task["remind"]; label: string }[] = [
-  { key: null, label: "Aucun" },
-  { key: "hour", label: "1 h avant" },
-  { key: "eve", label: "La veille" },
-];
 
 const durationLabel = (d: number) => (d < 60 ? `${d} min` : d % 60 ? `${Math.floor(d / 60)}h${d % 60}` : `${d / 60}h`);
 
@@ -52,7 +48,7 @@ export function AppointmentForm({ existing, source, prefillTitle, prefillMember,
   const [location, setLocation] = useState("");
   const [category, setCategory] = useState<Category>("Santé");
   const [memberIds, setMemberIds] = useState<string[]>(prefillMember ? [prefillMember] : []);
-  const [remind, setRemind] = useState<Task["remind"]>(null);
+  const [reminders, setReminders] = useState<string[]>([]);
   const [notes, setNotes] = useState("");
 
   // Rempli une seule fois : un rafraîchissement ne doit pas effacer la saisie.
@@ -68,7 +64,7 @@ export function AppointmentForm({ existing, source, prefillTitle, prefillMember,
     setLocation(from.location ?? "");
     setCategory(from.category);
     setMemberIds(from.memberIds);
-    setRemind(from.remind ?? null);
+    setReminders(taskReminders(from));
     setNotes(from.notes);
   }, [from]);
 
@@ -94,7 +90,7 @@ export function AppointmentForm({ existing, source, prefillTitle, prefillMember,
       duration,
       appointmentDate: day,
       location: location.trim(),
-      remind,
+      reminders,
       memberIds,
       notes,
       recurring: false,
@@ -168,29 +164,10 @@ export function AppointmentForm({ existing, source, prefillTitle, prefillMember,
           </View>
         )}
 
-        <View style={{ gap: space.sm }}>
-          <Text size={13} tone="muted">
-            Rappel
-          </Text>
-          <View style={{ flexDirection: "row", gap: space.xs }}>
-            {REMINDERS.map((r) => (
-              <Chip
-                key={r.label}
-                label={r.label}
-                selected={remind === r.key}
-                onPress={() => {
-                  setRemind(r.key);
-                  if (r.key) confirmReminderPermission();
-                }}
-                size="sm"
-                fill
-              />
-            ))}
-          </View>
-          <Text size={12} tone="faint">
-            {remind === "eve" ? "Une notification la veille à 20 h." : remind === "hour" ? "Une notification une heure avant." : "Il apparaît aussi dans le récap du matin du jour J, s'il est activé."}
-          </Text>
-        </View>
+        <ReminderPicker value={reminders} onChange={setReminders} />
+        <Text size={12} tone="faint">
+          Il apparaît aussi dans le récap du matin du jour J, s'il est activé.
+        </Text>
 
         <TextField label="Notes" value={notes} onChangeText={setNotes} multiline placeholder="Papiers à apporter, code de la porte…" />
 

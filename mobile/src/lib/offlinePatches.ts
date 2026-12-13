@@ -30,6 +30,7 @@ export function taskFromInput(id: string, input: TaskInput, now: Date = new Date
     appointmentDate: null,
     location: "",
     remind: null,
+    reminders: [],
     ...input,
     id,
     date: dateForWeekday(input.weekday, now),

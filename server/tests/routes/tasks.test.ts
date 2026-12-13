@@ -40,6 +40,34 @@ describe("tasks CRUD", () => {
     expect(listAfter.body.tasks).toHaveLength(0);
   });
 
+  it("stores several reminders and keeps the old fields in step", async () => {
+    const { accessToken } = await signup(app);
+    const auth = authHeader(accessToken);
+    const created = await request(app).post("/tasks").set(auth).send({ ...baseTask, reminders: ["m10", "eve", "m10", "m45"] });
+    expect(created.status).toBe(201);
+    expect(created.body.task).toMatchObject({ reminders: ["eve", "m45", "m10"], reminder: true, remind: null });
+
+    const cleared = await request(app).patch(`/tasks/${created.body.task.id}`).set(auth).send({ reminders: [] });
+    expect(cleared.body.task).toMatchObject({ reminders: [], reminder: false });
+
+    const legacy = await request(app).patch(`/tasks/${created.body.task.id}`).set(auth).send({ reminder: true });
+    expect(legacy.body.task).toMatchObject({ reminders: ["m10"], reminder: true });
+
+    const untouched = await request(app).patch(`/tasks/${created.body.task.id}`).set(auth).send({ title: "Autre" });
+    expect(untouched.body.task.reminders).toEqual(["m10"]);
+
+    const rdv = await request(app).post("/tasks").set(auth).send({ ...baseTask, appointmentDate: "2026-12-03", remind: "eve" });
+    expect(rdv.body.task).toMatchObject({ reminders: ["eve"], remind: "eve" });
+  });
+
+  it("refuses an unknown reminder or too many", async () => {
+    const { accessToken } = await signup(app);
+    const auth = authHeader(accessToken);
+    expect((await request(app).post("/tasks").set(auth).send({ ...baseTask, reminders: ["m0"] })).status).toBe(400);
+    expect((await request(app).post("/tasks").set(auth).send({ ...baseTask, reminders: ["bientot"] })).status).toBe(400);
+    expect((await request(app).post("/tasks").set(auth).send({ ...baseTask, reminders: ["m1", "m2", "m3", "m4", "m5", "m6"] })).status).toBe(400);
+  });
+
   it("persists the recurring and reminder flags", async () => {
     const { accessToken } = await signup(app);
     const auth = authHeader(accessToken);

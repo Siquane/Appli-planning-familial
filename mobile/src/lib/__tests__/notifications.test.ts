@@ -1,7 +1,7 @@
 // Only the pure date helpers are tested here; the native module is stubbed.
 jest.mock("expo-notifications", () => ({ setNotificationHandler: jest.fn() }));
 
-import { advanceReminderDate, advanceReminderText, appointmentNotifications, daysUntilBirthday, digestTasks, nextBirthdayOccurrence, pocketMoneyMoments, reminderMoment, toExpoWeekday } from "../notifications";
+import { advanceReminderDate, advanceReminderText, appointmentNotifications, daysUntilBirthday, digestTasks, nextBirthdayOccurrence, pocketMoneyMoments, toExpoWeekday, weeklyReminders } from "../notifications";
 import type { Task } from "../../api/types";
 
 describe("toExpoWeekday", () => {
@@ -12,17 +12,19 @@ describe("toExpoWeekday", () => {
   });
 });
 
-describe("reminderMoment", () => {
-  it("fires 10 minutes before the task, same day", () => {
-    expect(reminderMoment(2, "09:00")).toEqual({ weekday: 2, hour: 8, minute: 50 });
+describe("weeklyReminders", () => {
+  const t = { id: "p", title: "Piano", weekday: 2, time: "17:30", memberIds: [], location: "", appointmentDate: null, reminder: false, remind: null } as unknown as Task;
+
+  it("one notification per chosen moment, the evening before included", () => {
+    const planned = weeklyReminders([{ ...t, reminders: ["m10", "eve"] }]);
+    expect(planned).toEqual([
+      { identifier: "rem:p:m10", weekday: 2, hour: 17, minute: 20, title: "Piano dans 10 min", body: "À 17:30" },
+      { identifier: "rem:p:eve", weekday: 1, hour: 20, minute: 0, title: "Piano demain", body: "À 17:30" },
+    ]);
   });
 
-  it("rolls onto the previous weekday for an early-morning task", () => {
-    expect(reminderMoment(0, "00:05")).toEqual({ weekday: 6, hour: 23, minute: 55 });
-  });
-
-  it("wraps Lundi back to Dimanche", () => {
-    expect(reminderMoment(0, "00:00")).toEqual({ weekday: 6, hour: 23, minute: 50 });
+  it("keeps the old single reminder (10 min before) for tasks saved before", () => {
+    expect(weeklyReminders([{ ...t, reminder: true }]).map((r) => r.identifier)).toEqual(["rem:p:m10"]);
   });
 });
 
@@ -62,9 +64,18 @@ describe("appointments", () => {
   it("plans the reminder and the morning recap of the day", () => {
     const planned = appointmentNotifications([rdv, weekly], [], { enabled: true, time: "09:00" }, now);
     expect(planned).toEqual([
-      { identifier: "rdv:r1", date: new Date(2026, 11, 2, 20, 0), title: "Rendez-vous", body: "Demain 14:30 · Dentiste (Cabinet Dupont)" },
+      { identifier: "rdv:r1:eve", date: new Date(2026, 11, 2, 20, 0), reminder: true, title: "Dentiste demain", body: "À 14:30 · Cabinet Dupont" },
       { identifier: "rdvday:2026-12-03", date: new Date(2026, 11, 3, 9, 0), title: "Rendez-vous aujourd'hui", body: "14:30 Dentiste · Cabinet Dupont" },
     ]);
+  });
+
+  it("plans several reminders, and none when the phone's switch is off", () => {
+    const two = { ...rdv, reminders: ["m60", "morning"] };
+    expect(appointmentNotifications([two], [], { enabled: false, time: "09:00" }, now).map((n) => [n.identifier, n.date])).toEqual([
+      ["rdv:r1:morning", new Date(2026, 11, 3, 8, 0)],
+      ["rdv:r1:m60", new Date(2026, 11, 3, 13, 30)],
+    ]);
+    expect(appointmentNotifications([two], [], { enabled: false, time: "09:00" }, now, false)).toEqual([]);
   });
 
   it("skips past appointments and the morning recap when it is off", () => {

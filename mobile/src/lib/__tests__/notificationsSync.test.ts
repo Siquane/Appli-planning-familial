@@ -1,5 +1,5 @@
 import * as Notifications from "expo-notifications";
-import { taskReminderContent, digestBody, morningBody, morningTitle, syncEveningDigest, syncMorningDigest, syncTaskReminders } from "../notifications";
+import { digestBody, morningBody, morningTitle, syncEveningDigest, syncMorningDigest, syncTaskReminders } from "../notifications";
 import type { Task } from "../../api/types";
 
 jest.mock("expo-notifications", () => ({
@@ -50,16 +50,16 @@ describe("syncTaskReminders", () => {
   });
 
   it("clears every task reminder when the phone's switch is off, and schedules none", async () => {
-    N.getAllScheduledNotificationsAsync.mockResolvedValue([{ identifier: "t" }, { identifier: "digest:0" }] as never);
+    N.getAllScheduledNotificationsAsync.mockResolvedValue([{ identifier: "t" }, { identifier: "rem:t:m10" }, { identifier: "digest:0" }] as never);
     await syncTaskReminders([task({ reminder: true })], false);
-    expect(N.cancelScheduledNotificationAsync.mock.calls.map((c) => c[0])).toEqual(["t"]);
+    expect(N.cancelScheduledNotificationAsync.mock.calls.map((c) => c[0])).toEqual(["t", "rem:t:m10"]);
     expect(N.scheduleNotificationAsync).not.toHaveBeenCalled();
   });
 
   it("schedules tasks with a reminder when the switch is on", async () => {
     N.getAllScheduledNotificationsAsync.mockResolvedValue([] as never);
     await syncTaskReminders([task({ id: "a", reminder: true }), task({ id: "b" })], true);
-    expect(N.scheduleNotificationAsync.mock.calls.map((c) => (c[0] as { identifier: string }).identifier)).toEqual(["a"]);
+    expect(N.scheduleNotificationAsync.mock.calls.map((c) => (c[0] as { identifier: string }).identifier)).toEqual(["rem:a:m10"]);
   });
 
   it("makes reminders loud: own channel, max priority, time-sensitive on iOS", async () => {
@@ -134,10 +134,11 @@ describe("morning digest", () => {
   });
 });
 
-describe("taskReminderContent", () => {
-  it("says what, when and who", () => {
-    const members = [{ id: "m1", name: "Jules Martin" }] as never;
-    expect(taskReminderContent(task({ title: "Piano", time: "17:30", memberIds: ["m1"] }), members)).toEqual({ title: "Piano dans 10 min", body: "À 17:30 · Jules" });
-    expect(taskReminderContent(task({ title: "Piano", time: "17:30" }))).toEqual({ title: "Piano dans 10 min", body: "À 17:30" });
+describe("taskReminders (several per task)", () => {
+  it("schedules one weekly notification per chosen moment", async () => {
+    N.getAllScheduledNotificationsAsync.mockResolvedValue([] as never);
+    await syncTaskReminders([task({ id: "a", reminders: ["m30", "morning"], time: "17:30" })], true);
+    const ids = N.scheduleNotificationAsync.mock.calls.map((c) => (c[0] as { identifier: string }).identifier);
+    expect(ids).toEqual(["rem:a:m30", "rem:a:morning"]);
   });
 });

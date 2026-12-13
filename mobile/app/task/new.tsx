@@ -12,12 +12,12 @@ import { newSeriesId, planSeriesEdit, seriesOf, seriesSchedule } from "../../src
 import { isChild, starsLabel } from "../../src/lib/stars";
 import { StarIcon } from "../../src/components/icons";
 import { Chip } from "../../src/components/Chip";
-import { ReminderToggle } from "../../src/components/ReminderToggle";
+import { ReminderPicker } from "../../src/components/ReminderPicker";
+import { taskReminders } from "../../src/lib/taskReminders";
 import { Button } from "../../src/components/Button";
 import { TopBar } from "../../src/components/TopBar";
 import { useAutoSlotTask, useCreateTask, useDeleteTask, useMembers, useTasks, useUpdateTask } from "../../src/hooks/useApi";
 import { useToastStore } from "../../src/state/toastStore";
-import { confirmReminderPermission } from "../../src/lib/notifications";
 import { color, space, gutter } from "../../src/theme/tokens";
 import { WEEKDAYS_SHORT } from "../../src/lib/weekdays";
 import { parseDuration, splitDuration } from "../../src/lib/duration";
@@ -81,7 +81,7 @@ export default function TaskFormScreen() {
   const [priority, setPriority] = useState<Priority>("medium");
   const [deadlineWeekday, setDeadlineWeekday] = useState<Weekday | null>(null);
   const [recurring, setRecurring] = useState(prefillRecurring === "1");
-  const [reminder, setReminder] = useState(false);
+  const [reminders, setReminders] = useState<string[]>([]);
   const [flexible, setFlexible] = useState(false);
   const [memberIds, setMemberIds] = useState<string[]>(prefillMember ? [prefillMember] : []);
   const [notes, setNotes] = useState("");
@@ -105,7 +105,7 @@ export default function TaskFormScreen() {
     setPriority(existing.priority);
     setDeadlineWeekday(existing.deadlineWeekday);
     setRecurring(existing.recurring);
-    setReminder(existing.reminder);
+    setReminders(taskReminders(existing));
     setFlexible(existing.flexible);
     setMemberIds(existing.memberIds);
     setNotes(existing.notes);
@@ -132,7 +132,7 @@ export default function TaskFormScreen() {
     setPriority(source.priority);
     setDeadlineWeekday(source.deadlineWeekday);
     setRecurring(source.recurring);
-    setReminder(source.reminder);
+    setReminders(taskReminders(source));
     setFlexible(source.flexible);
     setMemberIds(source.memberIds);
     setNotes(source.notes);
@@ -169,7 +169,7 @@ export default function TaskFormScreen() {
   const saving = savingSeries || createTask.isPending || updateTask.isPending || autoSlotTask.isPending;
 
   async function onSave() {
-    const base = { title: title.trim(), category, duration, priority, deadlineWeekday, recurring, reminder, memberIds, notes, stars, inDigest };
+    const base = { title: title.trim(), category, duration, priority, deadlineWeekday, recurring, reminders, memberIds, notes, stars, inDigest };
     try {
       if (existing) {
         setSavingSeries(true);
@@ -374,15 +374,7 @@ export default function TaskFormScreen() {
           )}
         </View>
 
-        {recurring && (
-          <ReminderToggle
-            value={reminder}
-            onChange={(next) => {
-              setReminder(next);
-              if (next) confirmReminderPermission();
-            }}
-          />
-        )}
+        <ReminderPicker value={reminders} onChange={setReminders} />
 
         <Pressable
           onPress={() => setInDigest((v) => !v)}

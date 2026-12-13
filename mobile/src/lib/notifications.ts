@@ -4,12 +4,11 @@ import { Platform } from "react-native";
 import { useToastStore } from "../state/toastStore";
 import type { Member, PocketMoneyRule, Task, Weekday } from "../api/types";
 import { whoLabel } from "../widgets/snapshot";
-import { dayKey, parseDay, reminderText, remindAt } from "./appointments";
+import { dayKey, parseDay } from "./appointments";
+import { datedReminderMoment, reminderContent, taskReminders, weeklyReminderMoment } from "./taskReminders";
 import { formatEuros } from "./money";
 import { de } from "./elision";
 
-// How long before a recurring task's time its reminder fires.
-const REMINDER_LEAD_MINUTES = 10;
 
 // Local notifications don't support a native yearly trigger we can rely on
 // across Expo/OS versions, so birthdays use a one-shot DATE trigger for the
@@ -78,19 +77,6 @@ export function toExpoWeekday(weekday: Weekday): number {
   return ((weekday + 1) % 7) + 1;
 }
 
-// The reminder fires a few minutes before the task itself, which can roll
-// onto the previous day (and previous weekday) for early-morning tasks.
-export function reminderMoment(weekday: Weekday, time: string): { weekday: Weekday; hour: number; minute: number } {
-  const [h, m] = time.split(":").map(Number);
-  let totalMinutes = h * 60 + m - REMINDER_LEAD_MINUTES;
-  let day = weekday;
-  if (totalMinutes < 0) {
-    totalMinutes += 24 * 60;
-    day = ((day + 6) % 7) as Weekday;
-  }
-  return { weekday: day, hour: Math.floor(totalMinutes / 60), minute: totalMinutes % 60 };
-}
-
 // Android : canal à importance maximale pour les rappels de tâches, donc une
 // bannière en haut de l'écran, avec son et vibration, visible sur l'écran
 // verrouillé, et qui demande à passer outre « Ne pas déranger ». Un canal ne
@@ -112,54 +98,68 @@ export async function ensureTaskReminderChannel(): Promise<void> {
   }).catch(() => {});
 }
 
-// Reconciles the device's scheduled local notifications against the tasks
-// that currently want a reminder (recurring + reminder). Notification
-// identifiers are the task id, so this is the only place that needs to know
-// about reminders — no separate id bookkeeping. No-ops without permission or
-// on web (local scheduled notifications aren't meaningfully supported there).
-// `enabled` is the phone's master switch (Notifications screen): off clears
-// every task reminder here without touching each task's own setting.
-/** Texte du rappel d'une tâche : quoi et dans combien de temps, puis l'heure et qui. */
-export function taskReminderContent(task: Task, members: Member[] = []): { title: string; body: string } {
-  const who = whoLabel(task.memberIds ?? [], members);
-  return {
-    title: `${task.title} dans ${REMINDER_LEAD_MINUTES} min`,
-    body: who ? `À ${task.time} · ${who}` : `À ${task.time}`,
-  };
+/** Contenu commun des rappels de tâches : bannière, son, et « urgent » sur iPhone. */
+const loud = () =>
+  ({
+    data: { url: "/home" },
+    sound: "default",
+    priority: Notifications.AndroidNotificationPriority.MAX,
+    // iOS : passe devant le mode Concentration quand l'appli a le droit « urgent ».
+    interruptionLevel: "timeSensitive",
+  }) as const;
+
+export const TASK_REMINDER_ID_PREFIX = "rem:";
+
+export interface WeeklyReminder {
+  identifier: string;
+  weekday: Weekday;
+  hour: number;
+  minute: number;
+  title: string;
+  body: string;
 }
 
+/** Les rappels de la semaine type (tâches sans date précise), un par tâche et par moment choisi. */
+export function weeklyReminders(tasks: Task[], members: Member[] = []): WeeklyReminder[] {
+  return tasks
+    .filter((t) => !t.appointmentDate)
+    .flatMap((t) =>
+      taskReminders(t).flatMap((code) => {
+        const at = weeklyReminderMoment(t.weekday, t.time, code);
+        return at ? [{ identifier: `${TASK_REMINDER_ID_PREFIX}${t.id}:${code}`, ...at, ...reminderContent(t, code, members) }] : [];
+      })
+    );
+}
+
+// Reconciles the device's scheduled local notifications against the reminders
+// the weekly tasks want (appointments: see syncAppointmentNotifications). No-ops
+// without permission or on web. `enabled` is the phone's master switch
+// (Notifications screen): off clears every task reminder here without touching
+// each task's own setting.
 export async function syncTaskReminders(tasks: Task[], enabled = true, members: Member[] = []): Promise<void> {
   if (Platform.OS === "web") return;
   if (!(await hasNotificationPermission())) return;
 
-  const desired = enabled ? tasks.filter((t) => t.recurring && t.reminder) : [];
+  const desired = enabled ? weeklyReminders(tasks, members) : [];
   if (desired.length > 0) await ensureTaskReminderChannel();
-  const desiredIds = new Set(desired.map((t) => t.id));
+  const desiredIds = new Set(desired.map((r) => r.identifier));
 
   const scheduled = await Notifications.getAllScheduledNotificationsAsync();
   await Promise.all(
     scheduled
-      // Only task reminders (bare task ids): birthday and digest ids carry a
-      // "prefix:" and are owned by their own sync functions.
-      .filter((req) => req.identifier && !req.identifier.includes(":") && !desiredIds.has(req.identifier))
+      // Ours carry the « rem: » prefix; bare ids are reminders from older
+      // versions (one per task). Other prefixes belong to other sync functions.
+      .filter((req) => req.identifier && (req.identifier.startsWith(TASK_REMINDER_ID_PREFIX) || !req.identifier.includes(":")) && !desiredIds.has(req.identifier))
       .map((req) => Notifications.cancelScheduledNotificationAsync(req.identifier))
   );
 
   await Promise.all(
-    desired.map(async (task) => {
-      const { weekday, hour, minute } = reminderMoment(task.weekday, task.time);
-      await Notifications.cancelScheduledNotificationAsync(task.id).catch(() => {});
+    desired.map(async (r) => {
+      await Notifications.cancelScheduledNotificationAsync(r.identifier).catch(() => {});
       await Notifications.scheduleNotificationAsync({
-        identifier: task.id,
-        content: {
-          ...taskReminderContent(task, members),
-          data: { url: "/home" },
-          sound: "default",
-          priority: Notifications.AndroidNotificationPriority.MAX,
-          // iOS : passe devant le mode Concentration quand l'appli a le droit « urgent ».
-          interruptionLevel: "timeSensitive",
-        },
-        trigger: { type: Notifications.SchedulableTriggerInputTypes.WEEKLY, weekday: toExpoWeekday(weekday), hour, minute, channelId: TASK_REMINDER_CHANNEL },
+        identifier: r.identifier,
+        content: { title: r.title, body: r.body, ...loud() },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.WEEKLY, weekday: toExpoWeekday(r.weekday), hour: r.hour, minute: r.minute, channelId: TASK_REMINDER_CHANNEL },
       });
     })
   );
@@ -337,8 +337,8 @@ export async function syncMorningDigest(tasks: Task[], members: Member[], enable
 }
 
 // ---------------------------------------------------------------------------
-// Rendez-vous : notifications à une date précise. Le rappel choisi (1 h avant
-// ou la veille à 20 h) et, si le récap du matin est activé, un « Rendez-vous
+// Rendez-vous : notifications à une date précise. Les rappels choisis sur la
+// tâche (voir taskReminders.ts) et, si le récap du matin est activé, un « Rendez-vous
 // aujourd'hui » à l'heure du récap le jour J. Recalculé à chaque changement.
 
 const APPOINTMENT_ID_PREFIX = "rdv:";
@@ -351,15 +351,19 @@ export interface PlannedNotification {
   date: Date;
   title: string;
   body: string;
+  /** Rappel choisi sur la tâche (bannière et son), pas le résumé du jour. */
+  reminder?: boolean;
 }
 
 /** Les notifications des rendez-vous à venir, des plus proches aux plus lointaines. */
-export function appointmentNotifications(tasks: Task[], members: Member[], morning: { enabled: boolean; time: string }, now: Date = new Date()): PlannedNotification[] {
+export function appointmentNotifications(tasks: Task[], members: Member[], morning: { enabled: boolean; time: string }, now: Date = new Date(), remindersOn = true): PlannedNotification[] {
   const upcoming = tasks.filter((t) => t.appointmentDate && t.appointmentDate >= dayKey(now));
   const planned: PlannedNotification[] = [];
-  for (const t of upcoming) {
-    const at = remindAt(t, now);
-    if (at) planned.push({ identifier: `${APPOINTMENT_ID_PREFIX}${t.id}`, date: at, title: "Rendez-vous", body: reminderText(t) });
+  for (const t of remindersOn ? upcoming : []) {
+    for (const code of taskReminders(t)) {
+      const at = datedReminderMoment(t.appointmentDate!, t.time, code, now);
+      if (at) planned.push({ identifier: `${APPOINTMENT_ID_PREFIX}${t.id}:${code}`, date: at, reminder: true, ...reminderContent(t, code, members) });
+    }
   }
   if (morning.enabled) {
     const [h, m] = morning.time.split(":").map(Number);
@@ -381,7 +385,7 @@ export function appointmentNotifications(tasks: Task[], members: Member[], morni
   return planned.sort((a, b) => a.date.getTime() - b.date.getTime()).slice(0, APPOINTMENT_MAX_SCHEDULED);
 }
 
-export async function syncAppointmentNotifications(tasks: Task[], members: Member[], morning: { enabled: boolean; time: string }): Promise<void> {
+export async function syncAppointmentNotifications(tasks: Task[], members: Member[], morning: { enabled: boolean; time: string }, remindersOn = true): Promise<void> {
   if (Platform.OS === "web") return;
   if (!(await hasNotificationPermission())) return;
 
@@ -392,13 +396,14 @@ export async function syncAppointmentNotifications(tasks: Task[], members: Membe
       .map((req) => Notifications.cancelScheduledNotificationAsync(req.identifier))
   );
   await Promise.all(
-    appointmentNotifications(tasks, members, morning).map((n) =>
-      Notifications.scheduleNotificationAsync({
+    appointmentNotifications(tasks, members, morning, new Date(), remindersOn).map(async (n) => {
+      if (n.reminder) await ensureTaskReminderChannel();
+      await Notifications.scheduleNotificationAsync({
         identifier: n.identifier,
-        content: { title: n.title, body: n.body, data: { url: "/home" } },
-        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: n.date },
-      })
-    )
+        content: n.reminder ? { title: n.title, body: n.body, ...loud() } : { title: n.title, body: n.body, data: { url: "/home" } },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: n.date, ...(n.reminder ? { channelId: TASK_REMINDER_CHANNEL } : {}) },
+      });
+    })
   );
 }
 

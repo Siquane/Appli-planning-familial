@@ -207,6 +207,8 @@ model Task {
   location         String   @default("")
   // Rappel d'un rendez-vous : "hour" (1 h avant), "eve" (la veille à 20 h) ou null.
   remind           String?
+  // Rappels choisis (codes « m10 », « eve », « morning » : voir lib/taskReminders.ts).
+  reminders        String[] @default([])
   externalEventId  String?
   externalProvider String?
   createdAt        DateTime @default(now())

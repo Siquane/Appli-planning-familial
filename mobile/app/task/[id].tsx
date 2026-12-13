@@ -17,6 +17,7 @@ import { useAuthStore } from "../../src/state/authStore";
 import { color, space, gutter } from "../../src/theme/tokens";
 import { categoryColor, formatDuration, priorityLabel, WEEKDAYS_FULL } from "../../src/lib/weekdays";
 import { seriesOf } from "../../src/lib/taskSeries";
+import { reminderLabel, taskReminders } from "../../src/lib/taskReminders";
 import { describeSchedule, type DayTimes } from "../../src/lib/dayTimes";
 
 export default function TaskDetailScreen() {
@@ -89,9 +90,10 @@ export default function TaskDetailScreen() {
           <Tag label={task.category} tint={categoryColor(task.category)} />
           {task.priority === "high" && <Tag label={priorityLabel(task.priority)} variant="outline" />}
           {task.appointmentDate && <Tag label="Rendez-vous" variant="outline" />}
-          {task.remind && <Tag label={task.remind === "eve" ? "Rappel la veille" : "Rappel 1 h avant"} variant="neutral" />}
           {task.recurring && <Tag label="Récurrente" variant="neutral" />}
-          {task.reminder && <Tag label="Rappel activé" variant="neutral" />}
+          {taskReminders(task).map((code) => (
+            <Tag key={code} label={`Rappel ${reminderLabel(code).charAt(0).toLowerCase()}${reminderLabel(code).slice(1)}`} variant="neutral" />
+          ))}
           {task.flexible && <Tag label="Flexible" variant="neutral" />}
         </View>
 
