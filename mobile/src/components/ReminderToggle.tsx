@@ -4,6 +4,7 @@ import { Card } from "./Card";
 import { Text } from "./Text";
 import { BellIcon } from "./icons";
 import { color, space } from "../theme/tokens";
+import { useSettingsStore } from "../state/settingsStore";
 
 interface Props {
   value: boolean;
@@ -14,6 +15,8 @@ interface Props {
 // more category: bell, label + hint, and an on/off switch. The whole row is
 // tappable, and the border lights up in accent when the reminder is on.
 export function ReminderToggle({ value, onChange }: Props) {
+  // Master switch in the Notifications screen: when off, say so here too.
+  const allOff = !useSettingsStore((s) => s.taskReminders);
   return (
     <Pressable onPress={() => onChange(!value)} accessibilityRole="switch" accessibilityState={{ checked: value }} accessibilityLabel="Rappel">
       <Card row style={{ alignItems: "center", borderWidth: 1, borderColor: value ? color.accent600 : color.divider }}>
@@ -34,7 +37,11 @@ export function ReminderToggle({ value, onChange }: Props) {
             Rappel
           </Text>
           <Text size={12} tone={value ? "accent" : "faint"}>
-            {value ? "Activé : une notification avant la tâche" : "Recevoir une notification avant la tâche"}
+            {allOff
+              ? "Les rappels sont coupés sur ce téléphone (Notifications)."
+              : value
+                ? "Activé : une notification avant la tâche"
+                : "Recevoir une notification avant la tâche"}
           </Text>
         </View>
         <Switch

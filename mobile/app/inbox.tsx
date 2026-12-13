@@ -27,6 +27,13 @@ export default function NotificationsScreen() {
   const setMorningDigest = useSettingsStore((st) => st.setMorningDigest);
   const morningTime = useSettingsStore((st) => st.morningTime);
   const setMorningTime = useSettingsStore((st) => st.setMorningTime);
+  const taskReminders = useSettingsStore((st) => st.taskReminders);
+  const setTaskReminders = useSettingsStore((st) => st.setTaskReminders);
+
+  async function toggleTaskReminders(on: boolean) {
+    await setTaskReminders(on);
+    if (on) await confirmReminderPermission();
+  }
 
   async function toggleMorning(on: boolean) {
     await setMorningDigest(on);
@@ -52,6 +59,27 @@ export default function NotificationsScreen() {
   return (
     <Screen>
       <BackHeader title="Notifications" right={hasUnread ? <Button label="Tout marquer lu" variant="ghost" onPress={() => markAllRead.mutate()} /> : undefined} />
+
+      <Pressable onPress={() => toggleTaskReminders(!taskReminders)} accessibilityRole="switch" accessibilityState={{ checked: taskReminders }}>
+        <Card row style={{ alignItems: "center" }}>
+          <View style={{ flex: 1 }}>
+            <Text size={15} weight="medium">
+              Rappels des tâches
+            </Text>
+            <Text size={12} tone="faint">
+              {taskReminders
+                ? "Une notification avant chaque tâche qui a un rappel."
+                : "Coupés sur ce téléphone. Chaque tâche garde son réglage pour quand tu rallumes."}
+            </Text>
+          </View>
+          <Switch
+            value={taskReminders}
+            onValueChange={toggleTaskReminders}
+            trackColor={{ false: color.neutral700, true: color.accent700 }}
+            thumbColor={taskReminders ? color.accent300 : color.neutral300}
+          />
+        </Card>
+      </Pressable>
 
       <Card style={{ gap: space.sm }}>
         <Pressable onPress={() => toggleMorning(!morningDigest)} accessibilityRole="switch" accessibilityState={{ checked: morningDigest }} style={{ flexDirection: "row", alignItems: "center" }}>
