@@ -91,6 +91,27 @@ export function reminderMoment(weekday: Weekday, time: string): { weekday: Weekd
   return { weekday: day, hour: Math.floor(totalMinutes / 60), minute: totalMinutes % 60 };
 }
 
+// Android : canal à importance maximale pour les rappels de tâches, donc une
+// bannière en haut de l'écran, avec son et vibration, visible sur l'écran
+// verrouillé, et qui demande à passer outre « Ne pas déranger ». Un canal ne
+// peut plus changer d'importance une fois créé : c'est pour ça qu'il a un nom
+// à lui (les anciens rappels allaient dans le canal par défaut).
+export const TASK_REMINDER_CHANNEL = "task-reminders";
+
+export async function ensureTaskReminderChannel(): Promise<void> {
+  if (Platform.OS !== "android") return;
+  await Notifications.setNotificationChannelAsync(TASK_REMINDER_CHANNEL, {
+    name: "Rappels des tâches",
+    description: "Une notification avant chaque tâche qui a un rappel.",
+    importance: Notifications.AndroidImportance.MAX,
+    sound: "default",
+    enableVibrate: true,
+    vibrationPattern: [0, 400, 200, 400],
+    lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+    bypassDnd: true,
+  }).catch(() => {});
+}
+
 // Reconciles the device's scheduled local notifications against the tasks
 // that currently want a reminder (recurring + reminder). Notification
 // identifiers are the task id, so this is the only place that needs to know
@@ -98,11 +119,21 @@ export function reminderMoment(weekday: Weekday, time: string): { weekday: Weekd
 // on web (local scheduled notifications aren't meaningfully supported there).
 // `enabled` is the phone's master switch (Notifications screen): off clears
 // every task reminder here without touching each task's own setting.
-export async function syncTaskReminders(tasks: Task[], enabled = true): Promise<void> {
+/** Texte du rappel d'une tâche : quoi et dans combien de temps, puis l'heure et qui. */
+export function taskReminderContent(task: Task, members: Member[] = []): { title: string; body: string } {
+  const who = whoLabel(task.memberIds ?? [], members);
+  return {
+    title: `${task.title} dans ${REMINDER_LEAD_MINUTES} min`,
+    body: who ? `À ${task.time} · ${who}` : `À ${task.time}`,
+  };
+}
+
+export async function syncTaskReminders(tasks: Task[], enabled = true, members: Member[] = []): Promise<void> {
   if (Platform.OS === "web") return;
   if (!(await hasNotificationPermission())) return;
 
   const desired = enabled ? tasks.filter((t) => t.recurring && t.reminder) : [];
+  if (desired.length > 0) await ensureTaskReminderChannel();
   const desiredIds = new Set(desired.map((t) => t.id));
 
   const scheduled = await Notifications.getAllScheduledNotificationsAsync();
@@ -120,8 +151,15 @@ export async function syncTaskReminders(tasks: Task[], enabled = true): Promise<
       await Notifications.cancelScheduledNotificationAsync(task.id).catch(() => {});
       await Notifications.scheduleNotificationAsync({
         identifier: task.id,
-        content: { title: "Rappel Passerelle", body: `${task.title} à ${task.time}` },
-        trigger: { type: Notifications.SchedulableTriggerInputTypes.WEEKLY, weekday: toExpoWeekday(weekday), hour, minute },
+        content: {
+          ...taskReminderContent(task, members),
+          data: { url: "/home" },
+          sound: "default",
+          priority: Notifications.AndroidNotificationPriority.MAX,
+          // iOS : passe devant le mode Concentration quand l'appli a le droit « urgent ».
+          interruptionLevel: "timeSensitive",
+        },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.WEEKLY, weekday: toExpoWeekday(weekday), hour, minute, channelId: TASK_REMINDER_CHANNEL },
       });
     })
   );

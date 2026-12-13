@@ -84,8 +84,8 @@ export default function TabsLayout() {
   }, [hydrateSettings]);
   const taskReminders = useSettingsStore((s) => s.taskReminders);
   useEffect(() => {
-    if (tasks && digestHydrated) syncTaskReminders(tasks, taskReminders);
-  }, [tasks, digestHydrated, taskReminders]);
+    if (tasks && digestHydrated) syncTaskReminders(tasks, taskReminders, members ?? []);
+  }, [tasks, members, digestHydrated, taskReminders]);
   useEffect(() => {
     if (tasks && digestHydrated) syncEveningDigest(tasks, eveningDigest);
   }, [tasks, digestHydrated, eveningDigest]);
