@@ -6,6 +6,8 @@ import { create } from "zustand";
 // Liste vide = tout le monde. Même chose pour les catégories (vide = toutes).
 const KEY = "passerelle-planning-filter";
 const CATEGORY_KEY = "passerelle-planning-filter-categories";
+// Tâches récurrentes masquées ou non (non par défaut).
+const RECURRING_KEY = "passerelle-planning-hide-recurring";
 
 const strings = (raw: string | null): string[] | null => {
   try {
@@ -22,14 +24,21 @@ interface PlanningFilterState {
   categories: string[];
   setMemberIds: (ids: string[]) => void;
   setCategories: (categories: string[]) => void;
+  hideRecurring: boolean;
+  setHideRecurring: (hide: boolean) => void;
 }
 
 export const usePlanningFilterStore = create<PlanningFilterState>((set) => ({
   memberIds: [],
   categories: [],
+  hideRecurring: false,
   hydrate: async () => {
-    const [ids, cats] = await Promise.all([AsyncStorage.getItem(KEY).catch(() => null), AsyncStorage.getItem(CATEGORY_KEY).catch(() => null)]);
-    set({ memberIds: strings(ids) ?? [], categories: strings(cats) ?? [] });
+    const [ids, cats, hide] = await Promise.all([
+      AsyncStorage.getItem(KEY).catch(() => null),
+      AsyncStorage.getItem(CATEGORY_KEY).catch(() => null),
+      AsyncStorage.getItem(RECURRING_KEY).catch(() => null),
+    ]);
+    set({ memberIds: strings(ids) ?? [], categories: strings(cats) ?? [], hideRecurring: hide === "1" });
   },
   setMemberIds: (memberIds) => {
     set({ memberIds });
@@ -38,5 +47,9 @@ export const usePlanningFilterStore = create<PlanningFilterState>((set) => ({
   setCategories: (categories) => {
     set({ categories });
     AsyncStorage.setItem(CATEGORY_KEY, JSON.stringify(categories)).catch(() => {});
+  },
+  setHideRecurring: (hideRecurring) => {
+    set({ hideRecurring });
+    AsyncStorage.setItem(RECURRING_KEY, hideRecurring ? "1" : "0").catch(() => {});
   },
 }));

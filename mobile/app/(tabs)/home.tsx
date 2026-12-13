@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { View, RefreshControl, ScrollView } from "react-native";
 import { Chip } from "../../src/components/Chip";
 import { usePlanningFilterStore } from "../../src/state/planningFilterStore";
-import { TASK_CATEGORIES, filterByCategories, filterByMembers, isCheckable, toggleMember } from "../../src/lib/planningFilter";
+import { TASK_CATEGORIES, filterByCategories, filterByMembers, filterRecurring, isCheckable, toggleMember } from "../../src/lib/planningFilter";
 import { router } from "expo-router";
 import { Screen } from "../../src/components/Screen";
 import { Pressable } from "../../src/components/Touchable";
@@ -59,8 +59,11 @@ export default function HomeScreen() {
   const filterCategories = usePlanningFilterStore((s) => s.categories);
   const setFilterCategories = usePlanningFilterStore((s) => s.setCategories);
   const activeCategories = filterCategories.filter((c) => (TASK_CATEGORIES as string[]).includes(c));
+  const hideRecurring = usePlanningFilterStore((s) => s.hideRecurring);
+  const setHideRecurring = usePlanningFilterStore((s) => s.setHideRecurring);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const filtersShown = filtersOpen || activeCategories.length > 0;
+  const filtersShown = filtersOpen || activeCategories.length > 0 || hideRecurring;
+  const filterLabel = [...activeCategories, ...(hideRecurring ? ["sans récurrentes"] : [])].join(", ");
   const hydrateFilter = usePlanningFilterStore((s) => s.hydrate);
   useEffect(() => {
     hydrateFilter();
@@ -70,7 +73,10 @@ export default function HomeScreen() {
   const selectedMemberId = filterIds.find((id) => memberIdsAll.includes(id)) ?? null;
   const selectedIndex = members.findIndex((m) => m.id === selectedMemberId);
   const selectedMember = selectedIndex >= 0 ? members[selectedIndex] : null;
-  const categoryTasks = useMemo(() => filterByCategories(tasksOn(tasks, selected, week), filterCategories), [tasks, selected, week, filterCategories]);
+  const categoryTasks = useMemo(
+    () => filterRecurring(filterByCategories(tasksOn(tasks, selected, week), filterCategories), hideRecurring),
+    [tasks, selected, week, filterCategories, hideRecurring]
+  );
   const dayTasks = useMemo(
     () => filterByMembers(categoryTasks, selectedMemberId ? [selectedMemberId] : [], memberIdsAll),
     [categoryTasks, selectedMemberId, memberIdsAll]
@@ -207,10 +213,10 @@ export default function HomeScreen() {
               hitSlop={12}
               accessibilityRole="button"
               accessibilityState={{ expanded: filtersShown }}
-              accessibilityLabel={activeCategories.length > 0 ? `Filtrer par catégorie, ${activeCategories.join(", ")}` : "Filtrer par catégorie"}
+              accessibilityLabel={filterLabel ? `Filtrer le planning, ${filterLabel}` : "Filtrer le planning"}
             >
               <Text size={13} weight="medium" tone="accent">
-                {activeCategories.length > 0 ? `Filtre : ${activeCategories.join(", ")}` : "Filtrer"}
+                {filterLabel ? `Filtre : ${filterLabel}` : "Filtrer"}
               </Text>
             </Pressable>
           </View>
@@ -221,11 +227,19 @@ export default function HomeScreen() {
             {TASK_CATEGORIES.map((c) => (
               <Chip key={c} label={c} selected={activeCategories.includes(c)} onPress={() => setFilterCategories(toggleMember(activeCategories, c, TASK_CATEGORIES))} size="sm" />
             ))}
+            <Chip label="Masquer les récurrentes" selected={hideRecurring} onPress={() => setHideRecurring(!hideRecurring)} size="sm" />
           </ScrollView>
         )}
         {!isLoading && dayTasks.length === 0 && (
           <Card>
-            <EmptyState title="Journée libre" detail="Rien de prévu ce jour-là. Profites-en, ou ajoute une tâche avec le « + »." />
+            <EmptyState
+              title="Journée libre"
+              detail={
+                hideRecurring
+                  ? "Rien d'autre que tes tâches récurrentes ce jour-là. Pour les revoir, touche « Filtrer »."
+                  : "Rien de prévu ce jour-là. Profites-en, ou ajoute une tâche avec le « + »."
+              }
+            />
           </Card>
         )}
         {dayTasks.map((task, i) => (

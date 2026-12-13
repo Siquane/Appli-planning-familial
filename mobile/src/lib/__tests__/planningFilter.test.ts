@@ -1,4 +1,4 @@
-import { filterByCategories, filterByMembers, isCheckable, toggleMember } from "../planningFilter";
+import { filterByCategories, filterByMembers, filterRecurring, isCheckable, toggleMember } from "../planningFilter";
 
 const t = (id: string, memberIds: string[]) => ({ id, memberIds });
 const tasks = [t("jules", ["j"]), t("lea", ["l"]), t("both", ["j", "l"]), t("family", [])];
@@ -39,5 +39,18 @@ describe("isCheckable", () => {
     expect(isCheckable({ category: "École" })).toBe(false);
     expect(isCheckable({ category: "Travail" })).toBe(false);
     expect(isCheckable({ category: "Maison" })).toBe(true);
+  });
+});
+
+describe("filterRecurring", () => {
+  const list = [
+    { id: "weekly", recurring: true },
+    { id: "once", recurring: false },
+  ];
+  it("keeps everything when not hiding", () => {
+    expect(filterRecurring(list, false).map((x) => x.id)).toEqual(["weekly", "once"]);
+  });
+  it("drops recurring tasks when hiding", () => {
+    expect(filterRecurring(list, true).map((x) => x.id)).toEqual(["once"]);
   });
 });

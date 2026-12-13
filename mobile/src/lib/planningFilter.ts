@@ -26,6 +26,11 @@ export function filterByCategories<T extends Pick<Task, "category">>(tasks: T[],
   return tasks.filter((t) => chosen.includes(t.category));
 }
 
+/** Sans les tâches récurrentes (« chaque semaine ») quand on les masque. */
+export function filterRecurring<T extends Pick<Task, "recurring">>(tasks: T[], hide: boolean): T[] {
+  return hide ? tasks.filter((t) => !t.recurring) : tasks;
+}
+
 /** École et Travail sont des créneaux, pas des tâches à cocher. */
 export const NOT_CHECKABLE: Category[] = ["École", "Travail"];
 export const isCheckable = (task: Pick<Task, "category">) => !NOT_CHECKABLE.includes(task.category);
