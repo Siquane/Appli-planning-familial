@@ -1,5 +1,5 @@
 import * as Notifications from "expo-notifications";
-import { digestBody, morningBody, morningTitle, syncEveningDigest, syncMorningDigest, syncTaskReminders } from "../notifications";
+import { taskReminderContent, digestBody, morningBody, morningTitle, syncEveningDigest, syncMorningDigest, syncTaskReminders } from "../notifications";
 import type { Task } from "../../api/types";
 
 jest.mock("expo-notifications", () => ({
@@ -10,7 +10,7 @@ jest.mock("expo-notifications", () => ({
   scheduleNotificationAsync: jest.fn(async () => "id"),
   setNotificationChannelAsync: jest.fn(async () => {}),
   SchedulableTriggerInputTypes: { WEEKLY: "weekly", DATE: "date" },
-  AndroidImportance: { HIGH: 4 },
+  AndroidImportance: { HIGH: 4, MAX: 5 },
   AndroidNotificationVisibility: { PUBLIC: 1 },
   AndroidNotificationPriority: { MAX: "max" },
 }));
@@ -60,6 +60,14 @@ describe("syncTaskReminders", () => {
     N.getAllScheduledNotificationsAsync.mockResolvedValue([] as never);
     await syncTaskReminders([task({ id: "a", reminder: true }), task({ id: "b" })], true);
     expect(N.scheduleNotificationAsync.mock.calls.map((c) => (c[0] as { identifier: string }).identifier)).toEqual(["a"]);
+  });
+
+  it("makes reminders loud: own channel, max priority, time-sensitive on iOS", async () => {
+    N.getAllScheduledNotificationsAsync.mockResolvedValue([] as never);
+    await syncTaskReminders([task({ id: "a", reminder: true })], true);
+    const req = N.scheduleNotificationAsync.mock.calls[0][0] as { content: Record<string, unknown>; trigger: Record<string, unknown> };
+    expect(req.content).toMatchObject({ interruptionLevel: "timeSensitive", priority: "max", sound: "default" });
+    expect(req.trigger).toMatchObject({ channelId: "task-reminders" });
   });
 });
 
@@ -123,5 +131,13 @@ describe("morning digest", () => {
     await syncMorningDigest([task({ weekday: 0 })], [], false, "09:00");
     expect(N.cancelScheduledNotificationAsync.mock.calls.map((c) => c[0])).toEqual(["morning:0"]);
     expect(N.scheduleNotificationAsync).not.toHaveBeenCalled();
+  });
+});
+
+describe("taskReminderContent", () => {
+  it("says what, when and who", () => {
+    const members = [{ id: "m1", name: "Jules Martin" }] as never;
+    expect(taskReminderContent(task({ title: "Piano", time: "17:30", memberIds: ["m1"] }), members)).toEqual({ title: "Piano dans 10 min", body: "À 17:30 · Jules" });
+    expect(taskReminderContent(task({ title: "Piano", time: "17:30" }))).toEqual({ title: "Piano dans 10 min", body: "À 17:30" });
   });
 });

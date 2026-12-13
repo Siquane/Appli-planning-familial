@@ -1,4 +1,4 @@
-import { Switch, View } from "react-native";
+import { Linking, Platform, Switch, View } from "react-native";
 import { Pressable } from "../src/components/Touchable";
 import { Screen } from "../src/components/Screen";
 import { BackHeader } from "../src/components/PageHeader";
@@ -80,6 +80,14 @@ export default function NotificationsScreen() {
           />
         </Card>
       </Pressable>
+      {taskReminders && Platform.OS !== "web" && (
+        <Card style={{ gap: space.sm }}>
+          <Text size={12} tone="faint">
+            Les rappels s'affichent en haut de l'écran, avec son et vibration. Pour qu'ils sonnent même en mode silencieux ou « Ne pas déranger », autorise Passerelle dans les réglages du téléphone.
+          </Text>
+          <Button label="Ouvrir les réglages du téléphone" variant="ghost" onPress={() => Linking.openSettings().catch(() => {})} />
+        </Card>
+      )}
 
       <Card style={{ gap: space.sm }}>
         <Pressable onPress={() => toggleMorning(!morningDigest)} accessibilityRole="switch" accessibilityState={{ checked: morningDigest }} style={{ flexDirection: "row", alignItems: "center" }}>
