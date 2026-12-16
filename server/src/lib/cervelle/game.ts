@@ -1,4 +1,4 @@
-import { daysBetween } from "./days";
+import { addDays, daysBetween } from "./days";
 
 // The game side of Cervelle: coins, xp (the mascot grows), streak of study
 // days, daily missions with a chest, and a small shop of accessories.
@@ -38,19 +38,88 @@ export function levelOf(xp: number) {
   };
 }
 
-/** New streak after studying on `today`. */
+/** New streak after studying on `today` (without streak freezes). */
 export function nextStreak(lastStudyDay: string | null, streak: number, today: string): number {
-  if (!lastStudyDay) return 1;
-  const gap = daysBetween(lastStudyDay, today);
-  if (gap <= 0) return Math.max(streak, 1);
-  if (gap === 1) return streak + 1;
-  return 1;
+  return studyDay({ lastStudyDay, streak, freezes: 0 }, today).streak;
 }
 
-/** The streak as it reads today: broken if the child skipped yesterday. */
-export function currentStreak(lastStudyDay: string | null, streak: number, today: string): number {
+/** The streak as it reads today: broken if the child skipped more days than they have freezes. */
+export function currentStreak(lastStudyDay: string | null, streak: number, today: string, freezes = 0): number {
   if (!lastStudyDay) return 0;
-  return daysBetween(lastStudyDay, today) <= 1 ? streak : 0;
+  return missedDays(lastStudyDay, today) <= freezes ? streak : 0;
+}
+
+// ─── Gels de série ───────────────────────────────────────────────────────
+// A freeze keeps the streak when the child misses a day: no punishment for a
+// day off. Earned by working (one every FREEZE_EVERY study days of the
+// streak), at most FREEZE_MAX in reserve. Used by itself, one per missed day.
+
+export const FREEZE_MAX = 2;
+export const FREEZE_EVERY = 7;
+/** Days a freeze saved, kept for the week dots and the parent. */
+const FROZEN_KEEP = 30;
+
+/** Whole days skipped between the last study day and today (today not counted). */
+function missedDays(lastStudyDay: string, today: string): number {
+  return Math.max(0, daysBetween(lastStudyDay, today) - 1);
+}
+
+function between(lastStudyDay: string, today: string): string[] {
+  const out: string[] = [];
+  for (let i = 1; i <= missedDays(lastStudyDay, today); i++) out.push(addDays(lastStudyDay, i));
+  return out;
+}
+
+export interface StreakState {
+  lastStudyDay: string | null;
+  streak: number;
+  freezes: number;
+  frozenDays?: string[];
+}
+
+/** What studying on `today` does to the streak and the freezes. */
+export function studyDay(s: StreakState, today: string) {
+  const frozenDays = s.frozenDays ?? [];
+  let streak = 1;
+  let freezes = s.freezes;
+  let used: string[] = [];
+  if (s.lastStudyDay) {
+    const gap = daysBetween(s.lastStudyDay, today);
+    if (gap <= 0) return { streak: Math.max(s.streak, 1), freezes, frozenDays, used: 0, earned: false };
+    const missed = missedDays(s.lastStudyDay, today);
+    if (missed === 0) streak = s.streak + 1;
+    else if (s.streak > 0 && missed <= freezes) {
+      streak = s.streak + 1;
+      freezes -= missed;
+      used = between(s.lastStudyDay, today);
+    }
+  }
+  const earned = streak % FREEZE_EVERY === 0 && freezes < FREEZE_MAX;
+  if (earned) freezes += 1;
+  return { streak, freezes, frozenDays: [...frozenDays, ...used].slice(-FROZEN_KEEP), used: used.length, earned };
+}
+
+/** The streak fields of a learner row. */
+export function streakState(l: { lastStudyDay: string | null; streak: number; streakFreezes: number; frozenDays: string[] }): StreakState {
+  return { lastStudyDay: l.lastStudyDay, streak: l.streak, freezes: l.streakFreezes, frozenDays: l.frozenDays };
+}
+
+/** The freezes as the child sees them today: those a skipped day is already using are spent. */
+export function freezeView(s: StreakState, today: string) {
+  const current = currentStreak(s.lastStudyDay, s.streak, today, s.freezes);
+  const pending = s.lastStudyDay && current > 0 ? between(s.lastStudyDay, today) : [];
+  const left = s.freezes - pending.length;
+  return {
+    /** Freezes left in reserve. */
+    count: left,
+    max: FREEZE_MAX,
+    /** Study days still needed to earn the next one, or null when the reserve is full. */
+    nextIn: left >= FREEZE_MAX ? null : FREEZE_EVERY - (current % FREEZE_EVERY),
+    /** Days a freeze is keeping right now: study today to keep the streak going. */
+    guarding: pending.length,
+    /** Recent days a freeze saved (Europe/Paris), oldest first. */
+    days: [...(s.frozenDays ?? []), ...pending].slice(-FROZEN_KEEP),
+  };
 }
 
 // The shop's catalogue moved to ./shop (more slots, seasons, badges).

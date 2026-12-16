@@ -66,6 +66,8 @@ export async function weeklyReport(learner: Learner, monday: string) {
     subjects: [...subjects.entries()].map(([subject, s]) => ({ subject, minutes: Math.round(s / 60) })).filter((x) => x.minutes > 0).sort((a, b) => b.minutes - a.minutes),
     badges: badges.filter((b) => inWeek(b.earnedAt)).map((b) => ({ key: b.key, label: BADGE_LABELS(b.key) })),
     streak: learner.streak,
+    /** Days of this week a streak freeze kept (a day off, not a fault). */
+    frozenDays: learner.frozenDays.filter((day) => day >= monday && day <= sunday).length,
   };
 }
 

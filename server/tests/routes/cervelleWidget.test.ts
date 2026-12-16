@@ -54,7 +54,7 @@ describe("Cervelle — widget", () => {
     const res = await request(app).get("/cervelle/learners/me/widget").set(a.child);
     expect(res.body.timer).toMatchObject({ weekMinutes: 25 });
     expect(res.body.week).toHaveLength(7);
-    expect(res.body.week.find((d: { today: boolean }) => d.today)).toEqual({ day: today, done: true, today: true });
+    expect(res.body.week.find((d: { today: boolean }) => d.today)).toEqual({ day: today, done: true, frozen: false, today: true });
     expect(res.body.timer.focus).toBeGreaterThan(0);
     expect(res.body.friends).toMatchObject({ cheers: 1, lastCheer: { fromName: "Léa", emoji: "👏" }, invites: 0, challenge: { otherName: "Léa", myMinutes: 25, theirMinutes: 10 } });
   });
