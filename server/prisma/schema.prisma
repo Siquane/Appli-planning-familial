@@ -638,6 +638,9 @@ model Learner {
   bestStreak   Int           @default(0)
   // Calendar day (Europe/Paris, « 2026-11-14 ») of the last study session.
   lastStudyDay String?
+  /// Gels de série en réserve (0 à 2, src/lib/cervelle/game.ts) et jours qu'ils ont sauvés.
+  streakFreezes Int          @default(1)
+  frozenDays   String[]      @default([])
   // Day on which the daily missions' chest was opened.
   chestDay     String?
   owned        String[]      @default([])

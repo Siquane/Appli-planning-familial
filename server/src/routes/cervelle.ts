@@ -44,7 +44,9 @@ import {
   timerDefaults,
   levelOf,
   missions,
-  nextStreak,
+  freezeView,
+  streakState,
+  studyDay,
   shopItem,
   BOSS_COINS,
   BOSS_HEARTS,
@@ -291,8 +293,9 @@ export function serializeLearner(l: Learner) {
     color: l.color,
     memberId: l.memberId,
     coins: l.coins,
-    streak: currentStreak(l.lastStudyDay, l.streak, today),
+    streak: currentStreak(l.lastStudyDay, l.streak, today, l.streakFreezes),
     bestStreak: l.bestStreak,
+    freezes: freezeView(streakState(l), today),
     mascot: levelOf(l.xp),
     owned: l.owned,
     equipped: shop.worn(l.equipped, l.owned, new Date()),
@@ -1054,7 +1057,8 @@ cervelleRouter.post("/learners/:learnerId/sessions", async (req, res) => {
     if (percent !== null && (d.mode === "qcm" || d.mode === "cartes") && (revision?.quizBest ?? -1) < percent) revisionData.quizBest = percent;
     if (percent !== null && d.mode === "interro" && (revision?.examBest ?? -1) < percent) revisionData.examBest = percent;
   }
-  const streak = nextStreak(learner.lastStudyDay, learner.streak, today);
+  const day = studyDay(streakState(learner), today);
+  const streak = day.streak;
   // Boss: beaten when every heart is gone. The first victory on a revision pays once.
   const bossWon = d.mode === "boss" && !!revision && d.total >= 5 && d.correct >= d.total;
   const bossFirst = bossWon && !revision!.bossBeatenAt;
@@ -1067,7 +1071,7 @@ cervelleRouter.post("/learners/:learnerId/sessions", async (req, res) => {
     prisma.studySession.create({ data: { learnerId: learner.id, revisionId: revision?.id ?? null, mode: d.mode, seconds: d.seconds, correct: d.correct, total: d.total, coins, day: today } }),
     prisma.learner.update({
       where: { id: learner.id },
-      data: { coins: { increment: coins }, streak, bestStreak: Math.max(learner.bestStreak, streak), lastStudyDay: today },
+      data: { coins: { increment: coins }, streak, bestStreak: Math.max(learner.bestStreak, streak), lastStudyDay: today, streakFreezes: day.freezes, frozenDays: day.frozenDays },
     }),
     ...(revision && Object.keys(revisionData).length ? [prisma.revision.update({ where: { id: revision.id }, data: revisionData })] : []),
     ...(bossFirst ? [prisma.starEvent.create({ data: { learnerId: learner.id, key: `boss:${revision!.id}`, day: today, coins: BOSS_COINS, stars: BOSS_STARS } })] : []),
@@ -1075,7 +1079,8 @@ cervelleRouter.post("/learners/:learnerId/sessions", async (req, res) => {
   res.status(201).json({
     session: { id: session.id, coins, percent, score20: d.mode === "interro" && percent !== null ? Math.round(percent / 5) : null },
     learner: serializeLearner(updated),
-    streakIncreased: streak > currentStreak(learner.lastStudyDay, learner.streak, today),
+    streakIncreased: streak > currentStreak(learner.lastStudyDay, learner.streak, today, learner.streakFreezes),
+    freeze: { used: day.used, earned: day.earned },
     boss: d.mode === "boss" ? { won: bossWon, first: bossFirst, coins: bossFirst ? BOSS_COINS : 0, stars: bossFirst ? BOSS_STARS : 0 } : null,
     missions: await missionState(updated),
   });

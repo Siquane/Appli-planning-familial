@@ -22,7 +22,8 @@ import {
   focusReward,
   levelOf,
   makeFriendCode,
-  nextStreak,
+  streakState,
+  studyDay,
 } from "../lib/cervelle/game";
 import * as ai from "../services/cervelleAi";
 
@@ -278,7 +279,8 @@ export function mountOrganize(router: Router, d: OrganizeDeps) {
     const already = await prisma.studySession.aggregate({ where: { learnerId: learner.id, day: today, mode: "minuteur" }, _sum: { seconds: true } });
     const reward = focusReward(b.seconds, Math.floor((already._sum.seconds ?? 0) / 60));
     const counts = b.seconds >= FOCUS_MIN_SECONDS;
-    const streak = counts ? nextStreak(learner.lastStudyDay, learner.streak, today) : learner.streak;
+    const day = counts ? studyDay(streakState(learner), today) : null;
+    const streak = day ? day.streak : learner.streak;
 
     const [, updated] = await prisma.$transaction([
       prisma.studySession.create({
@@ -289,7 +291,7 @@ export function mountOrganize(router: Router, d: OrganizeDeps) {
         data: {
           coins: { increment: reward.coins },
           xp: { increment: reward.xp },
-          ...(counts ? { streak, bestStreak: Math.max(learner.bestStreak, streak), lastStudyDay: today } : {}),
+          ...(day ? { streak, bestStreak: Math.max(learner.bestStreak, streak), lastStudyDay: today, streakFreezes: day.freezes, frozenDays: day.frozenDays } : {}),
         },
       }),
     ]);
@@ -298,7 +300,8 @@ export function mountOrganize(router: Router, d: OrganizeDeps) {
       xp: reward.xp,
       counted: counts,
       learner: serializeLearner(updated),
-      streakIncreased: counts && streak > currentStreak(learner.lastStudyDay, learner.streak, today),
+      streakIncreased: counts && streak > currentStreak(learner.lastStudyDay, learner.streak, today, learner.streakFreezes),
+      freeze: { used: day?.used ?? 0, earned: day?.earned ?? false },
       levelUp: levelUpOf(learner, updated),
       missions: await missionState(updated),
     });
@@ -345,7 +348,7 @@ export function mountOrganize(router: Router, d: OrganizeDeps) {
         habitChecks,
         journalDays,
         notionsMastered: mastered,
-        streak: currentStreak(learner.lastStudyDay, learner.streak, today),
+        streak: currentStreak(learner.lastStudyDay, learner.streak, today, learner.streakFreezes),
         bestStreak: learner.bestStreak,
       },
       subjects: [...subjects.entries()]
