@@ -43,6 +43,7 @@ import {
   equip,
   timerDefaults,
   levelOf,
+  levelName,
   missions,
   freezeView,
   streakState,
@@ -1165,8 +1166,11 @@ cervelleRouter.get("/learners/:learnerId/shop", async (req, res) => {
   const today = parisDay();
   const now = new Date();
   const equippedNow = shop.worn(learner.equipped, learner.owned, now);
+  const level = levelOf(learner.xp);
   res.json({
     coins: learner.coins,
+    level: level.level,
+    levelName: level.name,
     items: SHOP.map((i) => {
       const gift = learner.owned.includes(i.id) ? null : shop.giftOf(i.id, now);
       return {
@@ -1179,6 +1183,9 @@ cervelleRouter.get("/learners/:learnerId/shop", async (req, res) => {
       badge: i.badge?.label ?? null,
       how: howToGet(i, today),
       onSale: shop.onSale(i, today),
+      // Level of Cervelle needed to buy it, and its name (« Petite cervelle »).
+      level: shop.levelNeeded(i),
+      levelName: levelName(shop.levelNeeded(i)),
       // Lent by a running gift counts as owned (it can be worn); `gift` says it is only for the day.
       owned: shop.owns(i, learner.owned, badgeKeys, now),
       gift: gift ? { until: gift.to } : null,
@@ -1197,6 +1204,11 @@ cervelleRouter.post("/learners/:learnerId/shop/:itemId/buy", async (req, res) =>
   if (shop.owns(item, learner.owned, await badgeKeysOf(learner.id))) return res.status(409).json({ error: "Tu l'as déjà !" });
   if (item.kind === "badge") return res.status(400).json({ error: `Il se gagne avec le badge « ${item.badge?.label} ».` });
   if (!shop.onSale(item, parisDay())) return res.status(400).json({ error: "Pas en vente en ce moment : il revient chaque année à la même période." });
+  const need = shop.levelNeeded(item);
+  // A running « cadeau du jour » lets any child keep the item, whatever their level.
+  if (levelOf(learner.xp).level < need && !shop.giftOf(item.id, new Date())) {
+    return res.status(400).json({ error: `Il se débloque au niveau ${need} de Cervelle (« ${levelName(need)} »). Continue à réviser pour y arriver !` });
+  }
   // Conditional update so the coins can't go below zero with two taps at once.
   const bought = await prisma.learner.updateMany({
     where: { id: learner.id, coins: { gte: item.price }, NOT: { owned: { has: item.id } } },

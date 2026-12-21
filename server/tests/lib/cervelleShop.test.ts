@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanOutfit, equip, giftNow, giftOf, GIFTS, onSale, owns, worn, readOutfits, SHOP, shopItem, SLOTS } from "../../src/lib/cervelle/shop";
+import { chestCandidates, cleanOutfit, equip, levelNeeded, giftNow, giftOf, GIFTS, onSale, owns, worn, readOutfits, SHOP, shopItem, SLOTS } from "../../src/lib/cervelle/shop";
 
 const item = (id: string) => shopItem(id)!;
 
@@ -63,5 +63,28 @@ describe("Cervelle — boutique", () => {
       expect(hours).toBeGreaterThan(0);
       expect(hours).toBeLessThanOrEqual(24);
     }
+  });
+
+  it("asks for more work for the bigger items: a level of Cervelle", () => {
+    expect(levelNeeded(item("casquette"))).toBe(1);
+    expect(levelNeeded(item("rose"))).toBe(1);
+    expect(levelNeeded(item("sorcier"))).toBe(3);
+    expect(levelNeeded(item("plage"))).toBe(5);
+    expect(levelNeeded(item("aurore"))).toBe(8);
+    // Won items need no level: the work already earned them.
+    expect(levelNeeded(item("couronne_or"))).toBe(1);
+    expect(levelNeeded(item("nez_renne"))).toBe(1);
+    // Every slot keeps something to buy from the very start.
+    for (const slot of SLOTS.filter((s) => s !== "decor" && s !== "tenue")) {
+      expect(SHOP.some((i) => i.slot === slot && i.kind === "normal" && i.price > 0 && levelNeeded(i) === 1)).toBe(true);
+    }
+  });
+
+  it("never gives in a chest an item the child's level doesn't open yet", () => {
+    const low = chestCandidates([], "2026-07-01", 1, 180);
+    expect(low).toContain("casquette");
+    expect(low).not.toContain("cape");
+    expect(chestCandidates([], "2026-07-01", 3, 180)).toContain("cape");
+    expect(chestCandidates(["casquette"], "2026-07-01", 1, 180)).not.toContain("casquette");
   });
 });

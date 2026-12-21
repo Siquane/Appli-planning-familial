@@ -4,7 +4,8 @@ import type { Request, Response, Router } from "express";
 import { prisma } from "../db";
 import { parisDay } from "../lib/cervelle/days";
 import { DECOR_AFTER, ISLAND_COINS, PIRATE_HAT, TREASURE_DECOR, islandName, islandsOf } from "../lib/cervelle/islands";
-import { equip, onSale, SHOP, shopItem } from "../lib/cervelle/shop";
+import { chestCandidates, equip, shopItem } from "../lib/cervelle/shop";
+import { levelOf } from "../lib/cervelle/game";
 import { openChest } from "../lib/cervelle/stars";
 
 // Carte au trésor (src/lib/cervelle/islands.ts). GET montre les îles et paie,
@@ -57,8 +58,7 @@ export function mountIslands(router: Router, d: { loadLearner: (req: Request, re
     for (const island of complete) {
       const key = `ile:${island.id}`;
       if (paid.has(key)) continue;
-      const owned = new Set(learner.owned);
-      const candidates = SHOP.filter((i) => i.kind === "normal" && i.price > 0 && i.price <= 150 && onSale(i, parisDay()) && !owned.has(i.id)).map((i) => i.id);
+      const candidates = chestCandidates(learner.owned, parisDay(), levelOf(learner.xp).level, 225);
       const chest = openChest(Math.random, candidates);
       const coins = ISLAND_COINS + chest.coins;
       if (await pay(learner, key, coins, chest.item, key, !!chest.item)) fresh.push({ kind: "coffre", island: island.id, islandName: island.name, coins, item: chest.item, itemName: name(chest.item) });

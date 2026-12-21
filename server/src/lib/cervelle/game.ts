@@ -25,6 +25,11 @@ const LEVELS = [
   { xp: 5500, name: "Cervelle de légende" },
 ];
 
+/** Name of level `n` (1 … 10), e.g. 3 → « Petite cervelle ». */
+export function levelName(n: number): string {
+  return LEVELS[Math.max(1, Math.min(LEVELS.length, n)) - 1].name;
+}
+
 export function levelOf(xp: number) {
   let i = 0;
   while (i + 1 < LEVELS.length && xp >= LEVELS[i + 1].xp) i++;
