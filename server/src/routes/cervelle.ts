@@ -1199,6 +1199,7 @@ cervelleRouter.get("/learners/:learnerId/shop", async (req, res) => {
       kind: i.kind,
       season: i.season ?? null,
       badge: i.badge?.label ?? null,
+      series: i.series ?? null,
       how: howToGet(i, today),
       onSale: shop.onSale(i, today),
       // Level of Cervelle needed to buy it, and its name (« Petite cervelle »).
@@ -1211,6 +1212,7 @@ cervelleRouter.get("/learners/:learnerId/shop", async (req, res) => {
       };
     }),
     outfits: shop.readOutfits(learner.outfits),
+    series: shop.SERIES,
   });
 });
 

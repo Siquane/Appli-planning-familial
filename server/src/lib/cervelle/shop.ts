@@ -29,7 +29,21 @@ export interface CatalogItem {
   season?: [string, string];
   /** badge: key of the badge that unlocks it (« regulier:3 », or « fete:noel » for any year). */
   badge?: { key: string; label: string };
+  /** A themed series the child can complete (« sport », « musique »…), see SERIES. */
+  series?: string;
 }
+
+/** Themed series of items to collect. Completing one is its own reward: the shop shows it. */
+export const SERIES: { id: string; name: string }[] = [
+  { id: "sport", name: "Sport" },
+  { id: "sciences", name: "Sciences" },
+  { id: "ecole", name: "École" },
+  { id: "musique", name: "Musique" },
+  { id: "animaux", name: "Animaux" },
+  { id: "espace", name: "Espace" },
+  { id: "histoire", name: "Histoire et géo" },
+  { id: "metiers", name: "Métiers" },
+];
 
 const n = (id: string, name: string, slot: Slot, price: number): CatalogItem => ({ id, name, slot, price, kind: "normal" });
 const s = (id: string, name: string, slot: Slot, price: number, from: string, to: string): CatalogItem => ({ id, name, slot, price, kind: "saison", season: [from, to] });
@@ -38,6 +52,10 @@ const b = (id: string, name: string, slot: Slot, key: string, label: string): Ca
 const c = (id: string, name: string, slot: Slot): CatalogItem => ({ id, name, slot, price: 0, kind: "chemin" });
 const a = (id: string, name: string, slot: Slot): CatalogItem => ({ id, name, slot, price: 0, kind: "avent" });
 const t = (id: string, name: string, slot: Slot): CatalogItem => ({ id, name, slot, price: 0, kind: "tresor" });
+/** A normal item that belongs to a series. */
+const sr = (series: string, id: string, name: string, slot: Slot, price: number): CatalogItem => ({ ...n(id, name, slot, price), series });
+/** Puts existing items in a series too. */
+const SERIES_OF: Record<string, string> = { bandeau: "sport", casque: "musique", crayon: "ecole", livre: "ecole", loupe: "sciences", antennes: "espace", toque: "metiers" };
 
 export const SHOP: CatalogItem[] = [
   // Tête
@@ -133,7 +151,51 @@ export const SHOP: CatalogItem[] = [
   n("montagne", "Montagne", "decor", 225),
   n("jungle", "Jungle des dinosaures", "decor", 300),
   n("chateau", "Château", "decor", 225),
+
+  // Séries à collectionner (les objets existants y sont rangés par SERIES_OF).
+  sr("sport", "casque_velo", "Casque de vélo", "tete", 90),
+  sr("sport", "lunettes_piscine", "Lunettes de piscine", "visage", 60),
+  sr("sport", "sifflet", "Sifflet", "cou", 55),
+  sr("sport", "dossard", "Dossard", "tenue", 90),
+  sr("sport", "raquette", "Raquette de tennis", "main", 75),
+  sr("sport", "ballon_foot", "Ballon de foot", "main", 70),
+  sr("sciences", "lampe_frontale", "Lampe frontale", "tete", 85),
+  sr("sciences", "lunettes_labo", "Lunettes de labo", "visage", 70),
+  sr("sciences", "blouse", "Blouse de savant", "tenue", 135),
+  sr("sciences", "fiole", "Fiole magique", "main", 75),
+  sr("sciences", "microscope", "Microscope", "main", 120),
+  sr("ecole", "cartable", "Cartable", "tenue", 120),
+  sr("ecole", "equerre", "Équerre", "main", 55),
+  sr("ecole", "compas", "Compas", "main", 60),
+  sr("ecole", "calculatrice", "Calculatrice", "main", 70),
+  sr("ecole", "plume", "Plume et encrier", "main", 60),
+  sr("musique", "collier_notes", "Collier de notes", "cou", 70),
+  sr("musique", "tambour", "Tambour", "tenue", 120),
+  sr("musique", "flute", "Flûte", "main", 70),
+  sr("musique", "micro", "Micro", "main", 90),
+  sr("musique", "guitare", "Guitare", "main", 135),
+  sr("animaux", "oreilles_chat", "Oreilles de chat", "tete", 75),
+  sr("animaux", "oreilles_ours", "Oreilles d'ourson", "tete", 75),
+  sr("animaux", "moustaches_chat", "Moustaches de chat", "visage", 55),
+  sr("animaux", "museau_chien", "Museau de chiot", "visage", 60),
+  sr("animaux", "queue_renard", "Queue de renard", "tenue", 105),
+  sr("espace", "collier_etoile", "Collier étoile", "cou", 70),
+  sr("espace", "jetpack", "Réacteur dorsal", "tenue", 180),
+  sr("espace", "planete", "Planète", "main", 75),
+  sr("espace", "fusee", "Fusée", "main", 90),
+  sr("histoire", "casque_romain", "Casque romain", "tete", 135),
+  sr("histoire", "bicorne", "Bicorne", "tete", 120),
+  sr("histoire", "parchemin", "Parchemin", "main", 60),
+  sr("histoire", "longue_vue", "Longue-vue", "main", 85),
+  sr("histoire", "globe", "Globe", "main", 90),
+  sr("metiers", "casque_pompier", "Casque de pompier", "tete", 120),
+  sr("metiers", "casque_chantier", "Casque de chantier", "tete", 90),
+  sr("metiers", "stethoscope", "Stéthoscope", "cou", 85),
+  sr("metiers", "cle", "Clé à molette", "main", 60),
+  sr("metiers", "palette", "Palette de peintre", "main", 75),
 ];
+
+for (const item of SHOP) if (SERIES_OF[item.id]) item.series = SERIES_OF[item.id];
 
 export function shopItem(id: string): CatalogItem | null {
   return SHOP.find((i) => i.id === id) ?? null;
