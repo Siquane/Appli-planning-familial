@@ -82,6 +82,6 @@ export function mountAdvent(router: Router, d: { loadLearner: (req: Request, res
       throw e;
     }
     const after = await prisma.learner.findUniqueOrThrow({ where: { id: learner.id } });
-    res.json({ opened: { day: cell.day, reward: rewardView(reward) }, advent: await state(after, today), learner: d.serializeLearner(after) });
+    res.json({ opened: { day: cell.day, reward: rewardView(reward) }, advent: await state(after, today), learner: await d.serializeLearner(after) });
   });
 }

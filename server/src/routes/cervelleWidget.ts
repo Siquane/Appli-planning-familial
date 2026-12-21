@@ -14,7 +14,14 @@ import { monthFacts } from "./cervelleStars";
 interface Deps {
   parentOnly: (req: Request, res: Response, next: () => void) => unknown;
   loadLearner: (req: Request, res: Response) => Promise<Learner | null>;
-  serializeLearner: (l: Learner) => { name: string; streak: number; equipped: string[]; timer: { focus: number }; freezes: { count: number; days: string[] } };
+  serializeLearner: (l: Learner) => Promise<{
+    name: string;
+    streak: number;
+    equipped: string[];
+    timer: { focus: number };
+    freezes: { count: number; days: string[] };
+    holiday: { current: { name: string; kind: string; end: string; daysLeft: number; wear: string[] } | null };
+  }>;
   missionState: (l: Learner) => Promise<{ done: number; total: number; chestOpened: boolean }>;
   revisionCards: (learnerId: string) => Promise<{ id: string; title: string; subject: string; status: string; examDate: string | null; progress: number; counts: { mastered: number; review: number; new: number } }[]>;
 }
@@ -43,8 +50,16 @@ export function mountWidget(router: Router, d: Deps) {
     const learners = await prisma.learner.findMany({ where: { userId: req.cervelle!.familyId }, orderBy: { createdAt: "asc" } });
     const children = await Promise.all(
       learners.map(async (l) => {
-        const me = d.serializeLearner(l);
-        return { id: l.id, name: me.name, streak: me.streak, studiedToday: l.lastStudyDay === today, equipped: me.equipped, exam: nextExam(await d.revisionCards(l.id), today) };
+        const me = await d.serializeLearner(l);
+        return {
+          id: l.id,
+          name: me.name,
+          streak: me.streak,
+          studiedToday: l.lastStudyDay === today,
+          equipped: me.holiday.current?.wear ?? me.equipped,
+          holiday: !!me.holiday.current,
+          exam: nextExam(await d.revisionCards(l.id), today),
+        };
       }),
     );
     res.json({ day: today, children });
@@ -78,7 +93,8 @@ export function mountWidget(router: Router, d: Deps) {
     const rows = await prisma.studySession.groupBy({ by: ["learnerId"], where: { learnerId: { in: otherId ? [learner.id, otherId] : [learner.id] }, day: { gte: monday, lt: addDays(monday, 7) } }, _sum: { seconds: true } });
     // Days of this week (Monday first) with some work: the dots of the streak widget.
     const worked = new Set((await prisma.studySession.findMany({ where: { learnerId: learner.id, day: { gte: monday, lt: addDays(monday, 7) } }, select: { day: true }, distinct: ["day"] })).map((x) => x.day));
-    const frozen = new Set(d.serializeLearner(learner).freezes.days);
+    const me = await d.serializeLearner(learner);
+    const frozen = new Set(me.freezes.days);
     const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((day) => ({ day, done: worked.has(day), frozen: !worked.has(day) && frozen.has(day), today: day === today }));
     const minutesOf = (id: string) => Math.floor((rows.find((r) => r.learnerId === id)?._sum.seconds ?? 0) / 60);
 
@@ -88,7 +104,8 @@ export function mountWidget(router: Router, d: Deps) {
     const pool = (toReview.length ? toReview : cards).sort((a, b) => a.id.localeCompare(b.id));
     const card = pool.length ? pool[hash(`${learner.id}:${today}`) % pool.length] : null;
 
-    const me = d.serializeLearner(learner);
+    // Mode vacances : Cervelle en tenue de vacances, et le nom des vacances.
+    const holiday = me.holiday.current;
     res.json({
       day: today,
       name: me.name,
@@ -96,7 +113,8 @@ export function mountWidget(router: Router, d: Deps) {
       freezes: me.freezes.count,
       studiedToday: learner.lastStudyDay === today,
       week,
-      equipped: me.equipped,
+      equipped: holiday?.wear ?? me.equipped,
+      holiday: holiday && { name: holiday.name, kind: holiday.kind, end: holiday.end, daysLeft: holiday.daysLeft },
       missions: { done: missions.done, total: missions.total, chestOpened: missions.chestOpened },
       stars: { total: starsOf(facts).total, end: PATH_END },
       exam: nextExam(revisions, today),

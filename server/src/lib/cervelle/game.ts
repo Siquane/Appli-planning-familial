@@ -43,10 +43,13 @@ export function nextStreak(lastStudyDay: string | null, streak: number, today: s
   return studyDay({ lastStudyDay, streak, freezes: 0 }, today).streak;
 }
 
-/** The streak as it reads today: broken if the child skipped more days than they have freezes. */
-export function currentStreak(lastStudyDay: string | null, streak: number, today: string, freezes = 0): number {
+/**
+ * The streak as it reads today: broken if the child skipped more days than they
+ * have freezes. Holiday days (`sheltered`, see ./holidays) are not skipped days.
+ */
+export function currentStreak(lastStudyDay: string | null, streak: number, today: string, freezes = 0, sheltered: string[] = []): number {
   if (!lastStudyDay) return 0;
-  return missedDays(lastStudyDay, today) <= freezes ? streak : 0;
+  return between(lastStudyDay, today, sheltered).length <= freezes ? streak : 0;
 }
 
 // ─── Gels de série ───────────────────────────────────────────────────────
@@ -59,14 +62,18 @@ export const FREEZE_EVERY = 7;
 /** Days a freeze saved, kept for the week dots and the parent. */
 const FROZEN_KEEP = 30;
 
-/** Whole days skipped between the last study day and today (today not counted). */
-function missedDays(lastStudyDay: string, today: string): number {
-  return Math.max(0, daysBetween(lastStudyDay, today) - 1);
-}
-
-function between(lastStudyDay: string, today: string): string[] {
+/**
+ * Days skipped between the last study day and today (neither counted). A
+ * holiday day (`sheltered`) is not a skipped day: the streak is safe then.
+ */
+function between(lastStudyDay: string, today: string, sheltered: string[] = []): string[] {
   const out: string[] = [];
-  for (let i = 1; i <= missedDays(lastStudyDay, today); i++) out.push(addDays(lastStudyDay, i));
+  const off = new Set(sheltered);
+  const gap = Math.max(0, daysBetween(lastStudyDay, today) - 1);
+  for (let i = 1; i <= gap; i++) {
+    const d = addDays(lastStudyDay, i);
+    if (!off.has(d)) out.push(d);
+  }
   return out;
 }
 
@@ -75,6 +82,8 @@ export interface StreakState {
   streak: number;
   freezes: number;
   frozenDays?: string[];
+  /** Holiday days around today (./holidays): skipping them costs nothing. */
+  sheltered?: string[];
 }
 
 /** What studying on `today` does to the streak and the freezes. */
@@ -86,12 +95,12 @@ export function studyDay(s: StreakState, today: string) {
   if (s.lastStudyDay) {
     const gap = daysBetween(s.lastStudyDay, today);
     if (gap <= 0) return { streak: Math.max(s.streak, 1), freezes, frozenDays, used: 0, earned: false };
-    const missed = missedDays(s.lastStudyDay, today);
-    if (missed === 0) streak = s.streak + 1;
-    else if (s.streak > 0 && missed <= freezes) {
+    const missed = between(s.lastStudyDay, today, s.sheltered);
+    if (missed.length === 0) streak = s.streak + 1;
+    else if (s.streak > 0 && missed.length <= freezes) {
       streak = s.streak + 1;
-      freezes -= missed;
-      used = between(s.lastStudyDay, today);
+      freezes -= missed.length;
+      used = missed;
     }
   }
   const earned = streak % FREEZE_EVERY === 0 && freezes < FREEZE_MAX;
@@ -100,14 +109,17 @@ export function studyDay(s: StreakState, today: string) {
 }
 
 /** The streak fields of a learner row. */
-export function streakState(l: { lastStudyDay: string | null; streak: number; streakFreezes: number; frozenDays: string[] }): StreakState {
-  return { lastStudyDay: l.lastStudyDay, streak: l.streak, freezes: l.streakFreezes, frozenDays: l.frozenDays };
+export function streakState(
+  l: { lastStudyDay: string | null; streak: number; streakFreezes: number; frozenDays: string[] },
+  sheltered: string[] = [],
+): StreakState {
+  return { lastStudyDay: l.lastStudyDay, streak: l.streak, freezes: l.streakFreezes, frozenDays: l.frozenDays, sheltered };
 }
 
 /** The freezes as the child sees them today: those a skipped day is already using are spent. */
 export function freezeView(s: StreakState, today: string) {
-  const current = currentStreak(s.lastStudyDay, s.streak, today, s.freezes);
-  const pending = s.lastStudyDay && current > 0 ? between(s.lastStudyDay, today) : [];
+  const current = currentStreak(s.lastStudyDay, s.streak, today, s.freezes, s.sheltered);
+  const pending = s.lastStudyDay && current > 0 ? between(s.lastStudyDay, today, s.sheltered) : [];
   const left = s.freezes - pending.length;
   return {
     /** Freezes left in reserve. */
@@ -180,6 +192,8 @@ export interface MissionContext {
   /** The child has a ready revision. */
   hasRevisions: boolean;
   focusTarget: number;
+  /** Mode vacances : de petits défis facultatifs à la place des missions. */
+  holiday?: boolean;
 }
 
 interface MissionDef {
@@ -231,7 +245,44 @@ function hash(s: string): number {
  * A revision mission and the timer come first when they can, so the day
  * always has some real work in it.
  */
+/** Vacances : timer minutes of the small challenge. */
+export const HOLIDAY_FOCUS = 5;
+/** Vacances : questions of the small challenge, on what the child already knows. */
+export const HOLIDAY_QUESTIONS = 5;
+
+/**
+ * Pendant les vacances, trois petits défis facultatifs, courts, sur ce que
+ * l'enfant sait déjà. Rien ne se perd si on ne les fait pas.
+ */
+const HOLIDAY_MISSIONS: MissionDef[] = [
+  {
+    id: "rejouer",
+    available: (c) => c.hasRevisions,
+    label: () => `Rejouer ${HOLIDAY_QUESTIONS} questions que tu connais`,
+    done: (c) => c.answersToday >= HOLIDAY_QUESTIONS,
+    progress: (c) => `${Math.min(c.answersToday, HOLIDAY_QUESTIONS)}/${HOLIDAY_QUESTIONS}`,
+  },
+  { id: "fiche", available: (c) => c.hasRevisions, label: () => "Relire une fiche avec Cervelle", done: (c) => c.sessions.some((s) => s.mode === "fiches") },
+  {
+    id: "minuteur",
+    available: (c) => !c.hasRevisions,
+    label: () => `Lire ou créer ${HOLIDAY_FOCUS} min avec le minuteur`,
+    done: (c) => c.focusMinutes >= HOLIDAY_FOCUS,
+    progress: (c) => `${Math.min(c.focusMinutes, HOLIDAY_FOCUS)}/${HOLIDAY_FOCUS} min`,
+  },
+  { id: "journal", available: () => true, label: () => "Raconter ta journée dans ton journal", done: (c) => c.journalToday },
+];
+
 export function missions(c: MissionContext, seed: string) {
+  if (c.holiday) {
+    const list = HOLIDAY_MISSIONS.filter((m) => m.available(c)).map((m) => ({
+      id: m.id,
+      label: m.label(c),
+      done: m.done(c),
+      progress: m.progress ? m.progress(c) : (null as string | null),
+    }));
+    return { list, done: list.filter((m) => m.done).length, total: list.length };
+  }
   const pool = MISSIONS.filter((m) => m.available(c));
   // Avec au moins une leçon prête, le chemin du jour ne parle que de réviser :
   // lire une fiche, répondre à des questions, réussir un quiz (la récompense
