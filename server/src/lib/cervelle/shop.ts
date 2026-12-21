@@ -41,66 +41,66 @@ const t = (id: string, name: string, slot: Slot): CatalogItem => ({ id, name, sl
 
 export const SHOP: CatalogItem[] = [
   // Tête
-  n("casquette", "Casquette", "tete", 30),
-  n("bandeau", "Bandeau de sport", "tete", 35),
-  n("beret", "Béret", "tete", 50),
-  n("paille", "Chapeau de paille", "tete", 60),
-  n("toque", "Toque de chef", "tete", 70),
-  n("casque", "Casque audio", "tete", 80),
-  n("antennes", "Antennes d'extraterrestre", "tete", 90),
-  n("sorcier", "Chapeau de magicien", "tete", 100),
-  n("viking", "Casque de viking", "tete", 110),
-  n("diplome", "Toque de diplômé", "tete", 120),
-  n("couronne", "Couronne", "tete", 150),
-  s("bonnet_noel", "Bonnet de Noël", "tete", 60, "12-01", "01-06"),
-  s("citrouille", "Chapeau citrouille", "tete", 60, "10-15", "11-05"),
-  s("lapin", "Oreilles de lapin", "tete", 50, "03-15", "04-30"),
-  l("couronne_diamant", "Couronne de diamants", "tete", 600),
+  n("casquette", "Casquette", "tete", 45),
+  n("bandeau", "Bandeau de sport", "tete", 50),
+  n("beret", "Béret", "tete", 75),
+  n("paille", "Chapeau de paille", "tete", 90),
+  n("toque", "Toque de chef", "tete", 105),
+  n("casque", "Casque audio", "tete", 120),
+  n("antennes", "Antennes d'extraterrestre", "tete", 135),
+  n("sorcier", "Chapeau de magicien", "tete", 150),
+  n("viking", "Casque de viking", "tete", 165),
+  n("diplome", "Toque de diplômé", "tete", 180),
+  n("couronne", "Couronne", "tete", 225),
+  s("bonnet_noel", "Bonnet de Noël", "tete", 90, "12-01", "01-06"),
+  s("citrouille", "Chapeau citrouille", "tete", 90, "10-15", "11-05"),
+  s("lapin", "Oreilles de lapin", "tete", 75, "03-15", "04-30"),
+  l("couronne_diamant", "Couronne de diamants", "tete", 900),
   b("couronne_or", "Couronne d'or", "tete", "regulier:3", "Régulier en or"),
   b("explorateur", "Chapeau d'explorateur", "tete", "explorateur:3", "Explorateur en or"),
 
   // Visage
-  n("lunettes", "Lunettes rondes", "visage", 40),
-  n("paillettes", "Joues pailletées", "visage", 35),
-  n("moustache", "Moustache", "visage", 45),
-  n("soleil", "Lunettes de soleil", "visage", 50),
-  n("monocle", "Monocle", "visage", 70),
-  n("masque", "Masque de super-héros", "visage", 90),
+  n("lunettes", "Lunettes rondes", "visage", 60),
+  n("paillettes", "Joues pailletées", "visage", 50),
+  n("moustache", "Moustache", "visage", 70),
+  n("soleil", "Lunettes de soleil", "visage", 75),
+  n("monocle", "Monocle", "visage", 105),
+  n("masque", "Masque de super-héros", "visage", 135),
   b("chauve_souris", "Masque chauve-souris", "visage", "fete:halloween", "Halloween"),
 
   // Cou
-  n("foulard", "Foulard", "cou", 40),
-  n("cravate", "Cravate", "cou", 45),
-  n("noeud", "Nœud papillon", "cou", 50),
-  n("collier", "Collier de fleurs", "cou", 55),
-  n("echarpe", "Écharpe", "cou", 60),
+  n("foulard", "Foulard", "cou", 60),
+  n("cravate", "Cravate", "cou", 70),
+  n("noeud", "Nœud papillon", "cou", 75),
+  n("collier", "Collier de fleurs", "cou", 80),
+  n("echarpe", "Écharpe", "cou", 90),
   b("medaille", "Médaille d'or", "cou", "as_interro:3", "Persévérant en or"),
   b("guirlande", "Guirlande", "cou", "fete:noel", "Noël"),
 
   // Tenue (autour de Cervelle)
-  n("cape", "Cape de héros", "tenue", 120),
-  n("ailes_papillon", "Ailes de papillon", "tenue", 150),
-  s("bouee", "Bouée canard", "tenue", 80, "06-15", "08-31"),
-  l("ailes_ange", "Ailes d'ange", "tenue", 700),
+  n("cape", "Cape de héros", "tenue", 180),
+  n("ailes_papillon", "Ailes de papillon", "tenue", 225),
+  s("bouee", "Bouée canard", "tenue", 120, "06-15", "08-31"),
+  l("ailes_ange", "Ailes d'ange", "tenue", 1050),
 
   // Dans la main
-  n("crayon", "Crayon", "main", 30),
-  n("livre", "Livre", "main", 40),
-  n("ballon", "Ballon", "main", 50),
-  n("loupe", "Loupe", "main", 60),
-  n("baguette", "Baguette magique", "main", 90),
-  s("glace", "Glace", "main", 40, "06-15", "08-31"),
+  n("crayon", "Crayon", "main", 45),
+  n("livre", "Livre", "main", 60),
+  n("ballon", "Ballon", "main", 75),
+  n("loupe", "Loupe", "main", 90),
+  n("baguette", "Baguette magique", "main", 135),
+  s("glace", "Glace", "main", 60, "06-15", "08-31"),
   b("trophee", "Trophée", "main", "sans_faute:3", "Correcteur en or"),
   b("appareil", "Appareil photo", "main", "photographe:3", "Photographe en or"),
 
   // Couleur de Cervelle
   n("rose", "Rose (d'origine)", "couleur", 0),
-  n("bleu", "Bleu", "couleur", 80),
-  n("vert", "Vert", "couleur", 80),
-  n("violet", "Violet", "couleur", 80),
-  n("orange", "Orange", "couleur", 80),
-  n("arc_en_ciel", "Arc-en-ciel", "couleur", 300),
-  l("galaxie", "Galaxie", "couleur", 800),
+  n("bleu", "Bleu", "couleur", 120),
+  n("vert", "Vert", "couleur", 120),
+  n("violet", "Violet", "couleur", 120),
+  n("orange", "Orange", "couleur", 120),
+  n("arc_en_ciel", "Arc-en-ciel", "couleur", 450),
+  l("galaxie", "Galaxie", "couleur", 1200),
   b("dore", "Doré", "couleur", "memoire:3", "Mémoire d'éléphant en or"),
 
   // Chemin d'étoiles : le cadeau du 50e palier, un par thème du mois
@@ -122,17 +122,17 @@ export const SHOP: CatalogItem[] = [
   t("ile_tresor", "Île au trésor", "decor"),
 
   // Décor
-  n("classe", "Salle de classe", "decor", 300),
-  n("bibliotheque", "Bibliothèque", "decor", 300),
-  n("plage", "Plage", "decor", 300),
-  n("foret", "Forêt", "decor", 300),
-  n("espace", "Espace", "decor", 500),
-  s("neige", "Paysage de neige", "decor", 300, "12-01", "02-28"),
-  l("aurore", "Aurore boréale", "decor", 1000),
-  n("fond_marin", "Fond marin", "decor", 200),
-  n("montagne", "Montagne", "decor", 150),
-  n("jungle", "Jungle des dinosaures", "decor", 200),
-  n("chateau", "Château", "decor", 150),
+  n("classe", "Salle de classe", "decor", 450),
+  n("bibliotheque", "Bibliothèque", "decor", 450),
+  n("plage", "Plage", "decor", 450),
+  n("foret", "Forêt", "decor", 450),
+  n("espace", "Espace", "decor", 750),
+  s("neige", "Paysage de neige", "decor", 450, "12-01", "02-28"),
+  l("aurore", "Aurore boréale", "decor", 1500),
+  n("fond_marin", "Fond marin", "decor", 300),
+  n("montagne", "Montagne", "decor", 225),
+  n("jungle", "Jungle des dinosaures", "decor", 300),
+  n("chateau", "Château", "decor", 225),
 ];
 
 export function shopItem(id: string): CatalogItem | null {
@@ -149,6 +149,33 @@ export function onSale(item: CatalogItem, day: string): boolean {
   const md = day.slice(5);
   const [from, to] = item.season;
   return from <= to ? md >= from && md <= to : md >= from || md <= to;
+}
+
+// ─── Niveau de Cervelle ──────────────────────────────────────────────────
+// Some items of the shop also ask for a level of Cervelle (game.ts levelOf:
+// it grows with the answers and the timer, never with a mark). The pricier
+// the item, the more work it asks: small items from the start, then the big
+// ones, the sceneries, and the legendary items last.
+
+export const LEVEL_PRICE = 150;
+export const LEVEL_FOR_PRICE = 3;
+export const LEVEL_DECOR = 5;
+export const LEVEL_LEGENDARY = 8;
+
+/** Level of Cervelle needed to buy `item` (1 = from the start). Won items need none. */
+export function levelNeeded(item: CatalogItem): number {
+  if (item.kind === "legendaire") return LEVEL_LEGENDARY;
+  if (item.kind !== "normal" && item.kind !== "saison") return 1;
+  if (item.price === 0) return 1;
+  if (item.slot === "decor") return LEVEL_DECOR;
+  if (item.price >= LEVEL_PRICE) return LEVEL_FOR_PRICE;
+  return 1;
+}
+
+/** Shop items a surprise chest may give: small ones only, and none the child's level doesn't open yet. */
+export function chestCandidates(owned: string[], day: string, level: number, maxPrice: number): string[] {
+  const have = new Set(owned);
+  return SHOP.filter((i) => i.kind === "normal" && i.price > 0 && i.price <= maxPrice && levelNeeded(i) <= level && onSale(i, day) && !have.has(i.id)).map((i) => i.id);
 }
 
 /** Unlocked by one of these stored badge keys? « fete:noel » matches any year. */
