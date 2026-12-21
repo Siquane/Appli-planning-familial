@@ -4,8 +4,9 @@ import { AppState } from "react-native";
 import { router, Tabs } from "expo-router";
 import { useIsChildAccount } from "../../src/state/authStore";
 import { CustomTabBar } from "../../src/components/CustomTabBar";
-import { useBirthdays, useMembers, useTasks, usePocketMoney } from "../../src/hooks/useApi";
-import { syncBirthdayReminders, syncEveningDigest, syncMorningDigest, syncTaskReminders, syncAppointmentNotifications, syncPocketMoneyNotifications } from "../../src/lib/notifications";
+import { useBirthdays, useMembers, useTasks, usePocketMoney, useSchoolHolidays } from "../../src/hooks/useApi";
+import { syncBirthdayReminders, syncEveningDigest, syncMorningDigest, syncTaskReminders, syncAppointmentNotifications, syncPocketMoneyNotifications, syncHolidayNotifications } from "../../src/lib/notifications";
+import { holidayNotifications } from "../../src/lib/schoolHolidays";
 import { useSettingsStore } from "../../src/state/settingsStore";
 import { useWidgetSync } from "../../src/widgets/sync";
 import { takeWidgetRoute } from "../../src/widgets/links";
@@ -75,6 +76,12 @@ export default function TabsLayout() {
     ];
     syncBirthdayReminders(people, birthdays?.remindDays ?? 0);
   }, [members, birthdays]);
+
+  // Vacances scolaires : la veille des vacances et de la rentrée.
+  const { data: schoolHolidays } = useSchoolHolidays();
+  useEffect(() => {
+    if (schoolHolidays) syncHolidayNotifications(holidayNotifications(schoolHolidays.holidays));
+  }, [schoolHolidays]);
 
   const digestHydrated = useSettingsStore((s) => s.hydrated);
   const eveningDigest = useSettingsStore((s) => s.eveningDigest);

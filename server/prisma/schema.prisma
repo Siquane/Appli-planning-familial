@@ -38,6 +38,8 @@ model User {
   // famille : connexion par code, pas d'e-mail ni de mot de passe utilisables.
   /// « Sorties & idées » : la ville pour la météo (compte de la famille).
   outingCity           String?
+  /// Vacances scolaires dans le planning : « A », « B », « C », « none » (non merci) ou null (pas encore choisi).
+  schoolZone           String?
   /// Rappel des anniversaires : combien de jours avant (0 = le jour J seulement).
   birthdayRemindDays   Int                  @default(7)
   childMemberId        String?              @unique

@@ -1,5 +1,7 @@
 import { api } from "./client";
 import type {
+  SchoolHolidays,
+  SchoolZone,
   Birthdays,
   BirthdayContact,
   GiftIdea,
@@ -225,6 +227,11 @@ export const starsApi = {
   declineClaim: (id: string, note: string) => api.post<void>(`/stars/claims/${id}/decline`, { note }),
   setGoal: (data: { title: string; target: number }) => api.put<void>("/stars/goal", data),
   removeGoal: () => api.delete<void>("/stars/goal"),
+};
+
+export const schoolHolidaysApi = {
+  get: () => api.get<SchoolHolidays>("/school-holidays"),
+  setZone: (zone: SchoolZone | "none") => api.put<{ zone: SchoolZone | "none" }>("/school-holidays/zone", { zone }),
 };
 
 export const birthdaysApi = {
