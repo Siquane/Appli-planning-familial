@@ -647,6 +647,8 @@ model Learner {
   /// Gels de série en réserve (0 à 2, src/lib/cervelle/game.ts) et jours qu'ils ont sauvés.
   streakFreezes Int          @default(1)
   frozenDays   String[]      @default([])
+  /// Mode vacances (src/lib/cervelle/holidays.ts) : suivre les vacances scolaires de la zone de la famille.
+  holidayAuto  Boolean       @default(true)
   // Day on which the daily missions' chest was opened.
   chestDay     String?
   owned        String[]      @default([])
@@ -695,8 +697,23 @@ model Learner {
   dictations     Dictation[]
   mentalRuns     MentalRun[]
   prideShares    PrideShare[]
+  holidays       LearnerHoliday[]
 
   @@index([userId])
+}
+
+/// Jours de vacances ajoutés par un parent (voyage, pont, maladie) : la série est à l'abri.
+model LearnerHoliday {
+  id        String   @id @default(cuid())
+  learnerId String
+  learner   Learner  @relation(fields: [learnerId], references: [id], onDelete: Cascade)
+  name      String   @default("Vacances")
+  /// Premier et dernier jour (« AAAA-MM-JJ », Europe/Paris).
+  start     String
+  end       String
+  createdAt DateTime @default(now())
+
+  @@index([learnerId])
 }
 
 /// A badge a child earned (see src/lib/cervelle/badges.ts for the keys).

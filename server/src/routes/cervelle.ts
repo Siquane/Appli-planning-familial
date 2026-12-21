@@ -26,6 +26,8 @@ import { mountHomework } from "./cervelleHomework";
 import { mountBrevet } from "./cervelleBrevet";
 import { mountWidget } from "./cervelleWidget";
 import { mountLearn } from "./cervelleLearn";
+import { holidayContext, holidayPeriods, mountHolidays, postcard, shelteredFor } from "./cervelleHolidays";
+import { holidayState, mergePeriods } from "../lib/cervelle/holidays";
 import * as shop from "../lib/cervelle/shop";
 import { howToGet } from "../lib/cervelle/howToGet";
 import { applyAnswer, combinedMastery, displayedMastery, revisionProgress, type Mastery } from "../lib/cervelle/mastery";
@@ -206,7 +208,7 @@ cervelleRouter.post("/child/login", codeLimiter, async (req, res) => {
     prisma.learnerCode.delete({ where: { id: code.id } }),
     prisma.learnerDevice.create({ data: { learnerId: code.learnerId, tokenHash: sha256(token), name: parsed.data!.deviceName } }),
   ]);
-  res.status(201).json({ token, learner: serializeLearner(code.learner) });
+  res.status(201).json({ token, learner: await serializeLearner(code.learner) });
 });
 
 cervelleRouter.use(cervelleAuth);
@@ -260,7 +262,12 @@ cervelleRouter.get("/learners/:learnerId/reminders", async (req, res) => {
   ]);
   const leafNotions = leaves(notions);
   const horizon = now.getTime() + 8 * 86_400_000;
+  // Mode vacances : le téléphone se tait ces jours-là, sauf un mot avant la rentrée.
+  const holidays = mergePeriods(await holidayPeriods(learner, today))
+    .filter((p) => p.end >= today)
+    .map(({ name, start, end }) => ({ name, start, end }));
   res.json({
+    holidays,
     exams: revisions.map((r) => ({ revisionId: r.id, title: r.title, subject: r.subject, examDate: r.examDate!.toISOString().slice(0, 10) })),
     reviewNow: leafNotions.filter((n) => labelOf(n, now) === "review").length,
     // Mastered notions whose review falls due in the next 8 days.
@@ -276,15 +283,17 @@ cervelleRouter.get("/session", async (req, res) => {
   const caller = req.cervelle!;
   if (caller.kind === "child") {
     const learner = await prisma.learner.findUnique({ where: { id: caller.learnerId } });
-    return res.json({ kind: "child", learner: learner && serializeLearner(learner) });
+    return res.json({ kind: "child", learner: learner && (await serializeLearner(learner)) });
   }
   res.json({ kind: "parent" });
 });
 
 // ─── Learners (parent) ───────────────────────────────────────────────────
 
-export function serializeLearner(l: Learner) {
+export async function serializeLearner(l: Learner) {
   const today = parisDay();
+  const equipped = shop.worn(l.equipped, l.owned, new Date());
+  const holidays = await holidayContext(l, equipped, today);
   return {
     id: l.id,
     name: l.name,
@@ -293,12 +302,14 @@ export function serializeLearner(l: Learner) {
     color: l.color,
     memberId: l.memberId,
     coins: l.coins,
-    streak: currentStreak(l.lastStudyDay, l.streak, today, l.streakFreezes),
+    streak: currentStreak(l.lastStudyDay, l.streak, today, l.streakFreezes, holidays.sheltered),
     bestStreak: l.bestStreak,
-    freezes: freezeView(streakState(l), today),
+    freezes: freezeView(streakState(l, holidays.sheltered), today),
+    /** Mode vacances : vacances en cours, bientôt, ou tout juste finies. */
+    holiday: holidays.view,
     mascot: levelOf(l.xp),
     owned: l.owned,
-    equipped: shop.worn(l.equipped, l.owned, new Date()),
+    equipped,
     timer: { focus: l.focusMinutes ?? timerDefaults(l.level).focus, pause: l.breakMinutes ?? timerDefaults(l.level).pause },
     studyProfile: l.studyProfile ?? null,
   };
@@ -316,7 +327,7 @@ const learnerSchema = z.object({
 
 cervelleRouter.get("/learners", parentOnly, async (req, res) => {
   const learners = await prisma.learner.findMany({ where: { userId: req.cervelle!.familyId }, orderBy: { createdAt: "asc" } });
-  res.json({ learners: learners.map(serializeLearner) });
+  res.json({ learners: await Promise.all(learners.map(serializeLearner)) });
 });
 
 cervelleRouter.post("/learners", parentOnly, async (req, res) => {
@@ -329,7 +340,7 @@ cervelleRouter.post("/learners", parentOnly, async (req, res) => {
   }
   if ((await prisma.learner.count({ where: { userId: familyId } })) >= 8) return res.status(400).json({ error: "8 profils au plus par famille." });
   const learner = await prisma.learner.create({ data: { userId: familyId, name: d.name, level: d.level, grade: d.grade, color: d.color, memberId: d.memberId ?? null } });
-  res.status(201).json({ learner: serializeLearner(learner) });
+  res.status(201).json({ learner: await serializeLearner(learner) });
 });
 
 cervelleRouter.patch("/learners/:learnerId", parentOnly, async (req, res) => {
@@ -342,7 +353,7 @@ cervelleRouter.patch("/learners/:learnerId", parentOnly, async (req, res) => {
     return res.status(400).json({ error: "Cette personne n'est plus dans la famille Passerelle." });
   }
   const updated = await prisma.learner.update({ where: { id: learner.id }, data: d });
-  res.json({ learner: serializeLearner(updated) });
+  res.json({ learner: await serializeLearner(updated) });
 });
 
 cervelleRouter.delete("/learners/:learnerId", parentOnly, async (req, res) => {
@@ -412,7 +423,7 @@ cervelleRouter.get("/learners/:learnerId/overview", parentOnly, async (req, res)
   const counts = revisions.reduce((acc, r) => ({ mastered: acc.mastered + r.counts.mastered, review: acc.review + r.counts.review, new: acc.new + r.counts.new }), { mastered: 0, review: 0, new: 0 });
 
   res.json({
-    learner: serializeLearner(learner),
+    learner: await serializeLearner(learner),
     time: { last30Seconds: cur, totalSeconds: all._sum.seconds ?? 0, changePercent: change, sessionsLast30: last30._count, sessionsTotal: all._count },
     lastActiveAt: lastSession?.createdAt.toISOString() ?? null,
     notions: counts,
@@ -1057,7 +1068,8 @@ cervelleRouter.post("/learners/:learnerId/sessions", async (req, res) => {
     if (percent !== null && (d.mode === "qcm" || d.mode === "cartes") && (revision?.quizBest ?? -1) < percent) revisionData.quizBest = percent;
     if (percent !== null && d.mode === "interro" && (revision?.examBest ?? -1) < percent) revisionData.examBest = percent;
   }
-  const day = studyDay(streakState(learner), today);
+  const sheltered = await shelteredFor(learner, today);
+  const day = studyDay(streakState(learner, sheltered), today);
   const streak = day.streak;
   // Boss: beaten when every heart is gone. The first victory on a revision pays once.
   const bossWon = d.mode === "boss" && !!revision && d.total >= 5 && d.correct >= d.total;
@@ -1078,8 +1090,8 @@ cervelleRouter.post("/learners/:learnerId/sessions", async (req, res) => {
   ]);
   res.status(201).json({
     session: { id: session.id, coins, percent, score20: d.mode === "interro" && percent !== null ? Math.round(percent / 5) : null },
-    learner: serializeLearner(updated),
-    streakIncreased: streak > currentStreak(learner.lastStudyDay, learner.streak, today, learner.streakFreezes),
+    learner: await serializeLearner(updated),
+    streakIncreased: streak > currentStreak(learner.lastStudyDay, learner.streak, today, learner.streakFreezes, sheltered),
     freeze: { used: day.used, earned: day.earned },
     boss: d.mode === "boss" ? { won: bossWon, first: bossFirst, coins: bossFirst ? BOSS_COINS : 0, stars: bossFirst ? BOSS_STARS : 0 } : null,
     missions: await missionState(updated),
@@ -1090,6 +1102,7 @@ cervelleRouter.post("/learners/:learnerId/sessions", async (req, res) => {
 
 export async function missionState(learner: Learner) {
   const today = parisDay();
+  const holiday = !!holidayState(await holidayPeriods(learner, today), today).current;
   const since = beforeParisDay(today);
   const [sessions, answers, habits, todos, journal, ready] = await Promise.all([
     prisma.studySession.findMany({ where: { learnerId: learner.id, day: today }, select: { mode: true, correct: true, total: true, seconds: true } }),
@@ -1115,10 +1128,11 @@ export async function missionState(learner: Learner) {
       journalToday: journal > 0,
       hasRevisions: ready > 0,
       focusTarget: learner.focusMinutes ?? timerDefaults(learner.level).focus,
+      holiday,
     },
     `${learner.id}:${today}`,
   );
-  return { ...m, chestOpened: learner.chestDay === today, chestCoins: CHEST_COINS };
+  return { ...m, holiday, chestOpened: learner.chestDay === today, chestCoins: CHEST_COINS };
 }
 
 cervelleRouter.get("/learners/:learnerId/home", async (req, res) => {
@@ -1126,7 +1140,11 @@ cervelleRouter.get("/learners/:learnerId/home", async (req, res) => {
   if (!learner) return;
   const revisions = await revisionCards(learner.id);
   const dueReview = revisions.reduce((n, r) => n + r.counts.review, 0);
-  res.json({ learner: serializeLearner(learner), missions: await missionState(learner), revisions, dueReview, gift: giftBanner(learner) });
+  const me = await serializeLearner(learner);
+  // Retour de vacances : la carte postale de ce que l'enfant a fait.
+  const ended = me.holiday.ended;
+  const card = ended ? { ...ended, ...(await postcard(learner.id, ended)) } : null;
+  res.json({ learner: me, missions: await missionState(learner), revisions, dueReview, gift: giftBanner(learner), postcard: card });
 });
 
 cervelleRouter.post("/learners/:learnerId/chest", async (req, res) => {
@@ -1145,7 +1163,7 @@ cervelleRouter.post("/learners/:learnerId/chest", async (req, res) => {
   // Chemin d'étoiles: the open chest counts for the month.
   await prisma.starEvent.create({ data: { learnerId: learner.id, key: `chest:${today}`, day: today } }).catch(() => undefined);
   const updated = await prisma.learner.findUniqueOrThrow({ where: { id: learner.id } });
-  res.json({ coins: CHEST_COINS, learner: serializeLearner(updated) });
+  res.json({ coins: CHEST_COINS, learner: await serializeLearner(updated) });
 });
 
 /** The « cadeau du jour » running now, for the home banner (null if none or already bought). */
@@ -1205,7 +1223,7 @@ cervelleRouter.post("/learners/:learnerId/shop/:itemId/buy", async (req, res) =>
   if (bought.count === 0) return res.status(400).json({ error: `Il te faut ${item.price} pièces. Révise pour en gagner !` });
   const after = await prisma.learner.findUniqueOrThrow({ where: { id: learner.id } });
   const updated = await prisma.learner.update({ where: { id: learner.id }, data: { equipped: equip(after.equipped, item.id) } });
-  res.json({ learner: serializeLearner(updated) });
+  res.json({ learner: await serializeLearner(updated) });
 });
 
 cervelleRouter.post("/learners/:learnerId/shop/:itemId/equip", async (req, res) => {
@@ -1219,7 +1237,7 @@ cervelleRouter.post("/learners/:learnerId/shop/:itemId/equip", async (req, res) 
   const current = shop.worn(learner.equipped, learner.owned, now);
   const equipped = wear ? equip(current, item.id) : current.filter((e) => e !== item.id);
   const updated = await prisma.learner.update({ where: { id: learner.id }, data: { equipped } });
-  res.json({ learner: serializeLearner(updated) });
+  res.json({ learner: await serializeLearner(updated) });
 });
 
 const outfitIndex = (raw: string) => {
@@ -1247,7 +1265,7 @@ cervelleRouter.post("/learners/:learnerId/shop/outfits/:n/wear", async (req, res
   if (!saved) return res.status(404).json({ error: "Mets au moins un objet à Cervelle avant d'enregistrer la tenue." });
   const equipped = shop.cleanOutfit(saved, learner.owned, await badgeKeysOf(learner.id), new Date());
   const updated = await prisma.learner.update({ where: { id: learner.id }, data: { equipped } });
-  res.json({ learner: serializeLearner(updated) });
+  res.json({ learner: await serializeLearner(updated) });
 });
 
 // ─── Assistant ───────────────────────────────────────────────────────────
@@ -1379,4 +1397,5 @@ mountUsage(cervelleRouter, { parentOnly });
 mountHomework(cervelleRouter, { loadLearner, aiConfigured, decodeFiles, fileSchema, underDailyLimit, recordUsage, withUsage });
 mountBrevet(cervelleRouter, { loadLearner, aiConfigured, underDailyLimit, recordUsage, withUsage, courseText });
 mountWidget(cervelleRouter, { parentOnly, loadLearner, serializeLearner, missionState, revisionCards });
+mountHolidays(cervelleRouter, { parentOnly, loadLearner });
 mountLearn(cervelleRouter, { loadLearner, parentOnly, aiConfigured, decodeFiles, fileSchema, underDailyLimit, recordUsage, withUsage });

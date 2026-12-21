@@ -4,6 +4,7 @@ import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import { z } from "zod";
 import type { Learner, Prisma } from "@prisma/client";
 import { prisma } from "../db";
+import { shelteredFor } from "./cervelleHolidays";
 import { dateForWeekday } from "../lib/dates";
 import { addDays, mondayOf, parisDay, weekdayOf } from "../lib/cervelle/days";
 import { worn } from "../lib/cervelle/shop";
@@ -238,7 +239,7 @@ export function mountOrganize(router: Router, d: OrganizeDeps) {
     const parsed = z.object({ focus: z.number().int().min(5).max(90), pause: z.number().int().min(1).max(30) }).safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: "Choisis entre 5 et 90 minutes de travail, et entre 1 et 30 minutes de pause." });
     const updated = await prisma.learner.update({ where: { id: learner.id }, data: { focusMinutes: parsed.data.focus, breakMinutes: parsed.data.pause } });
-    res.json({ learner: serializeLearner(updated) });
+    res.json({ learner: await serializeLearner(updated) });
   });
 
   router.put("/learners/:learnerId/study-profile", async (req, res) => {
@@ -253,7 +254,7 @@ export function mountOrganize(router: Router, d: OrganizeDeps) {
       .safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: "Ça n'a pas marché. Réessaie dans un instant." });
     const updated = await prisma.learner.update({ where: { id: learner.id }, data: { studyProfile: { ...parsed.data, at: new Date().toISOString() } } });
-    res.json({ learner: serializeLearner(updated) });
+    res.json({ learner: await serializeLearner(updated) });
   });
 
   /** End of a timer session: time, coins, xp, streak. */
@@ -279,7 +280,8 @@ export function mountOrganize(router: Router, d: OrganizeDeps) {
     const already = await prisma.studySession.aggregate({ where: { learnerId: learner.id, day: today, mode: "minuteur" }, _sum: { seconds: true } });
     const reward = focusReward(b.seconds, Math.floor((already._sum.seconds ?? 0) / 60));
     const counts = b.seconds >= FOCUS_MIN_SECONDS;
-    const day = counts ? studyDay(streakState(learner), today) : null;
+    const sheltered = await shelteredFor(learner, today);
+    const day = counts ? studyDay(streakState(learner, sheltered), today) : null;
     const streak = day ? day.streak : learner.streak;
 
     const [, updated] = await prisma.$transaction([
@@ -299,8 +301,8 @@ export function mountOrganize(router: Router, d: OrganizeDeps) {
       coins: reward.coins,
       xp: reward.xp,
       counted: counts,
-      learner: serializeLearner(updated),
-      streakIncreased: counts && streak > currentStreak(learner.lastStudyDay, learner.streak, today, learner.streakFreezes),
+      learner: await serializeLearner(updated),
+      streakIncreased: counts && streak > currentStreak(learner.lastStudyDay, learner.streak, today, learner.streakFreezes, sheltered),
       freeze: { used: day?.used ?? 0, earned: day?.earned ?? false },
       levelUp: levelUpOf(learner, updated),
       missions: await missionState(updated),
@@ -348,7 +350,7 @@ export function mountOrganize(router: Router, d: OrganizeDeps) {
         habitChecks,
         journalDays,
         notionsMastered: mastered,
-        streak: currentStreak(learner.lastStudyDay, learner.streak, today, learner.streakFreezes),
+        streak: currentStreak(learner.lastStudyDay, learner.streak, today, learner.streakFreezes, await shelteredFor(learner, today)),
         bestStreak: learner.bestStreak,
       },
       subjects: [...subjects.entries()]
@@ -582,7 +584,7 @@ export function mountOrganize(router: Router, d: OrganizeDeps) {
       todo: serializeTodo(updated),
       coins,
       xp,
-      learner: serializeLearner(after),
+      learner: await serializeLearner(after),
       levelUp: levelUpOf(learner, after),
       missions: done !== undefined ? await missionState(after) : undefined,
     });
@@ -655,10 +657,10 @@ export function mountOrganize(router: Router, d: OrganizeDeps) {
     try {
       await prisma.habitCheck.create({ data: { habitId: habit.id, day, coins, xp } });
     } catch {
-      return res.json({ coins: 0, xp: 0, learner: serializeLearner(learner), missions: await missionState(learner) });
+      return res.json({ coins: 0, xp: 0, learner: await serializeLearner(learner), missions: await missionState(learner) });
     }
     const after = await grant(learner.id, coins, xp);
-    res.status(201).json({ coins, xp, learner: serializeLearner(after), levelUp: levelUpOf(learner, after), missions: await missionState(after) });
+    res.status(201).json({ coins, xp, learner: await serializeLearner(after), levelUp: levelUpOf(learner, after), missions: await missionState(after) });
   });
 
   router.delete("/learners/:learnerId/habits/:habitId/check", async (req, res) => {
@@ -668,10 +670,10 @@ export function mountOrganize(router: Router, d: OrganizeDeps) {
     const habit = await prisma.habit.findFirst({ where: { id: String(req.params.habitId), learnerId: learner.id } });
     if (!habit) return res.status(404).json({ error: "Cette habitude n'existe plus. Elle a peut-être été supprimée." });
     const check = await prisma.habitCheck.findUnique({ where: { habitId_day: { habitId: habit.id, day } } });
-    if (!check) return res.json({ learner: serializeLearner(learner) });
+    if (!check) return res.json({ learner: await serializeLearner(learner) });
     const gone = await prisma.habitCheck.deleteMany({ where: { id: check.id } });
     const after = gone.count ? await grant(learner.id, -check.coins, -check.xp) : learner;
-    res.json({ learner: serializeLearner(after), missions: await missionState(after) });
+    res.json({ learner: await serializeLearner(after), missions: await missionState(after) });
   });
 
   // ── Journal ──

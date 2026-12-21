@@ -458,6 +458,7 @@ describe("Cervelle — notifications on the child's phone", () => {
     const before = await request(app).get("/cervelle/learners/me/reminders").set(child);
     expect(before.status).toBe(200);
     expect(before.body).toEqual({
+      holidays: [],
       exams: [{ revisionId: revision.id, title: "Le système solaire", subject: "Sciences", examDate: "2099-01-10" }],
       reviewNow: 0,
       reviewDue: [],
