@@ -119,7 +119,12 @@ export interface Task {
   remind: "hour" | "eve" | null;
   /** Rappels choisis : « m10 » (10 min avant), « eve » (la veille à 20 h), « morning » (le matin à 8 h). */
   reminders?: string[];
+  /** Vacances scolaires : « auto » (suspendue si École), « keep », « off » (suspendue) ou « shift » (à holidayTime). */
+  holidayMode?: HolidayMode;
+  holidayTime?: string | null;
 }
+
+export type HolidayMode = "auto" | "keep" | "off" | "shift";
 
 /** Une tâche cochée « faite » un jour donné (« AAAA-MM-JJ »). */
 export interface TaskDoneMark {

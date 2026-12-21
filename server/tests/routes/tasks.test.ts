@@ -60,6 +60,17 @@ describe("tasks CRUD", () => {
     expect(rdv.body.task).toMatchObject({ reminders: ["eve"], remind: "eve" });
   });
 
+  it("keeps the holiday mode of a task", async () => {
+    const { accessToken } = await signup(app);
+    const h = authHeader(accessToken);
+    const created = await request(app).post("/tasks").set(h).send(baseTask);
+    expect(created.body.task).toMatchObject({ holidayMode: "auto", holidayTime: null });
+    const id = created.body.task.id;
+    const shifted = await request(app).patch(`/tasks/${id}`).set(h).send({ holidayMode: "shift", holidayTime: "10:00" });
+    expect(shifted.body.task).toMatchObject({ holidayMode: "shift", holidayTime: "10:00" });
+    expect((await request(app).patch(`/tasks/${id}`).set(h).send({ holidayMode: "soon" })).status).toBe(400);
+  });
+
   it("refuses an unknown reminder or too many", async () => {
     const { accessToken } = await signup(app);
     const auth = authHeader(accessToken);

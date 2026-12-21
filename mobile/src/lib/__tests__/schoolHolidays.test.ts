@@ -1,4 +1,5 @@
-import { holidayBanner, holidayNotifications } from "../schoolHolidays";
+import { applyHolidayMode, holidayBanner, holidayEffect, holidayNotifications, isHoliday } from "../schoolHolidays";
+import type { Task } from "../../api/types";
 
 const HOLIDAYS = [
   { name: "Vacances de Noël", start: "2026-12-19", end: "2027-01-03" },
@@ -28,5 +29,23 @@ describe("holidayNotifications", () => {
     expect(n[0].date).toEqual(new Date(2027, 0, 3, 18));
     expect(n[0].body).toBe("Pense à préparer les cartables pour lundi 4 janv.");
     expect(holidayNotifications(HOLIDAYS, new Date(2026, 11, 1))[0]).toMatchObject({ title: "Vacances demain", body: "Les vacances de Noël commencent demain. Profites-en bien !" });
+  });
+});
+
+describe("holiday mode of tasks", () => {
+  const t = (over: Partial<Task>): Task => ({ ...({ id: "x", title: "T", category: "Maison", appointmentDate: null, time: "08:00", holidayMode: "auto", holidayTime: null } as unknown as Task), ...over });
+
+  it("suspends school tasks by default and keeps the rest", () => {
+    expect(holidayEffect(t({ category: "École" }))).toBe("off");
+    expect(holidayEffect(t({}))).toBe("keep");
+    expect(holidayEffect(t({ category: "École", holidayMode: "keep" }))).toBe("keep");
+    expect(holidayEffect(t({ category: "École", appointmentDate: "2026-12-22" }))).toBe("keep");
+    expect(holidayEffect(t({ holidayMode: "shift" }))).toBe("keep");
+  });
+
+  it("drops suspended tasks and moves shifted ones, in time order", () => {
+    const out = applyHolidayMode([t({ id: "a", time: "07:00", holidayMode: "shift", holidayTime: "09:30" }), t({ id: "b", category: "École" }), t({ id: "c", time: "09:00" })]);
+    expect(out.map((x) => [x.id, x.time])).toEqual([["c", "09:00"], ["a", "09:30"]]);
+    expect(isHoliday(HOLIDAYS, "2026-12-25")).toBe(true);
   });
 });

@@ -41,6 +41,8 @@ function serializeTask(task: TaskWithMembers) {
     location: task.location,
     remind: task.remind,
     reminders: task.reminders,
+    holidayMode: task.holidayMode,
+    holidayTime: task.holidayTime,
   };
 }
 
@@ -82,6 +84,9 @@ const taskSchema = z.object({
     .array(z.string().refine(isReminderCode, "Ce rappel n'est pas valable."))
     .max(MAX_REMINDERS, `${MAX_REMINDERS} rappels au plus par tâche.`)
     .optional(),
+  // Vacances scolaires : voir Task.holidayMode (prisma/schema.prisma).
+  holidayMode: z.enum(["auto", "keep", "off", "shift"]).optional(),
+  holidayTime: z.string().regex(/^\d{2}:\d{2}$/, "Choisis une heure valide pour les vacances.").nullable().optional(),
 });
 
 type TaskInput = Partial<z.infer<typeof taskSchema>>;
@@ -150,6 +155,8 @@ tasksRouter.post("/", async (req, res) => {
       stars: d.stars,
       inDigest: d.inDigest,
       location: d.location,
+      holidayMode: d.holidayMode ?? "auto",
+      holidayTime: d.holidayTime ?? null,
       ...(reminderFields(d, !!d.appointmentDate) ?? { reminders: [], reminder: false, remind: null }),
       appointmentDate: d.appointmentDate ?? null,
       ...(d.appointmentDate ? appointmentFields(d.appointmentDate) : {}),
