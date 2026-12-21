@@ -424,3 +424,14 @@ export const ShareIcon = makeIcon(
   ],
   16,
 );
+
+// Réglages : trois curseurs.
+export const SlidersIcon = makeIcon(
+  [
+  { kind: "path", d: "M4 7h16M4 12h16M4 17h16" },
+  { kind: "ring", cx: 9, cy: 7, r: 2, tint: true },
+  { kind: "ring", cx: 15, cy: 12, r: 2, tint: true },
+  { kind: "ring", cx: 8, cy: 17, r: 2, tint: true },
+  ],
+  20,
+);

@@ -10,7 +10,7 @@ import { TextField } from "../../src/components/TextField";
 import { Button } from "../../src/components/Button";
 import { TabHeader } from "../../src/components/PageHeader";
 import { BookIcon, ChevronRightIcon, DocumentIcon, GiftIcon, LinkIcon, NoteIcon, PhoneIcon, PlusIcon, StarIcon } from "../../src/components/icons";
-import { useChildAccesses, useCreateMember, useMembers, useStars } from "../../src/hooks/useApi";
+import { useChildAccesses, useCreateMember, useFamily, useMembers, useStars } from "../../src/hooks/useApi";
 import { memberColor } from "../../src/lib/planningView";
 import { memberAge, weekKey } from "../../src/lib/stars";
 import { daysUntilBirthday, nextBirthdayOccurrence } from "../../src/lib/notifications";
@@ -22,14 +22,27 @@ import { de } from "../../src/lib/elision";
 // Same rotation as onboarding, so new members keep alternating colors.
 const TINTS: Tint[] = ["accent", "accent2", "neutral"];
 
-const LINKS: { label: string; detail: string; href: Href; Icon: (p: { size: number; color: string }) => React.JSX.Element; tint: () => string }[] = [
-  { label: "Étoiles", detail: "Pour les enfants", href: "/stars", Icon: StarIcon, tint: () => color.amber },
-  { label: "Notes", detail: "Codes, listes, idées", href: "/notes", Icon: NoteIcon, tint: () => color.pillar4 },
-  { label: "Documents", detail: "Carnets, assurances", href: "/documents", Icon: DocumentIcon, tint: () => color.pillar2 },
-  { label: "Anniversaires", detail: "Et idées cadeaux", href: "/birthdays", Icon: GiftIcon, tint: () => color.pillar4 },
-  { label: "Routines", detail: "Matin et soir", href: "/routines", Icon: BookIcon, tint: () => color.pillar3 },
-  { label: "Accès à l'appli", detail: "Comptes des enfants", href: "/family-access", Icon: PhoneIcon, tint: () => color.pillar1 },
-  { label: "Partager", detail: "Le planning, en lien", href: "/share", Icon: LinkIcon, tint: () => color.pillar1 },
+type Link = { label: string; detail: string; href: Href; Icon: (p: { size: number; color: string }) => React.JSX.Element; tint: () => string };
+
+// Deux groupes, pour voir d'un coup d'œil ce qui concerne les enfants et ce qui concerne la maison.
+const GROUPS: { title: string; links: Link[] }[] = [
+  {
+    title: "Pour les enfants",
+    links: [
+      { label: "Étoiles", detail: "Tâches et récompenses", href: "/stars", Icon: StarIcon, tint: () => color.amber },
+      { label: "Routines", detail: "Matin et soir", href: "/routines", Icon: BookIcon, tint: () => color.pillar3 },
+      { label: "Accès à l'appli", detail: "Leurs comptes", href: "/family-access", Icon: PhoneIcon, tint: () => color.pillar1 },
+    ],
+  },
+  {
+    title: "Pour la maison",
+    links: [
+      { label: "Notes", detail: "Codes, listes, idées", href: "/notes", Icon: NoteIcon, tint: () => color.pillar4 },
+      { label: "Documents", detail: "Carnets, assurances", href: "/documents", Icon: DocumentIcon, tint: () => color.pillar2 },
+      { label: "Anniversaires", detail: "Et idées cadeaux", href: "/birthdays", Icon: GiftIcon, tint: () => color.pillar4 },
+      { label: "Partager", detail: "Le planning, en lien", href: "/share", Icon: LinkIcon, tint: () => color.pillar1 },
+    ],
+  },
 ];
 
 // Ce qu'un compte enfant ne gère pas.
@@ -56,6 +69,11 @@ export default function FamilleTab() {
     .sort((a, b) => a.days - b.days)[0];
   const nextAge = next ? next.date.getFullYear() - Number(next.m.birthday!.slice(0, 4)) : null;
   const childCount = members.filter((m) => connected.has(m.id)).length;
+  // Les adultes qui ont un compte (toi, l'autre parent) sont aussi de la famille : ils passent en tête,
+  // sauf s'ils sont déjà dans les membres sous le même prénom.
+  const { data: family } = useFamily();
+  const memberNames = new Set(members.map((m) => m.name.trim().toLowerCase()));
+  const adults = (family?.accounts ?? []).filter((a) => a.role !== "child" && !memberNames.has(a.name.trim().split(" ")[0].toLowerCase()) && !memberNames.has(a.name.trim().toLowerCase()));
 
   function addMember() {
     if (!name.trim()) return;
@@ -76,8 +94,8 @@ export default function FamilleTab() {
                 <GiftIcon size={26} color={color.pillar4} />
               </View>
               <View style={{ flex: 1, gap: 2 }}>
-                <Text size={11} weight="semibold" style={{ color: color.pillar4, letterSpacing: 0.6 }}>
-                  {next.days === 0 ? "AUJOURD'HUI" : next.days === 1 ? "DEMAIN" : `DANS ${next.days} JOURS`}
+                <Text size={12} weight="semibold" style={{ color: color.pillar4 }}>
+                  {next.days === 0 ? "Aujourd'hui" : next.days === 1 ? "Demain" : `Dans ${next.days} jours`}
                 </Text>
                 <Text heading weight="semibold" size={16} numberOfLines={2}>
                   Anniversaire {de(next.m.name)}
@@ -98,7 +116,7 @@ export default function FamilleTab() {
               Membres
             </Text>
             <Text size={12} tone="faint">
-              {members.length}
+              {members.length + adults.length}
               {childCount > 0 ? ` · ${childCount} enfant${childCount > 1 ? "s" : ""} connecté${childCount > 1 ? "s" : ""}` : ""}
             </Text>
           </View>
@@ -108,6 +126,27 @@ export default function FamilleTab() {
             </Text>
           )}
           <Card>
+            {adults.map((a, i) => (
+              <Pressable
+                key={a.id}
+                onPress={isChild ? undefined : () => router.push(a.isMe ? "/profile" : "/family-access")}
+                disabled={isChild}
+                accessibilityLabel={a.isMe ? "Ton profil" : `${a.name}, parent`}
+                style={{ flexDirection: "row", alignItems: "center", gap: space.sm, paddingVertical: space.sm, borderTopWidth: i > 0 ? 1 : 0, borderTopColor: color.divider }}
+              >
+                <Avatar initials={a.name} bg={color.accent800} fg={color.accent100} size={34} />
+                <View style={{ flex: 1, gap: 1 }}>
+                  <Text size={15} weight="medium">
+                    {a.name}
+                    {a.isMe ? <Text size={15} tone="faint">{" (toi)"}</Text> : null}
+                  </Text>
+                  <Text size={12} tone="faint">
+                    parent · {a.isMe ? "ton compte" : "a son compte"}
+                  </Text>
+                </View>
+                {!isChild && <ChevronRightIcon size={14} color={color.neutral500} />}
+              </Pressable>
+            ))}
             {members.length === 0 && (
               <Text size={13} tone="muted">
                 Aucun membre pour l'instant. Ajoute les personnes de ta famille pour leur attribuer des tâches.
@@ -119,7 +158,7 @@ export default function FamilleTab() {
                 onPress={isChild ? undefined : () => router.push(`/member/${m.id}`)}
                 disabled={isChild}
                 accessibilityLabel={`Fiche ${de(m.name)}`}
-                style={{ flexDirection: "row", alignItems: "center", gap: space.sm, paddingVertical: space.sm, borderTopWidth: i > 0 ? 1 : 0, borderTopColor: color.divider }}
+                style={{ flexDirection: "row", alignItems: "center", gap: space.sm, paddingVertical: space.sm, borderTopWidth: i > 0 || adults.length > 0 ? 1 : 0, borderTopColor: color.divider }}
               >
                 <Avatar initials={m.name.trim().charAt(0).toUpperCase()} bg={memberColor(i) + "29"} fg={memberColor(i)} size={34} />
                 <View style={{ flex: 1, gap: 1 }}>
@@ -167,21 +206,41 @@ export default function FamilleTab() {
           )}
         </View>
 
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
-          {LINKS.filter((l) => !isChild || !ADULT_ONLY.includes(l.label)).map(({ label, detail, href, Icon, tint }) => (
-            <Pressable key={label} onPress={() => router.push(href)} accessibilityRole="button" accessibilityLabel={`${label}, ${detail}`} style={{ flexBasis: "47%", flexGrow: 1 }}>
-              <Card style={{ gap: 4, padding: space.md, minHeight: 92, alignItems: "center", justifyContent: "center" }}>
-                <Icon size={20} color={tint()} />
-                <Text size={14} weight="semibold" center style={{ marginTop: space.xs }} numberOfLines={1}>
-                  {label}
-                </Text>
-                <Text size={11} tone="faint" center numberOfLines={1}>
-                  {detail}
-                </Text>
+        {GROUPS.map((g) => {
+          const links = g.links.filter((l) => !isChild || !ADULT_ONLY.includes(l.label));
+          if (links.length === 0) return null;
+          return (
+            <View key={g.title} style={{ gap: space.sm }}>
+              <Text heading weight="semibold" size={16}>
+                {g.title}
+              </Text>
+              <Card style={{ padding: 0 }}>
+                {links.map(({ label, detail, href, Icon, tint }, i) => (
+                  <Pressable
+                    key={label}
+                    onPress={() => router.push(href)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${label}, ${detail}`}
+                    style={{ flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.md, paddingHorizontal: space.md, borderTopWidth: i > 0 ? 1 : 0, borderTopColor: color.divider }}
+                  >
+                    <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: tint() + "29", alignItems: "center", justifyContent: "center" }}>
+                      <Icon size={18} color={tint()} />
+                    </View>
+                    <View style={{ flex: 1, gap: 1 }}>
+                      <Text size={15} weight="medium">
+                        {label}
+                      </Text>
+                      <Text size={12} tone="faint" numberOfLines={1}>
+                        {detail}
+                      </Text>
+                    </View>
+                    <ChevronRightIcon size={14} color={color.neutral500} />
+                  </Pressable>
+                ))}
               </Card>
-            </Pressable>
-          ))}
-        </View>
+            </View>
+          );
+        })}
       </ScrollView>
     </Screen>
   );

@@ -12,13 +12,34 @@ import { starsLabel } from "../lib/stars";
 // la carte résumé du haut et le trait de l'heure actuelle.
 
 /** Anneau d'avancement ; sans `tint`, il prend le dégradé du logo. */
-export function ProgressRing({ done, total, size, stroke, tint, children }: { done: number; total: number; size: number; stroke: number; tint?: string; children?: ReactNode }) {
+export function ProgressRing({
+  done,
+  total,
+  size,
+  stroke,
+  tint,
+  children,
+}: {
+  done: number;
+  total: number;
+  size: number;
+  stroke: number;
+  tint?: string;
+  children?: ReactNode;
+}) {
   const id = `r${useId().replace(/:/g, "")}`;
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   const ratio = total ? Math.min(1, done / total) : 0;
   return (
-    <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
+    <View
+      style={{
+        width: size,
+        height: size,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
       <Svg width={size} height={size} style={{ position: "absolute", transform: [{ rotate: "-90deg" }] }}>
         <Defs>
           <LinearGradient id={id} x1="0" y1="0" x2="1" y2="1">
@@ -54,61 +75,58 @@ export interface Bubble {
   total: number;
 }
 
-/** « Tous » puis une bulle par membre ; toucher une bulle montre son planning. */
-export function MemberBubbles({ bubbles, selectedId, onSelect, all }: { bubbles: Bubble[]; selectedId: string | null; onSelect: (id: string | null) => void; all: { done: number; total: number } }) {
-  const item = (key: string, label: string, sub: string, selected: boolean, onPress: () => void, ring: ReactNode) => (
-    <Pressable
-      key={key}
-      onPress={onPress}
-      accessibilityRole="tab"
-      accessibilityState={{ selected }}
-      accessibilityLabel={`${label}, ${sub.replace("/", " sur ")} à cocher`}
-      style={{ alignItems: "center", gap: 3, width: 58 }}
-    >
-      {ring}
-      <Text size={11} weight={selected ? "semibold" : "regular"} tone={selected ? "text" : "faint"} numberOfLines={1}>
-        {sub}
-      </Text>
-    </Pressable>
-  );
+/**
+ * Une bulle par membre, dans la carte du haut ; toucher une bulle montre son
+ * planning, la toucher encore revient à toute la famille. « Tous » n'a plus de
+ * bulle à lui : c'est le grand anneau de la carte.
+ */
+export function MemberBubbles({ bubbles, selectedId, onSelect }: { bubbles: Bubble[]; selectedId: string | null; onSelect: (id: string | null) => void }) {
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.xs, flexGrow: 1, justifyContent: "space-between" }} accessibilityRole="tablist">
-      {item(
-        "all",
-        "Toute la famille",
-        `${all.done}/${all.total}`,
-        selectedId === null,
-        () => onSelect(null),
-        <ProgressRing done={all.done} total={all.total} size={48} stroke={3.5}>
-          <View style={[bubbleIn, { backgroundColor: selectedId === null ? color.accent800 : color.neutral900 }]}>
-            <Text size={11} weight="semibold" style={{ color: selectedId === null ? color.accent100 : color.neutral400 }}>
-              Tous
-            </Text>
-          </View>
-        </ProgressRing>,
-      )}
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.md }} accessibilityRole="tablist">
       {bubbles.map((b) => {
         const selected = selectedId === b.id;
-        return item(
-          b.id,
-          b.label,
-          `${b.done}/${b.total}`,
-          selected,
-          () => onSelect(selected ? null : b.id),
-          <ProgressRing done={b.done} total={b.total} size={48} stroke={selected ? 4 : 3.5} tint={b.tint}>
-            <View style={[bubbleIn, { backgroundColor: b.tint + (selected ? "4D" : "29"), ...(selected ? { boxShadow: `0 0 12px ${b.tint}80` } : null) }]}>
-              <Text heading weight="semibold" size={14} style={{ color: selected ? color.text : b.tint }}>
-                {b.initial}
-              </Text>
-            </View>
-          </ProgressRing>,
+        return (
+          <Pressable
+            key={b.id}
+            onPress={() => onSelect(selected ? null : b.id)}
+            hitSlop={6}
+            accessibilityRole="tab"
+            accessibilityState={{ selected }}
+            accessibilityLabel={`${b.label}, ${b.done} sur ${b.total} à cocher`}
+            style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
+          >
+            <ProgressRing done={b.done} total={b.total} size={36} stroke={3} tint={b.tint}>
+              <View
+                style={[
+                  bubbleIn,
+                  {
+                    backgroundColor: b.tint + (selected ? "4D" : "29"),
+                    ...(selected ? { boxShadow: `0 0 10px ${b.tint}80` } : null),
+                  },
+                ]}
+              >
+                <Text heading weight="semibold" size={13} style={{ color: selected ? color.text : b.tint }}>
+                  {b.initial}
+                </Text>
+              </View>
+            </ProgressRing>
+            <Text size={12} weight={selected ? "semibold" : "regular"} tone={selected ? "text" : "faint"} numberOfLines={1}>
+              {b.done}/{b.total}
+            </Text>
+          </Pressable>
         );
       })}
     </ScrollView>
   );
 }
 
-const bubbleIn = { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center" } as const;
+const bubbleIn = {
+  width: 28,
+  height: 28,
+  borderRadius: 14,
+  alignItems: "center",
+  justifyContent: "center",
+} as const;
 
 /** Carte du haut : la famille (repas du soir, budget) ou une personne (encouragement, étoiles). */
 export function PlanningHero({
@@ -117,66 +135,148 @@ export function PlanningHero({
   tint,
   title,
   lines,
+  footer,
+  onRingPress,
 }: {
   done: number;
   total: number;
   /** Couleur de la personne choisie ; sans elle, le dégradé du logo. */
   tint?: string;
   title: string;
-  lines: { kind: "meal" | "budget" | "stars" | "plain"; text: string; danger?: boolean; onPress?: () => void }[];
+  lines: {
+    kind: "meal" | "budget" | "stars" | "plain";
+    text: string;
+    danger?: boolean;
+    onPress?: () => void;
+  }[];
+  /** Les bulles des membres, sous le résumé. */
+  footer?: ReactNode;
+  /** Toucher l'anneau revient à toute la famille (quand une personne est choisie). */
+  onRingPress?: () => void;
 }) {
-  return (
-    <Card bracket style={{ flexDirection: "row", alignItems: "center", gap: space.lg, paddingVertical: space.md, paddingHorizontal: space.md, borderWidth: 1, borderColor: (tint ?? color.accent) + "40" }}>
-      <ProgressRing done={done} total={total} size={70} stroke={7} tint={tint}>
-        {/* École et Travail ne se cochent pas : l'anneau ne compte que les tâches à cocher, et le dit. */}
-        <View accessible accessibilityLabel={`${done} tâche${done > 1 ? "s" : ""} faite${done > 1 ? "s" : ""} sur ${total} à cocher`} style={{ alignItems: "center" }}>
-          <Text heading weight="semibold" size={17}>
-            {done}/{total}
-          </Text>
-          <Text size={9} tone="faint">
-            à cocher
-          </Text>
-        </View>
-      </ProgressRing>
-      <View style={{ flex: 1, gap: 4 }}>
-        <Text heading weight="semibold" size={16}>
-          {title}
+  const ring = (
+    <ProgressRing done={done} total={total} size={70} stroke={7} tint={tint}>
+      {/* École et Travail ne se cochent pas : l'anneau ne compte que les tâches à cocher, et le dit. */}
+      <View
+        accessible
+        accessibilityLabel={`${done} tâche${done > 1 ? "s" : ""} faite${done > 1 ? "s" : ""} sur ${total} à cocher`}
+        style={{ alignItems: "center" }}
+      >
+        <Text heading weight="semibold" size={17}>
+          {done}/{total}
         </Text>
-        {lines.map((l, i) => {
-          const icon =
-            l.kind === "meal" ? <MealIcon size={14} color={color.pillar2} /> : l.kind === "budget" ? <WalletIcon size={14} color={l.danger ? color.danger : color.pillar3} /> : l.kind === "stars" ? <StarIcon size={14} color={color.amber} /> : null;
-          const row = (
-            <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
-              {icon}
-              <Text size={13} numberOfLines={1} style={{ flex: 1, color: l.danger ? color.danger : l.kind === "stars" ? color.amber : l.kind === "plain" ? color.neutral500 : color.text }}>
-                {l.text}
-              </Text>
-            </View>
-          );
-          return l.onPress ? (
-            <Pressable key={i} onPress={l.onPress} accessibilityRole="button">
-              {row}
-            </Pressable>
-          ) : (
-            <View key={i}>{row}</View>
-          );
-        })}
+        <Text size={9} tone="faint">
+          à cocher
+        </Text>
       </View>
+    </ProgressRing>
+  );
+  return (
+    <Card
+      bracket
+      style={{
+        gap: space.md,
+        paddingVertical: space.md,
+        paddingHorizontal: space.md,
+        borderWidth: 1,
+        borderColor: (tint ?? color.accent) + "40",
+      }}
+    >
+      <View style={{ flexDirection: "row", alignItems: "center", gap: space.lg }}>
+        {onRingPress ? (
+          <Pressable onPress={onRingPress} accessibilityRole="button" accessibilityLabel="Revenir à toute la famille">
+            {ring}
+          </Pressable>
+        ) : (
+          ring
+        )}
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text heading weight="semibold" size={16}>
+            {title}
+          </Text>
+          {lines.map((l, i) => {
+            const icon =
+              l.kind === "meal" ? (
+                <MealIcon size={14} color={color.pillar2} />
+              ) : l.kind === "budget" ? (
+                <WalletIcon size={14} color={l.danger ? color.danger : color.pillar3} />
+              ) : l.kind === "stars" ? (
+                <StarIcon size={14} color={color.amber} />
+              ) : null;
+            const row = (
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: space.xs,
+                }}
+              >
+                {icon}
+                <Text
+                  size={13}
+                  numberOfLines={1}
+                  style={{
+                    flex: 1,
+                    color: l.danger ? color.danger : l.kind === "stars" ? color.amber : l.kind === "plain" ? color.neutral500 : color.text,
+                  }}
+                >
+                  {l.text}
+                </Text>
+              </View>
+            );
+            return l.onPress ? (
+              <Pressable key={i} onPress={l.onPress} accessibilityRole="button">
+                {row}
+              </Pressable>
+            ) : (
+              <View key={i}>{row}</View>
+            );
+          })}
+        </View>
+      </View>
+      {footer}
     </Card>
   );
 }
 
-export const starsLine = (n: number, today: boolean) => (n > 0 ? `${starsLabel(n)} à gagner ${today ? "aujourd'hui" : "ce jour-là"}` : "Toutes les étoiles sont gagnées !");
+export const starsLine = (n: number, today: boolean) =>
+  n > 0 ? `${starsLabel(n)} à gagner ${today ? "aujourd'hui" : "ce jour-là"}` : "Toutes les étoiles sont gagnées !";
 
 /** Trait lumineux de l'heure actuelle, entre les tâches. */
 export function NowLine({ time }: { time: string }) {
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, marginVertical: -2 }} accessibilityLabel={`Il est ${time}`}>
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: space.sm,
+        marginVertical: -2,
+      }}
+      accessibilityLabel={`Il est ${time}`}
+    >
       <Text mono size={11} weight="semibold" style={{ color: color.accent }}>
         {time}
       </Text>
-      <View style={{ flex: 1, height: 2, borderRadius: radius.sm, backgroundColor: color.accent, boxShadow: `0 0 8px ${color.accent}` }}>
-        <View style={{ position: "absolute", left: -4, top: -3, width: 8, height: 8, borderRadius: 4, backgroundColor: color.accent }} />
+      <View
+        style={{
+          flex: 1,
+          height: 2,
+          borderRadius: radius.sm,
+          backgroundColor: color.accent,
+          boxShadow: `0 0 8px ${color.accent}`,
+        }}
+      >
+        <View
+          style={{
+            position: "absolute",
+            left: -4,
+            top: -3,
+            width: 8,
+            height: 8,
+            borderRadius: 4,
+            backgroundColor: color.accent,
+          }}
+        />
       </View>
     </View>
   );

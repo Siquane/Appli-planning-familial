@@ -84,7 +84,7 @@ export default function HomeScreen() {
   }, [tasks, selected, week, filterCategories, hideRecurring, holidayDay]);
   const dayTasks = useMemo(
     () => filterByMembers(categoryTasks, selectedMemberId ? [selectedMemberId] : [], memberIdsAll),
-    [categoryTasks, selectedMemberId, memberIdsAll]
+    [categoryTasks, selectedMemberId, memberIdsAll],
   );
 
   function goToWeek(offset: number) {
@@ -128,7 +128,12 @@ export default function HomeScreen() {
         tint: memberColor(selectedIndex),
         title: cheerLine(selectedMember.name, doneCount, checkable.length),
         lines: checkable.some((t) => t.stars > 0)
-          ? [{ kind: "stars" as const, text: starsLine(starsToWin(checkable, doneIds), isToday) }]
+          ? [
+              {
+                kind: "stars" as const,
+                text: starsLine(starsToWin(checkable, doneIds), isToday),
+              },
+            ]
           : [{ kind: "plain" as const, text: progress.detail }],
       }
     : {
@@ -137,16 +142,33 @@ export default function HomeScreen() {
         tint: undefined,
         title: `${firstName ? `Salut ${firstName}` : "Salut"}, ${lowerFirst(progressLine(familyDone, familyCheckable.length).title)}`,
         lines: [
-          { kind: "meal" as const, text: lines.dinner, onPress: () => router.push("/repas") },
-          { kind: "budget" as const, text: lines.budget, danger: lines.overBudget, onPress: () => router.push("/budget?tab=budget") },
+          {
+            kind: "meal" as const,
+            text: lines.dinner,
+            onPress: () => router.push("/repas"),
+          },
+          {
+            kind: "budget" as const,
+            text: lines.budget,
+            danger: lines.overBudget,
+            onPress: () => router.push("/budget?tab=budget"),
+          },
         ],
       };
 
   function onToggle(taskId: string) {
     const done = !doneIds.has(taskId);
     // Dernière tâche du jour cochée : petite célébration.
-    if (done && doneCount + 1 === checkable.length) useToastStore.getState().show(selected === today && isCurrentWeek ? "Tout est fait pour aujourd'hui, bravo la famille !" : "Tout est fait pour ce jour-là, bravo !", "party");
-    toggleDone.mutate({ taskId, day, done }, { onError: (e) => useToastStore.getState().show(errorText(e, "enregistrer la tâche")) });
+    if (done && doneCount + 1 === checkable.length)
+      useToastStore
+        .getState()
+        .show(selected === today && isCurrentWeek ? "Tout est fait pour aujourd'hui, bravo la famille !" : "Tout est fait pour ce jour-là, bravo !", "party");
+    toggleDone.mutate(
+      { taskId, day, done },
+      {
+        onError: (e) => useToastStore.getState().show(errorText(e, "enregistrer la tâche")),
+      },
+    );
   }
 
   // Les tâches déjà faites cette semaine ne se replanifient plus (le serveur les écarte aussi).
@@ -161,19 +183,34 @@ export default function HomeScreen() {
   }, [members]);
 
   return (
-    <Screen techGrid edges={["top"]} style={{ gap: space.xl }} refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} tintColor={color.accent} />}>
+    <Screen
+      techGrid
+      edges={["top"]}
+      style={{ gap: space.xl }}
+      refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} tintColor={color.accent} />}
+    >
       <TabHeader title="Planning" />
 
-      <PlanningHero {...hero} />
-
-      {members.length > 1 && (
-        <MemberBubbles
-          all={{ done: familyDone, total: familyCheckable.length }}
-          bubbles={members.map((m, i) => ({ id: m.id, label: m.name, initial: m.name.trim().charAt(0).toUpperCase(), tint: memberColor(i), ...memberProgress(categoryTasks, m.id, doneIds) }))}
-          selectedId={selectedMemberId}
-          onSelect={(id) => setFilterIds(id ? [id] : [])}
-        />
-      )}
+      {/* Un seul compteur : le grand anneau est « toute la famille », les bulles dessous sont chaque personne. */}
+      <PlanningHero
+        {...hero}
+        onRingPress={selectedMember ? () => setFilterIds([]) : undefined}
+        footer={
+          members.length > 1 ? (
+            <MemberBubbles
+              bubbles={members.map((m, i) => ({
+                id: m.id,
+                label: m.name,
+                initial: m.name.trim().charAt(0).toUpperCase(),
+                tint: memberColor(i),
+                ...memberProgress(categoryTasks, m.id, doneIds),
+              }))}
+              selectedId={selectedMemberId}
+              onSelect={(id) => setFilterIds(id ? [id] : [])}
+            />
+          ) : null
+        }
+      />
 
       {upcomingBirthday && (
         <Card row style={{ alignItems: "center", backgroundColor: color.accent900 }}>
@@ -202,11 +239,23 @@ export default function HomeScreen() {
       </View>
 
       <SlideIn k={`${week}-${selected}`} direction={dayDir} style={{ gap: space.sm }}>
-        <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between" }}>
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "baseline",
+            justifyContent: "space-between",
+          }}
+        >
           <Text heading weight="semibold" size={16}>
             {selectedMember && !isChild ? `${WEEKDAYS_FULL[selected]} ${de(selectedMember.name)}` : `${WEEKDAYS_FULL[selected]} ${shortDate(day)}`}
           </Text>
-          <View style={{ flexDirection: "row", alignItems: "baseline", gap: space.sm }}>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "baseline",
+              gap: space.sm,
+            }}
+          >
             {dayTasks.length > 0 && (
               <Text size={12} tone="faint">
                 {dayTasks.length} tâche{dayTasks.length > 1 ? "s" : ""}
@@ -230,7 +279,13 @@ export default function HomeScreen() {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.xs }}>
             <Chip label="Toutes" selected={activeCategories.length === 0} onPress={() => setFilterCategories([])} size="sm" />
             {TASK_CATEGORIES.map((c) => (
-              <Chip key={c} label={c} selected={activeCategories.includes(c)} onPress={() => setFilterCategories(toggleMember(activeCategories, c, TASK_CATEGORIES))} size="sm" />
+              <Chip
+                key={c}
+                label={c}
+                selected={activeCategories.includes(c)}
+                onPress={() => setFilterCategories(toggleMember(activeCategories, c, TASK_CATEGORIES))}
+                size="sm"
+              />
             ))}
             <Chip label="Masquer les récurrentes" selected={hideRecurring} onPress={() => setHideRecurring(!hideRecurring)} size="sm" />
           </ScrollView>
@@ -281,12 +336,14 @@ export default function HomeScreen() {
         <Pressable onPress={() => router.push("/sorties")} accessibilityRole="button">
           <Card row style={{ alignItems: "center" }}>
             <SunIcon size={16} color={color.amber} />
-            <Text size={15} weight="medium" style={{ flex: 1, marginLeft: space.sm }}>
-              Sorties & idées
-            </Text>
-            <Text size={12} tone="faint" style={{ marginRight: space.sm }}>
-              Que faire ce week-end ?
-            </Text>
+            <View style={{ flex: 1, marginLeft: space.sm, gap: 2 }}>
+              <Text size={15} weight="medium">
+                Sorties & idées
+              </Text>
+              <Text size={12} tone="faint">
+                Que faire ce week-end ?
+              </Text>
+            </View>
             <ChevronRightIcon size={14} color={color.neutral500} />
           </Card>
         </Pressable>
@@ -298,11 +355,18 @@ export default function HomeScreen() {
           onPress={() => router.push("/replan")}
           accessibilityRole="button"
           accessibilityLabel="Replanifier les tâches flexibles"
-          style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space.xs, paddingVertical: space.sm }}
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: space.xs,
+            paddingVertical: space.sm,
+          }}
         >
           <ReshuffleIcon size={14} color={color.neutral500} />
           <Text size={13} tone="faint">
-            {flexibleCount} tâche{flexibleCount > 1 ? "s" : ""} flexible{flexibleCount > 1 ? "s" : ""} ·{" "}
+            {flexibleCount} tâche{flexibleCount > 1 ? "s" : ""} flexible
+            {flexibleCount > 1 ? "s" : ""} ·{" "}
           </Text>
           <Text size={13} tone="accent">
             Replanifier

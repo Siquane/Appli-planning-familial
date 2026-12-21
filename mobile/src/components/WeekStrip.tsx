@@ -27,7 +27,8 @@ export function WeekStrip({
   marks?: boolean[];
   tint?: string;
 }) {
-  const pill = tint ? tint + "38" : color.accent800;
+  // Même dessin partout (pastille pleine) ; seule la teinte change selon l'onglet.
+  const pill = tint ? tint + "4D" : color.accent800;
   // La pastille du jour choisi glisse d'un jour à l'autre.
   const [width, setWidth] = useState(0);
   const pos = useRef(new Animated.Value(selected)).current;
@@ -42,7 +43,7 @@ export function WeekStrip({
       {itemW > 0 ? (
         <Animated.View
           pointerEvents="none"
-          style={{ position: "absolute", top: 0, bottom: 0, width: itemW, borderRadius: radius.md, backgroundColor: pill, ...(tint ? { borderWidth: 1, borderColor: tint } : null), left: pos.interpolate({ inputRange: [0, 6], outputRange: [0, 6 * (itemW + GAP)] }) }}
+          style={{ position: "absolute", top: 0, bottom: 0, width: itemW, borderRadius: radius.md, backgroundColor: pill, left: pos.interpolate({ inputRange: [0, 6], outputRange: [0, 6 * (itemW + GAP)] }) }}
         />
       ) : null}
       {WEEKDAYS_SHORT.map((label, i) => {

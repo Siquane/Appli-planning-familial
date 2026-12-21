@@ -119,11 +119,11 @@ export default function TaskDetailScreen() {
             <Text weight="medium" size={13} tone="muted">
               Assignée à
             </Text>
-            <View style={{ flexDirection: "row", gap: space.sm }}>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.md }}>
               {assigned.map((m) => (
-                <View key={m.id} style={{ alignItems: "center", gap: space.xs }}>
+                <View key={m.id} style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
                   <Avatar initials={m.initials} bg={m.tint === "neutral" ? color.neutral700 : color.accent800} fg={m.tint === "neutral" ? color.neutral100 : color.accent100} size={32} />
-                  <Text size={12} tone="muted">
+                  <Text size={15}>
                     {m.name}
                   </Text>
                 </View>
