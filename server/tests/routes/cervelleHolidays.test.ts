@@ -1,9 +1,11 @@
 import request from "supertest";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { app } from "../../src/index";
 import { prisma } from "../../src/db";
 import { addDays, parisDay } from "../../src/lib/cervelle/days";
 import { HOLIDAY_OUTFITS } from "../../src/lib/cervelle/holidays";
+import { setPushSender, type PushMessage } from "../../src/lib/familyAlerts";
+import { HOLIDAY_PUSH, notifyHolidays } from "../../src/routes/cervelleHolidays";
 import { authHeader, signup } from "../helpers";
 
 describe("Cervelle — mode vacances", () => {
@@ -41,5 +43,47 @@ describe("Cervelle — mode vacances", () => {
     expect((await request(app).put(`${url}/holidays/auto`).set(auth).send({ auto: false })).body).toEqual({ auto: false });
     expect((await request(app).delete(`${url}/holidays/${added.body.holiday.id}`).set(auth)).status).toBe(204);
     expect((await request(app).get(`${url}/home`).set(auth)).body.learner.holiday.current).toBeNull();
+  });
+
+  describe("« C'est les vacances ! »", () => {
+    afterEach(() => setPushSender(null));
+
+    it("sends it once per holiday, from 10 h, during the first days only", async () => {
+      const sent: PushMessage[] = [];
+      setPushSender(async (m) => {
+        sent.push(...m);
+      });
+      const { accessToken } = await signup(app);
+      const auth = authHeader(accessToken);
+      const learnerId = (await request(app).post("/cervelle/learners").set(auth).send({ name: "Edouard", level: "primaire" })).body.learner.id as string;
+      const code = await request(app).post(`/cervelle/learners/${learnerId}/code`).set(auth);
+      const login = await request(app).post("/cervelle/child/login").send({ code: code.body.code });
+      await request(app).put("/cervelle/child/push").set({ Authorization: `Bearer ${login.body.token}` }).send({ token: "ExponentPushToken[vac]" });
+
+      const today = parisDay();
+      const at = (h: number) => new Date(`${today}T${String(h - 1).padStart(2, "0")}:30:00Z`);
+      await request(app).post(`/cervelle/learners/${learnerId}/holidays`).set(auth).send({ start: addDays(today, -2), end: addDays(today, 5) });
+
+      await notifyHolidays(at(8));
+      expect(sent.filter((m) => m.to === "ExponentPushToken[vac]")).toHaveLength(0);
+      await notifyHolidays(at(14));
+      await notifyHolidays(at(15));
+      expect(sent.filter((m) => m.to === "ExponentPushToken[vac]")).toEqual([expect.objectContaining(HOLIDAY_PUSH)]);
+    });
+
+    it("stays quiet when the holidays began more than 3 days ago", async () => {
+      const sent: PushMessage[] = [];
+      setPushSender(async (m) => {
+        sent.push(...m);
+      });
+      const { accessToken } = await signup(app);
+      const auth = authHeader(accessToken);
+      const learnerId = (await request(app).post("/cervelle/learners").set(auth).send({ name: "Jules", level: "primaire" })).body.learner.id as string;
+      await prisma.learnerDevice.create({ data: { learnerId, tokenHash: `h-${learnerId}`, pushToken: "ExponentPushToken[old]" } });
+      const today = parisDay();
+      await prisma.learnerHoliday.create({ data: { learnerId, start: addDays(today, -5), end: addDays(today, 5) } });
+      await notifyHolidays(new Date(`${today}T13:00:00Z`));
+      expect(sent.filter((m) => m.to === "ExponentPushToken[old]")).toHaveLength(0);
+    });
   });
 });

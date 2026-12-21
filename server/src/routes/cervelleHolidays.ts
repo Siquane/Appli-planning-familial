@@ -5,6 +5,8 @@ import { prisma } from "../db";
 import { addDays, beforeParisDay, parisDay } from "../lib/cervelle/days";
 import { dressForHoliday, holidayState, mergePeriods, shelteredDays, type HolidayPeriod } from "../lib/cervelle/holidays";
 import { shopItem } from "../lib/cervelle/shop";
+import { sendPush } from "../lib/familyAlerts";
+import { CERVELLE_CHANNEL } from "../lib/cervelle/push";
 import { SCHOOL_ZONES, allHolidays, holidaysBetween, type SchoolZone } from "../lib/schoolHolidays";
 
 // Mode vacances : les vacances d'un enfant (vacances scolaires de la zone de
@@ -86,6 +88,57 @@ export async function postcard(learnerId: string, period: { start: string; end: 
     }),
   ]);
   return { workedDays: new Set(sessions.map((s) => s.day)).size, learned };
+}
+
+// ─── « C'est les vacances ! » sur le téléphone de l'enfant ──────────────
+// Une notification par période de vacances, envoyée par le serveur (il n'a
+// pas de minuteur : on vérifie au réveil et à chaque appel, au plus toutes
+// les 10 minutes), à partir de 10 h et pendant les 3 premiers jours.
+
+export const HOLIDAY_PUSH = {
+  title: "C'est les vacances !",
+  body: "Viens réviser un peu ou t'amuser avec Cervelle, quand tu veux. Ta série est à l'abri.",
+};
+const PUSH_FROM_HOUR = 10;
+const PUSH_UNTIL_HOUR = 20;
+const PUSH_DAYS = 3;
+
+const parisHour = (d: Date) => Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "2-digit", hourCycle: "h23" }).format(d));
+
+/** Annonce les vacances aux enfants qui ne l'ont pas encore reçue pour ces vacances. Ne lève jamais d'erreur. */
+export async function notifyHolidays(now = new Date()): Promise<number> {
+  try {
+    const hour = parisHour(now);
+    if (hour < PUSH_FROM_HOUR || hour >= PUSH_UNTIL_HOUR) return 0;
+    const today = parisDay(now);
+    const learners = await prisma.learner.findMany({ where: { devices: { some: { pushToken: { not: null } } } } });
+    let sent = 0;
+    for (const learner of learners) {
+      const cur = holidayState(await holidayPeriods(learner, today), today).current;
+      if (!cur || learner.holidayPushFor === cur.start || addDays(cur.start, PUSH_DAYS - 1) < today) continue;
+      // Réservé d'abord : deux serveurs ou deux appels n'envoient pas deux fois.
+      const claimed = await prisma.learner.updateMany({
+        where: { id: learner.id, OR: [{ holidayPushFor: null }, { holidayPushFor: { not: cur.start } }] },
+        data: { holidayPushFor: cur.start },
+      });
+      if (!claimed.count) continue;
+      const devices = await prisma.learnerDevice.findMany({ where: { learnerId: learner.id, pushToken: { not: null } }, select: { pushToken: true } });
+      await sendPush(devices.map((d) => ({ to: d.pushToken!, ...HOLIDAY_PUSH, data: { url: "/" }, channelId: CERVELLE_CHANNEL, sound: "default" as const })));
+      sent++;
+    }
+    return sent;
+  } catch (e) {
+    console.error("Cervelle: holiday notification failed", e);
+    return 0;
+  }
+}
+
+let lastCheck = 0;
+/** Au plus toutes les 10 minutes, sans attendre (pas pendant les tests). */
+export function maybeNotifyHolidays() {
+  if (process.env.VITEST || Date.now() - lastCheck < 10 * 60 * 1000) return;
+  lastCheck = Date.now();
+  void notifyHolidays();
 }
 
 interface Deps {

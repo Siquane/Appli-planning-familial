@@ -34,6 +34,7 @@ import { savingsGoalsRouter } from "./routes/savingsGoals";
 import { planRouter } from "./routes/plan";
 import { billingRouter } from "./routes/billing";
 import { cervelleRouter } from "./routes/cervelle";
+import { maybeNotifyHolidays } from "./routes/cervelleHolidays";
 import { cervelleBody } from "./middleware/cervelleBody";
 import { grantLifetimePremium } from "./lib/lifetimePremium";
 
@@ -50,6 +51,11 @@ app.use(compression());
 // Cervelle receives course photos in the request body (base64): its own,
 // larger limit for identified callers only, mounted before the global 100 kB
 // JSON parser.
+// « C'est les vacances ! » : vérifié au fil des visites (pas de minuteur sur l'hébergement gratuit).
+app.use((_req, _res, next) => {
+  maybeNotifyHolidays();
+  next();
+});
 app.use("/cervelle", cervelleBody, cervelleRouter);
 app.use(express.json());
 
@@ -97,7 +103,10 @@ app.use((err: unknown, _req: express.Request, res: express.Response, _next: expr
 });
 
 if (require.main === module) {
-  app.listen(env.port, () => console.log(`Passerelle API listening on :${env.port}`));
+  app.listen(env.port, () => {
+    console.log(`Passerelle API listening on :${env.port}`);
+    maybeNotifyHolidays();
+  });
   grantLifetimePremium()
     .then((n) => n > 0 && console.log(`Premium à vie : ${n} compte(s)`))
     .catch((e) => console.error("Premium à vie non appliqué", e));

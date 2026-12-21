@@ -649,6 +649,8 @@ model Learner {
   frozenDays   String[]      @default([])
   /// Mode vacances (src/lib/cervelle/holidays.ts) : suivre les vacances scolaires de la zone de la famille.
   holidayAuto  Boolean       @default(true)
+  /// Premier jour des vacances déjà annoncées par « C'est les vacances ! » (notification), ou null.
+  holidayPushFor String?
   // Day on which the daily missions' chest was opened.
   chestDay     String?
   owned        String[]      @default([])
