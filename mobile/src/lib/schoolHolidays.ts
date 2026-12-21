@@ -1,0 +1,69 @@
+import type { SchoolHoliday } from "../api/types";
+import { addDays, parseDay, shortDate } from "./appointments";
+
+// Le bandeau « vacances » du planning pour un jour donné.
+
+const DAY_NAMES = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+
+export interface HolidayBanner {
+  title: string;
+  detail: string;
+  /** true pendant les vacances, false la veille (dernier jour d'école). */
+  during: boolean;
+}
+
+/** « vacances de Noël » au milieu d'une phrase. */
+function lower(name: string): string {
+  return name.charAt(0).toLowerCase() + name.slice(1);
+}
+
+export function holidayBanner(holidays: SchoolHoliday[], day: string): HolidayBanner | null {
+  const now = holidays.find((h) => h.start <= day && day <= h.end);
+  if (now) {
+    const back = addDays(now.end, 1);
+    return {
+      title: now.name,
+      detail: `Rentrée ${DAY_NAMES[parseDay(back).getDay()]} ${shortDate(back)}`,
+      during: true,
+    };
+  }
+  // Dernier jour d'école : un jour de semaine, et seul le week-end le sépare des vacances.
+  const wd = parseDay(day).getDay();
+  if (wd === 0 || wd === 6) return null;
+  const next = holidays.find((h) => {
+    if (h.start <= day) return false;
+    for (let d = addDays(day, 1); d < h.start; d = addDays(d, 1)) {
+      const w = parseDay(d).getDay();
+      if (w !== 0 && w !== 6) return false;
+    }
+    return true;
+  });
+  return next ? { title: "Dernier jour d'école", detail: `Les ${lower(next.name)} commencent ce soir`, during: false } : null;
+}
+
+// Notifications : la veille des vacances et la veille de la rentrée, à 18 h.
+export const HOLIDAY_NOTIFY_HOUR = 18;
+export const HOLIDAY_ID_PREFIX = "holiday:";
+
+export interface HolidayNotification {
+  identifier: string;
+  date: Date;
+  title: string;
+  body: string;
+}
+
+/** Les prochaines notifications (4 au plus), dans le futur seulement. */
+export function holidayNotifications(holidays: SchoolHoliday[], now: Date = new Date()): HolidayNotification[] {
+  const at = (day: string) => {
+    const d = parseDay(day);
+    d.setHours(HOLIDAY_NOTIFY_HOUR, 0, 0, 0);
+    return d;
+  };
+  const out: HolidayNotification[] = [];
+  for (const h of holidays) {
+    const back = addDays(h.end, 1);
+    out.push({ identifier: `${HOLIDAY_ID_PREFIX}start:${h.start}`, date: at(addDays(h.start, -1)), title: "Vacances demain", body: `Les ${lower(h.name)} commencent demain. Profites-en bien !` });
+    out.push({ identifier: `${HOLIDAY_ID_PREFIX}back:${back}`, date: at(h.end), title: "Rentrée demain", body: `Pense à préparer les cartables pour ${DAY_NAMES[parseDay(back).getDay()]} ${shortDate(back)}` });
+  }
+  return out.filter((n) => n.date > now).sort((a, b) => a.date.getTime() - b.date.getTime()).slice(0, 4);
+}

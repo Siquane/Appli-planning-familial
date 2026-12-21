@@ -721,3 +721,16 @@ export interface SplitExpenseInput {
   remember?: boolean;
   photo?: { mimeType: string; size: number } | null;
 }
+
+// Vacances scolaires (zones A, B, C). `zone` : null = pas encore choisi, « none » = non merci.
+export type SchoolZone = "A" | "B" | "C";
+export interface SchoolHoliday {
+  name: string;
+  /** Premier et dernier jour sans école (« AAAA-MM-JJ »). */
+  start: string;
+  end: string;
+}
+export interface SchoolHolidays {
+  zone: SchoolZone | "none" | null;
+  holidays: SchoolHoliday[];
+}

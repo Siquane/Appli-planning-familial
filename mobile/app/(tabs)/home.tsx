@@ -15,6 +15,7 @@ import { TaskCard } from "../../src/components/TaskCard";
 import { TabHeader } from "../../src/components/PageHeader";
 import { MemberBubbles, NowLine, PlanningHero, starsLine } from "../../src/components/PlanningParts";
 import { CervelleQuizCard } from "../../src/components/CervelleQuizCard";
+import { SchoolHolidayCard } from "../../src/components/SchoolHolidayCard";
 import { Cascade, SlideIn, useDirection } from "../../src/components/motion";
 import { ChevronRightIcon, ListIcon, ReshuffleIcon, GiftIcon, PartyIcon, SunIcon } from "../../src/components/icons";
 import { shiftWeek, shortDate, tasksOn } from "../../src/lib/appointments";
@@ -230,6 +231,7 @@ export default function HomeScreen() {
             <Chip label="Masquer les récurrentes" selected={hideRecurring} onPress={() => setHideRecurring(!hideRecurring)} size="sm" />
           </ScrollView>
         )}
+        <SchoolHolidayCard day={day} canEdit={!isChild} />
         {!isLoading && dayTasks.length === 0 && (
           <Card>
             <EmptyState

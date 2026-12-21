@@ -1,4 +1,5 @@
 import * as Notifications from "expo-notifications";
+import { HOLIDAY_ID_PREFIX, type HolidayNotification } from "./schoolHolidays";
 import { TRIAL_REMINDER_DAYS, trialReminderDate } from "./premium";
 import { Platform } from "react-native";
 import { useToastStore } from "../state/toastStore";
@@ -217,6 +218,30 @@ export async function syncBirthdayReminders(people: BirthdayPerson[], remindDays
       await Notifications.scheduleNotificationAsync({
         identifier: p.identifier,
         content: { title: p.title, body: p.body, data: { url: "/birthdays" } },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: p.date },
+      });
+    })
+  );
+}
+
+// Vacances scolaires : la veille des vacances et la veille de la rentrée
+// (calcul dans lib/schoolHolidays.ts). Liste vide = tout est annulé.
+export async function syncHolidayNotifications(planned: HolidayNotification[]): Promise<void> {
+  if (Platform.OS === "web") return;
+  if (!(await hasNotificationPermission())) return;
+  const desiredIds = new Set(planned.map((p) => p.identifier));
+  const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+  await Promise.all(
+    scheduled
+      .filter((req) => req.identifier?.startsWith(HOLIDAY_ID_PREFIX) && !desiredIds.has(req.identifier))
+      .map((req) => Notifications.cancelScheduledNotificationAsync(req.identifier))
+  );
+  await Promise.all(
+    planned.map(async (p) => {
+      await Notifications.cancelScheduledNotificationAsync(p.identifier).catch(() => {});
+      await Notifications.scheduleNotificationAsync({
+        identifier: p.identifier,
+        content: { title: p.title, body: p.body, data: { url: "/home" } },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: p.date },
       });
     })

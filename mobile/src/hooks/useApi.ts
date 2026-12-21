@@ -1,7 +1,7 @@
 import { weekKey } from "../lib/stars";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { planApi, familyApi, statementsApi, savingsGoalsApi, shoppingApi, calendarApi, categoryBudgetsApi, constraintsApi, documentsApi, expenseCategoriesApi, expensesApi, recurringExpensesApi, mealsApi, membersApi, notificationsApi, recipesApi, shareApi, starsApi, birthdaysApi, tasksApi, notesApi, pocketMoneyApi, splitsApi } from "../api/resources";
-import type { NoteInput, MemberInput, ShoppingItem, DocumentInput, ExpenseInput, RecurringExpenseInput, MealInput, StatementImportRow, Priority, RecipeInput, TaskDoneMark, TaskInput, Tint, Weekday } from "../api/types";
+import { planApi, familyApi, statementsApi, savingsGoalsApi, shoppingApi, calendarApi, categoryBudgetsApi, constraintsApi, documentsApi, expenseCategoriesApi, expensesApi, recurringExpensesApi, mealsApi, membersApi, notificationsApi, recipesApi, shareApi, starsApi, birthdaysApi, schoolHolidaysApi, tasksApi, notesApi, pocketMoneyApi, splitsApi } from "../api/resources";
+import type { SchoolZone, NoteInput, MemberInput, ShoppingItem, DocumentInput, ExpenseInput, RecurringExpenseInput, MealInput, StatementImportRow, Priority, RecipeInput, TaskDoneMark, TaskInput, Tint, Weekday } from "../api/types";
 import { useChildSpaceStore } from "../state/childSpaceStore";
 import { useAuthStore, useIsChildAccount } from "../state/authStore";
 import { uploadPickedFile, type PickedFile } from "../lib/documentUpload";
@@ -630,6 +630,16 @@ export const useClaimStar = () => useStarsMutation((d: { taskId: string; week: s
 export const useAcceptClaim = () => useStarsMutation((id: string) => starsApi.acceptClaim(id));
 export const useDeclineClaim = () => useStarsMutation((d: { id: string; note: string }) => starsApi.declineClaim(d.id, d.note));
 export const useSetStarGoal = () => useStarsMutation((d: { title: string; target: number } | null) => (d ? starsApi.setGoal(d) : starsApi.removeGoal()));
+
+// Vacances scolaires de la zone de la famille (changent rarement : relues toutes les 12 h).
+export function useSchoolHolidays() {
+  const enabled = useEnabled();
+  return useQuery({ queryKey: ["school-holidays"], queryFn: () => schoolHolidaysApi.get(), enabled, staleTime: 12 * 60 * 60 * 1000 });
+}
+export function useSetSchoolZone() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: (zone: SchoolZone | "none") => schoolHolidaysApi.setZone(zone), onSettled: () => qc.invalidateQueries({ queryKey: ["school-holidays"] }) });
+}
 
 // Anniversaires des proches, idées de cadeaux, délai du rappel.
 export function useBirthdays() {
