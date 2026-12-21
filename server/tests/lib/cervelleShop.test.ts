@@ -1,9 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { cleanOutfit, equip, giftNow, giftOf, GIFTS, onSale, owns, worn, readOutfits, SHOP, shopItem, SLOTS } from "../../src/lib/cervelle/shop";
+import { cleanOutfit, equip, giftNow, giftOf, GIFTS, onSale, owns, worn, readOutfits, SERIES, SHOP, shopItem, SLOTS } from "../../src/lib/cervelle/shop";
 
 const item = (id: string) => shopItem(id)!;
 
 describe("Cervelle — boutique", () => {
+  it("puts items in known series of at least 5, all for sale", () => {
+    const ids = SERIES.map((s) => s.id);
+    for (const i of SHOP.filter((x) => x.series)) {
+      expect(ids).toContain(i.series);
+      expect(i.kind).toBe("normal");
+    }
+    for (const s of ids) expect(SHOP.filter((i) => i.series === s).length).toBeGreaterThanOrEqual(5);
+    expect(item("bandeau").series).toBe("sport");
+  });
+
   it("has unique ids, known slots, and every slot filled", () => {
     expect(new Set(SHOP.map((i) => i.id)).size).toBe(SHOP.length);
     for (const slot of SLOTS) expect(SHOP.some((i) => i.slot === slot)).toBe(true);
