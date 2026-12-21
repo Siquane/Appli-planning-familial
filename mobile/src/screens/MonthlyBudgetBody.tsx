@@ -7,13 +7,14 @@ import { router } from "expo-router";
 import { Text } from "../components/Text";
 import { Card } from "../components/Card";
 import { Button } from "../components/Button";
-import { CalendarIcon, ChartIcon, ShareIcon, ChevronLeftIcon, DocumentIcon, ChevronRightIcon, PlusIcon, ProfileIcon, RecurringIcon, SparkleIcon, TargetIcon, WarningIcon } from "../components/icons";
+import { CalendarIcon, ChartIcon, ShareIcon, ChevronLeftIcon, DocumentIcon, ChevronRightIcon, PlusIcon, ProfileIcon, RecurringIcon, SlidersIcon, SparkleIcon, TargetIcon, WarningIcon } from "../components/icons";
 import { useDrifts, useExpenseCategories, useForecast, useMembers, useMonthlyBudget, usePlan, useSavingsGoals, useSplitGroups } from "../hooks/useApi";
 import { ProgressRing } from "../components/PlanningParts";
 import { useAuthStore } from "../state/authStore";
 import { mySide } from "../lib/splits";
-import { budgetToCsv, categoryLabel, currentMonth, formatEuros, monthLabel, shiftMonth, shortDay } from "../lib/money";
+import { budgetToCsv, categoryLabel, currentMonth, formatEuros, monthLabel, shiftMonth, shortDay, toDayString } from "../lib/money";
 import { color, radius, space } from "../theme/tokens";
+import { groupByWeek } from "../lib/expenseWeeks";
 import { budgetTrial, hasBudgetPack, trialNotice } from "../lib/premium";
 import { syncTrialReminder } from "../lib/notifications";
 import { EmptyState } from "../components/Playful";
@@ -37,7 +38,7 @@ export function MonthlyBudgetBody({ onOpenShared }: { onOpenShared?: () => void 
   const { data: drifts = [] } = useDrifts(month, premium);
   const expenses = data?.expenses ?? [];
   const byCategory = data?.byCategory ?? [];
-  const biggest = Math.max(0, ...byCategory.map((c) => c.totalCents));
+  const monthTotal = byCategory.reduce((n, c) => n + c.totalCents, 0);
   const isCurrent = month === currentMonth();
   const overCount = byCategory.filter((c) => c.limitCents !== null && c.totalCents > c.limitCents).length;
   // L'anneau : la part des plafonds utilisée ; sans plafond, une invitation à en fixer un.
@@ -133,12 +134,21 @@ export function MonthlyBudgetBody({ onOpenShared }: { onOpenShared?: () => void 
         <View style={{ flexDirection: "row", gap: space.sm }}>
           <Button
             label="Ajouter une dépense"
-            icon={<PlusIcon size={18} color={color.text} />}
-            variant="secondary"
+            icon={<PlusIcon size={18} color={color.onGradient} />}
+            variant="primary"
             style={{ flex: 1 }}
             onPress={() => router.push(`/expense/new?month=${month}`)}
           />
-          <Button label="Réglages" variant="ghost" onPress={() => router.push("/budget-settings")} />
+          {/* Réglages : une icône discrète, pour que l'œil aille d'abord sur « Ajouter une dépense ». */}
+          <Pressable
+            hitSlop={hitSlopFor(44)}
+            onPress={() => router.push("/budget-settings")}
+            accessibilityRole="button"
+            accessibilityLabel="Réglages du budget"
+            style={{ width: 44, height: 44, borderRadius: radius.md, borderWidth: 1, borderColor: color.divider, alignItems: "center", justifyContent: "center" }}
+          >
+            <SlidersIcon size={20} color={color.neutral300} />
+          </Pressable>
         </View>
         {byCategory.length > 0 && (
           <View style={{ gap: space.sm }}>
@@ -153,15 +163,21 @@ export function MonthlyBudgetBody({ onOpenShared }: { onOpenShared?: () => void 
             <Card style={{ gap: space.md }}>
               {byCategory.map((c) => {
                 const over = c.limitCents !== null && c.totalCents > c.limitCents;
-                // With a cap the bar shows how much of it is used; without, it's relative to the biggest category.
-                const ratio = c.limitCents !== null ? c.totalCents / c.limitCents : biggest ? c.totalCents / biggest : 0;
+                // Avec un plafond, la barre montre la part utilisée. Sans plafond, elle montre la part du mois,
+                // en gris : une barre pleine et colorée se lirait comme « limite atteinte ».
+                const capped = c.limitCents !== null;
+                const ratio = capped ? c.totalCents / c.limitCents! : monthTotal ? c.totalCents / monthTotal : 0;
                 return (
                   <View key={c.category} style={{ gap: space.xs }}>
                     <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
                       <Text size={13}>{categoryLabel(options, c.category)}</Text>
                       <Text size={13} weight="medium" tone={over ? "danger" : "text"}>
                         {formatEuros(c.totalCents)}
-                        {c.limitCents !== null && <Text size={13} tone="faint">{` / ${formatEuros(c.limitCents)}`}</Text>}
+                        {capped ? (
+                          <Text size={13} tone="faint">{` / ${formatEuros(c.limitCents!)}`}</Text>
+                        ) : (
+                          <Text size={13} tone="faint">{` · ${Math.round(ratio * 100)} %`}</Text>
+                        )}
                       </Text>
                     </View>
                     <View style={{ height: 6, borderRadius: radius.sm, backgroundColor: color.neutral800, overflow: "hidden" }}>
@@ -169,7 +185,7 @@ export function MonthlyBudgetBody({ onOpenShared }: { onOpenShared?: () => void 
                         style={{
                           height: 6,
                           borderRadius: radius.sm,
-                          backgroundColor: over ? color.danger : color.pillar3,
+                          backgroundColor: over ? color.danger : capped ? color.pillar3 : color.neutral500,
                           width: `${c.totalCents > 0 ? Math.max(2, Math.min(1, ratio) * 100) : 0}%`,
                         }}
                       />
@@ -302,33 +318,41 @@ export function MonthlyBudgetBody({ onOpenShared }: { onOpenShared?: () => void 
 
         {expenses.length > 0 && (
           <View style={{ gap: space.sm }}>
-            <Text weight="medium" size={13} tone="muted">
+            <Text heading weight="semibold" size={16}>
               Dépenses
             </Text>
-            {expenses.map((e) => {
-              const member = e.memberId ? members.find((m) => m.id === e.memberId) : undefined;
-              const subtitle = [categoryLabel(options, e.category), member?.name, shortDay(e.date)].filter(Boolean).join(" · ");
-              return (
-                <Pressable key={e.id} onPress={() => router.push(`/expense/new?edit=${e.id}&month=${month}`)} accessibilityLabel={`${e.label}, ${formatEuros(e.amountCents)}`}>
-                  <Card row style={{ alignItems: "center" }}>
-                    <View style={{ flex: 1 }}>
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
-                        <Text size={15} weight="medium" numberOfLines={1} style={{ flexShrink: 1 }}>
-                          {e.label}
+            {/* Rangées par semaine : la liste garde des repères quand elle s'allonge. */}
+            {groupByWeek(expenses, toDayString(new Date())).map((week) => (
+              <View key={week.start} style={{ gap: space.sm }}>
+                <Text weight="medium" size={13} tone="muted" style={{ marginTop: space.xs }}>
+                  {week.title}
+                </Text>
+                {week.items.map((e) => {
+                  const member = e.memberId ? members.find((m) => m.id === e.memberId) : undefined;
+                  const subtitle = [categoryLabel(options, e.category), member?.name, shortDay(e.date)].filter(Boolean).join(" · ");
+                  return (
+                    <Pressable key={e.id} onPress={() => router.push(`/expense/new?edit=${e.id}&month=${month}`)} accessibilityLabel={`${e.label}, ${formatEuros(e.amountCents)}`}>
+                      <Card row style={{ alignItems: "center" }}>
+                        <View style={{ flex: 1 }}>
+                          <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
+                            <Text size={15} weight="medium" numberOfLines={1} style={{ flexShrink: 1 }}>
+                              {e.label}
+                            </Text>
+                            {e.recurringId && <RecurringIcon size={12} color={color.accent400} />}
+                          </View>
+                          <Text size={12} tone="faint" numberOfLines={1}>
+                            {subtitle}
+                          </Text>
+                        </View>
+                        <Text size={15} weight="medium">
+                          {formatEuros(e.amountCents)}
                         </Text>
-                        {e.recurringId && <RecurringIcon size={12} color={color.accent400} />}
-                      </View>
-                      <Text size={12} tone="faint" numberOfLines={1}>
-                        {subtitle}
-                      </Text>
-                    </View>
-                    <Text size={15} weight="medium">
-                      {formatEuros(e.amountCents)}
-                    </Text>
-                  </Card>
-                </Pressable>
-              );
-            })}
+                      </Card>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ))}
           </View>
         )}
         {notice && notice.kind !== "ending" && (
@@ -366,7 +390,7 @@ function roundEuros(cents: number) {
   return Math.round(cents / 1000) * 1000;
 }
 
-/** Un outil Budget(+) : icône et nom court, l'étincelle marque une fonction payante. */
+/** Un outil Budget(+) : icône et nom court ; « Budget+ » dessous marque une fonction payante. */
 function ToolTile({ label, a11y, Icon, paid, onPress }: { label: string; a11y?: string; Icon: (p: { size?: number; color?: string }) => React.ReactNode; paid?: boolean; onPress: () => void }) {
   return (
     <Pressable
@@ -375,16 +399,13 @@ function ToolTile({ label, a11y, Icon, paid, onPress }: { label: string; a11y?: 
       accessibilityLabel={`${a11y ?? label}${paid ? ", avec Budget+" : ""}`}
       style={({ pressed }) => ({ flex: 1, alignItems: "center", gap: 6, paddingVertical: space.sm, borderRadius: radius.md, borderWidth: 1, borderColor: color.divider, backgroundColor: pressed ? color.pressed : "transparent" })}
     >
-      <View>
-        <Icon size={20} color={color.pillar3} />
-        {paid && (
-          <View style={{ position: "absolute", top: -6, right: -10 }}>
-            <SparkleIcon size={11} color={color.accent400} />
-          </View>
-        )}
-      </View>
+      <Icon size={20} color={color.pillar3} />
       <Text size={11} weight="medium" center numberOfLines={1}>
         {label}
+      </Text>
+      {/* Dit en mots ce qui fait partie de Budget+ (une étincelle seule ne se comprenait pas). */}
+      <Text size={10} weight="semibold" center numberOfLines={1} style={{ color: paid ? color.accent400 : "transparent" }} accessible={false}>
+        Budget+
       </Text>
     </Pressable>
   );

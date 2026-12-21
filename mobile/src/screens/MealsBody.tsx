@@ -5,7 +5,7 @@ import { router } from "expo-router";
 import { Text } from "../components/Text";
 import { Card } from "../components/Card";
 import { WeekStrip } from "../components/WeekStrip";
-import { ChevronRightIcon, MealIcon, PlusIcon, SchoolBagIcon, SparkleIcon } from "../components/icons";
+import { ChevronRightIcon, PlusIcon, SchoolBagIcon, SparkleIcon } from "../components/icons";
 import { Button } from "../components/Button";
 import { WeekNav } from "../components/WeekNav";
 import { AvatarStack } from "../components/Avatar";
@@ -15,7 +15,7 @@ import { weekKey } from "../lib/stars";
 import { dayOfWeek } from "../lib/weekdays";
 import { shortDate } from "../lib/appointments";
 import { useMenuWeek, useMenuWeekStore } from "../state/menuWeekStore";
-import { color, radius, space } from "../theme/tokens";
+import { color, space } from "../theme/tokens";
 import type { Meal, MealType, Recipe, Weekday } from "../api/types";
 
 const MEAL_TYPES: { type: MealType; short: string; label: string }[] = [
@@ -29,8 +29,9 @@ const tint = () => color.pillar2;
 
 /**
  * Menu d'une semaine (chaque semaine a le sien), dans l'onglet « Repas » :
- * le dîner du jour choisi en haut, la semaine (un point sous les jours qui ont
- * leur dîner), les repas du jour, puis les courses.
+ * la semaine (un point sous les jours qui ont leur dîner), les repas du jour,
+ * puis les courses. Le dîner de ce soir est déjà sur le Planning : pas de
+ * carte en double ici.
  */
 export function MealsBody({ onOpenShopping }: { onOpenShopping?: () => void }) {
   const today = todayWeekday();
@@ -52,7 +53,6 @@ export function MealsBody({ onOpenShopping }: { onOpenShopping?: () => void }) {
     return { meal, recipe, label: recipe?.title ?? (meal?.title || undefined) };
   };
   const editHref = (type: MealType) => `/meal/edit?week=${week}&weekday=${selected}&type=${encodeURIComponent(type)}`;
-  const dinner = find("dîner");
   const dinnerMarks = Array.from({ length: 7 }, (_, d) => meals.some((m) => m.weekday === d && m.type === "dîner"));
   // Enfants à la cantine ce jour-là (lundi à vendredi), quand rien n'est prévu le midi.
   const canteen = members.filter((m) => m.canteenDays.includes(selected));
@@ -60,36 +60,6 @@ export function MealsBody({ onOpenShopping }: { onOpenShopping?: () => void }) {
 
   return (
     <View style={{ gap: space.md }}>
-      <Pressable
-        onPress={() => router.push(dinner.recipe ? `/recipe/${dinner.recipe.id}` : editHref("dîner"))}
-        accessibilityRole="button"
-        accessibilityLabel={dinner.label ? `${isToday ? "Ce soir" : WEEKDAYS_FULL[selected] + " soir"} : ${dinner.label}` : "Dîner pas encore prévu, l'ajouter"}
-      >
-        <Card bracket style={{ flexDirection: "row", alignItems: "center", gap: space.md, padding: space.md, borderWidth: 1, borderColor: tint() + "40", backgroundColor: color.surface }}>
-          <View style={{ width: 56, height: 56, borderRadius: radius.lg, backgroundColor: tint() + "29", alignItems: "center", justifyContent: "center" }}>
-            <MealIcon size={28} color={tint()} />
-          </View>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text size={11} weight="semibold" style={{ color: tint(), letterSpacing: 0.6 }}>
-              {isToday ? "CE SOIR" : `${WEEKDAYS_FULL[selected].toUpperCase()} SOIR`}
-            </Text>
-            <Text heading weight="semibold" size={17} numberOfLines={2} tone={dinner.label ? "text" : "muted"}>
-              {dinner.label ?? "Pas encore de dîner"}
-            </Text>
-            <Text size={12} tone="faint" numberOfLines={1}>
-              {dinner.recipe
-                ? `Recette de la famille · ${dinner.recipe.ingredients.length} ingrédient${dinner.recipe.ingredients.length > 1 ? "s" : ""}`
-                : dinner.meal?.ingredients.length
-                  ? `${dinner.meal.ingredients.length} ingrédient${dinner.meal.ingredients.length > 1 ? "s" : ""} sur la liste`
-                  : dinner.label
-                    ? "Touche pour modifier"
-                    : "Touche pour l'ajouter"}
-            </Text>
-          </View>
-          <ChevronRightIcon size={14} color={color.neutral500} />
-        </Card>
-      </Pressable>
-
       <WeekNav week={week} current={current} onPrev={() => setOffset(offset - 1)} onNext={() => setOffset(offset + 1)} />
       <WeekStrip selected={selected} onSelect={setSelected} today={offset === 0 ? today : null} week={week} marks={dinnerMarks} tint={tint()} />
 
@@ -136,8 +106,9 @@ export function MealsBody({ onOpenShopping }: { onOpenShopping?: () => void }) {
                   {short}
                 </Text>
                 <View style={{ flex: 1, gap: 4 }}>
-                  <Text size={15} weight={label || atCanteen ? "medium" : "regular"} tone={label || atCanteen ? "text" : "faint"} numberOfLines={1}>
-                    {label ?? (atCanteen ? "Cantine" : typeLabel)}
+                  {/* Créneau vide : « Ajouter » en couleur, pour ne pas le prendre pour un plat. */}
+                  <Text size={15} weight="medium" tone={label || atCanteen ? "text" : undefined} style={label || atCanteen ? undefined : { color: tint() }} numberOfLines={1}>
+                    {label ?? (atCanteen ? "Cantine" : "Ajouter")}
                   </Text>
                   {atCanteen && (
                     <AvatarStack

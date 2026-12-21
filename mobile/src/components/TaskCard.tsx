@@ -70,8 +70,21 @@ export function TaskCard({
           paddingVertical: space.md,
           paddingHorizontal: space.md,
           opacity: done ? 0.7 : 1,
-          ...(block ? { borderWidth: 1, borderStyle: "dashed", borderColor: tint + "59", backgroundColor: tint + "12" } : null),
-          ...(soon ? { borderWidth: 1.5, borderColor: color.accent, boxShadow: `0 0 18px ${color.accent}40` } : null),
+          ...(block
+            ? {
+                borderWidth: 1,
+                borderStyle: "dashed",
+                borderColor: tint + "59",
+                backgroundColor: tint + "12",
+              }
+            : null),
+          ...(soon
+            ? {
+                borderWidth: 1.5,
+                borderColor: color.accent,
+                boxShadow: `0 0 18px ${color.accent}40`,
+              }
+            : null),
           ...(!block && !soon && task.recurring ? { borderWidth: 1, borderColor: color.accent800 } : null),
         }}
       >
@@ -85,14 +98,33 @@ export function TaskCard({
         </View>
 
         <View style={{ flex: 1, gap: space.xs }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: space.xs,
+            }}
+          >
+            {/* La catégorie est toujours là : une pastille de sa couleur devant le titre. */}
+            <View
+              accessible={false}
+              style={{
+                width: 8,
+                height: 8,
+                borderRadius: 4,
+                backgroundColor: tint,
+              }}
+            />
             {task.recurring && !block && <RecurringIcon size={11} color={color.accent400} />}
             <Text
               weight="medium"
               size={15}
               numberOfLines={1}
               tone={done ? "muted" : "text"}
-              style={{ flexShrink: 1, textDecorationLine: done ? "line-through" : "none" }}
+              style={{
+                flexShrink: 1,
+                textDecorationLine: done ? "line-through" : "none",
+              }}
             >
               {task.title}
             </Text>
@@ -105,7 +137,14 @@ export function TaskCard({
               </Text>
             </View>
           ) : null}
-          <View style={{ flexDirection: "row", gap: space.sm, alignItems: "center", flexWrap: "wrap" }}>
+          <View
+            style={{
+              flexDirection: "row",
+              gap: space.sm,
+              alignItems: "center",
+              flexWrap: "wrap",
+            }}
+          >
             {assigned.length > 0 && <AvatarStack avatars={assigned} size={20} bgBehind={color.surface} />}
             {stars ? (
               <View style={{ flexDirection: "row", alignItems: "center", gap: 2 }} accessibilityLabel={`${task.stars} étoile${task.stars > 1 ? "s" : ""}`}>
@@ -121,7 +160,11 @@ export function TaskCard({
               </Text>
             ) : null}
             {task.appointmentDate && <Tag label="Rendez-vous" variant="outline" />}
-            {!block && !soon && !stars && <Tag label={task.category} tint={tint} />}
+            {!block && !soon && !stars && assigned.length === 0 && (
+              <Text size={11} tone="faint">
+                {task.category}
+              </Text>
+            )}
             {task.priority === "high" && !task.appointmentDate && <Tag label="Priorité haute" variant="outline" />}
           </View>
         </View>
@@ -130,7 +173,15 @@ export function TaskCard({
           (checkable ? (
             <DoneCheck done={!!done} tint={soon ? color.accent : tint} label={task.title} onToggle={onToggleDone} />
           ) : (
-            <View style={{ width: 24, height: 24, alignItems: "center", justifyContent: "center" }} accessibilityLabel={task.category}>
+            <View
+              style={{
+                width: 24,
+                height: 24,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+              accessibilityLabel={task.category}
+            >
               {task.category === "École" ? <SchoolBagIcon size={20} color={tint} /> : <BriefcaseIcon size={20} color={tint} />}
             </View>
           ))}
