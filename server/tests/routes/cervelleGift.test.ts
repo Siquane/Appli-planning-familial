@@ -47,7 +47,7 @@ describe("Cervelle — cadeau du jour (aurore boréale offerte 24 h)", () => {
     let auth = authHeader(signAccessToken({ sub: user.id, email: user.email }));
     const learnerId = (await request(app).post("/cervelle/learners").set(auth).send({ name: "Edouard", level: "primaire" })).body.learner.id as string;
     const url = `/cervelle/learners/${learnerId}`;
-    await prisma.learner.update({ where: { id: learnerId }, data: { coins: 1000 } });
+    await prisma.learner.update({ where: { id: learnerId }, data: { coins: 1500 } });
     const bought = await request(app).post(`${url}/shop/aurore/buy`).set(auth);
     expect(bought.status).toBe(200);
     expect(bought.body.learner).toMatchObject({ coins: 0, owned: ["aurore"], equipped: ["aurore"] });

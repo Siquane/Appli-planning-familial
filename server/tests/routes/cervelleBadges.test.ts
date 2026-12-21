@@ -65,7 +65,7 @@ describe("Cervelle — badges", () => {
     expect(find("couronne_or")).toMatchObject({ kind: "badge", owned: true, equipped: true, badge: "Régulier en or" });
     expect(find("bleu")).toMatchObject({ owned: true, equipped: true });
     expect(find("rose")).toMatchObject({ owned: true, equipped: false });
-    expect(shop.body.coins).toBe(500 - 80 - 40);
+    expect(shop.body.coins).toBe(500 - 120 - 60);
 
     // Save outfit 1, change, then put outfit 1 back on.
     const saved = await request(app).put(`${url}/outfits/1`).set(child);

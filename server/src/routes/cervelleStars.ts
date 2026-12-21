@@ -3,7 +3,8 @@ import { Prisma } from "@prisma/client";
 import type { Request, Response, Router } from "express";
 import { prisma } from "../db";
 import { beforeParisDay, addDays, parisDay } from "../lib/cervelle/days";
-import { onSale, SHOP, equip } from "../lib/cervelle/shop";
+import { chestCandidates, equip, SHOP } from "../lib/cervelle/shop";
+import { levelOf } from "../lib/cervelle/game";
 import { monthRange, openChest, PATH_END, starsOf, STAR_RULES, STEPS, themeOf, type MonthFacts } from "../lib/cervelle/stars";
 
 // « Chemin d'étoiles »: GET works out the month's stars from what is stored,
@@ -46,8 +47,7 @@ async function payStep(learner: Learner, month: string, at: number, reward: (typ
   if (reward.type === "coins") coins = reward.coins;
   else if (reward.type === "item") item = themeOf(month).item;
   else {
-    const owned = new Set(learner.owned);
-    const candidates = SHOP.filter((i) => i.kind === "normal" && i.price > 0 && i.price <= 120 && onSale(i, parisDay()) && !owned.has(i.id)).map((i) => i.id);
+    const candidates = chestCandidates(learner.owned, parisDay(), levelOf(learner.xp).level, 180);
     ({ coins, item } = openChest(Math.random, candidates));
   }
   try {

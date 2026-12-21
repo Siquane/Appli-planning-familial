@@ -292,14 +292,21 @@ describe("Cervelle — quiz, mastery and game", () => {
     const { auth, learnerId } = await parentWithChild();
     const url = `/cervelle/learners/${learnerId}`;
     expect((await request(app).post(`${url}/shop/casquette/buy`).set(auth)).status).toBe(400);
-    await prisma.learner.update({ where: { id: learnerId }, data: { coins: 100 } });
+    await prisma.learner.update({ where: { id: learnerId }, data: { coins: 500 } });
+    // The magician's hat waits for level 3 of Cervelle: coins alone are not enough.
+    const early = await request(app).post(`${url}/shop/sorcier/buy`).set(auth);
+    expect(early.status).toBe(400);
+    expect(early.body.error).toContain("niveau 3");
+    await prisma.learner.update({ where: { id: learnerId }, data: { coins: 150 } });
     const bought = await request(app).post(`${url}/shop/casquette/buy`).set(auth);
-    expect(bought.body.learner).toMatchObject({ coins: 70, owned: ["casquette"], equipped: ["casquette"] });
+    expect(bought.body.learner).toMatchObject({ coins: 105, owned: ["casquette"], equipped: ["casquette"] });
     await request(app).post(`${url}/shop/toque/buy`).set(auth);
     const shop = await request(app).get(`${url}/shop`).set(auth);
     // Same slot (head): the toque replaced the cap.
     expect(shop.body.items.find((i: { id: string }) => i.id === "casquette")).toMatchObject({ owned: true, equipped: false });
     expect(shop.body.coins).toBe(0);
+    expect(shop.body).toMatchObject({ level: 1, levelName: "Graine d'idée" });
+    expect(shop.body.items.find((i: { id: string }) => i.id === "sorcier")).toMatchObject({ level: 3, levelName: "Petite cervelle" });
   });
 });
 
