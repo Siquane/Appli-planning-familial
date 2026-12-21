@@ -28,7 +28,7 @@ import { errorText } from "../../src/lib/errors";
 import { goBack, useBackFallback } from "../../src/lib/navigation";
 import { AppointmentForm } from "../../src/screens/AppointmentForm";
 
-const CATEGORIES: Category[] = ["École", "Travail", "Maison", "Santé", "Loisirs"];
+const CATEGORIES: Category[] = ["École", "Travail", "Maison", "Santé", "Loisirs", "Sport"];
 const DURATIONS = [15, 30, 45, 60, 90, 120];
 const PRIORITIES: { key: Priority; label: string }[] = [
   { key: "low", label: "Basse" },
@@ -397,9 +397,9 @@ export default function TaskFormScreen() {
             <Chip label="Autre heure" selected={holidayShown === "shift"} onPress={() => setHolidayMode("shift")} size="sm" fill />
           </View>
           {holidayShown === "shift" ? <TimeField label="Heure pendant les vacances" value={holidayTime} onChange={setHolidayTime} /> : null}
-          {holidayMode === "auto" && category === "École" ? (
+          {holidayMode === "auto" && (category === "École" || category === "Sport") ? (
             <Text size={12} tone="faint">
-              Les tâches École sont suspendues pendant les vacances, sauf si tu choisis autre chose.
+              Les tâches École et Sport sont suspendues pendant les vacances, sauf si tu choisis autre chose.
             </Text>
           ) : null}
         </View>

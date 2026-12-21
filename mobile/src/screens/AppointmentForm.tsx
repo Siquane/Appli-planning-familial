@@ -19,7 +19,7 @@ import { goBack } from "../lib/navigation";
 import { space, gutter } from "../theme/tokens";
 import type { Category, Task } from "../api/types";
 
-const CATEGORIES: Category[] = ["École", "Travail", "Maison", "Santé", "Loisirs"];
+const CATEGORIES: Category[] = ["École", "Travail", "Maison", "Santé", "Loisirs", "Sport"];
 const DURATIONS = [15, 30, 45, 60, 90, 120];
 
 const durationLabel = (d: number) => (d < 60 ? `${d} min` : d % 60 ? `${Math.floor(d / 60)}h${d % 60}` : `${d / 60}h`);

@@ -34,6 +34,7 @@ const CATEGORY_COLORS: Record<string, string> = {
   Maison: "#22E5FF",
   Santé: "#FF6B9A",
   Loisirs: "#FFC24B",
+  Sport: "#FFB547",
 };
 
 export function escapeHtml(s: string): string {

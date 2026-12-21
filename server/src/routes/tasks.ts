@@ -55,7 +55,7 @@ tasksRouter.get("/", async (req, res) => {
 
 const taskSchema = z.object({
   title: z.string().min(1),
-  category: z.enum(["École", "Travail", "Maison", "Santé", "Loisirs"]),
+  category: z.enum(["École", "Travail", "Maison", "Santé", "Loisirs", "Sport"]),
   weekday: z.number().int().min(0).max(6),
   time: z.string().regex(/^\d{2}:\d{2}$/),
   duration: z.number().int().min(5).max(960).default(30),

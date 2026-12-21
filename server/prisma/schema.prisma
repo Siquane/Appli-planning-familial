@@ -211,7 +211,7 @@ model Task {
   remind           String?
   // Rappels choisis (codes « m10 », « eve », « morning » : voir lib/taskReminders.ts).
   reminders        String[] @default([])
-  // Pendant les vacances scolaires : "auto" (suspendue si École, gardée sinon),
+  // Pendant les vacances scolaires : "auto" (suspendue si École ou Sport, gardée sinon),
   // "keep" (comme d'habitude), "off" (suspendue) ou "shift" (à holidayTime).
   holidayMode      String   @default("auto")
   holidayTime      String?

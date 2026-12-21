@@ -69,6 +69,7 @@ describe("tasks CRUD", () => {
     const shifted = await request(app).patch(`/tasks/${id}`).set(h).send({ holidayMode: "shift", holidayTime: "10:00" });
     expect(shifted.body.task).toMatchObject({ holidayMode: "shift", holidayTime: "10:00" });
     expect((await request(app).patch(`/tasks/${id}`).set(h).send({ holidayMode: "soon" })).status).toBe(400);
+    expect((await request(app).post("/tasks").set(h).send({ ...baseTask, title: "Judo", category: "Sport" })).body.task.category).toBe("Sport");
   });
 
   it("refuses an unknown reminder or too many", async () => {

@@ -38,6 +38,7 @@ describe("holiday mode of tasks", () => {
   it("suspends school tasks by default and keeps the rest", () => {
     expect(holidayEffect(t({ category: "École" }))).toBe("off");
     expect(holidayEffect(t({}))).toBe("keep");
+    expect(holidayEffect(t({ category: "Sport" }))).toBe("off");
     expect(holidayEffect(t({ category: "École", holidayMode: "keep" }))).toBe("keep");
     expect(holidayEffect(t({ category: "École", appointmentDate: "2026-12-22" }))).toBe("keep");
     expect(holidayEffect(t({ holidayMode: "shift" }))).toBe("keep");

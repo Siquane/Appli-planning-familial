@@ -73,12 +73,12 @@ export function holidayNotifications(holidays: SchoolHoliday[], now: Date = new 
 
 type HolidayTask = Pick<Task, "category" | "appointmentDate" | "time" | "holidayMode" | "holidayTime">;
 
-/** Ce que devient la tâche pendant les vacances (« auto » : École suspendue, le reste gardé). */
+/** Ce que devient la tâche pendant les vacances (« auto » : École et Sport suspendus, le reste gardé). */
 export function holidayEffect(task: HolidayTask): "keep" | "off" | "shift" {
   // Un rendez-vous a une date précise : on ne le touche pas.
   if (task.appointmentDate) return "keep";
   const mode = task.holidayMode ?? "auto";
-  if (mode === "auto") return task.category === "École" ? "off" : "keep";
+  if (mode === "auto") return task.category === "École" || task.category === "Sport" ? "off" : "keep";
   if (mode === "shift") return task.holidayTime ? "shift" : "keep";
   return mode;
 }
