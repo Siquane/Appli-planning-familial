@@ -7,6 +7,8 @@ import { Screen } from "../../src/components/Screen";
 import { Text } from "../../src/components/Text";
 import { TextField } from "../../src/components/TextField";
 import { ScheduleTimes } from "../../src/components/ScheduleTimes";
+import { TimeField } from "../../src/components/TimeField";
+import { holidayEffect } from "../../src/lib/schoolHolidays";
 import { allTimesValid, resolveTimes, type DayTimes } from "../../src/lib/dayTimes";
 import { newSeriesId, planSeriesEdit, seriesOf, seriesSchedule } from "../../src/lib/taskSeries";
 import { isChild, starsLabel } from "../../src/lib/stars";
@@ -21,12 +23,12 @@ import { useToastStore } from "../../src/state/toastStore";
 import { color, space, gutter } from "../../src/theme/tokens";
 import { WEEKDAYS_SHORT } from "../../src/lib/weekdays";
 import { parseDuration, splitDuration } from "../../src/lib/duration";
-import type { Category, Priority, Task, Weekday } from "../../src/api/types";
+import type { Category, HolidayMode, Priority, Task, Weekday } from "../../src/api/types";
 import { errorText } from "../../src/lib/errors";
 import { goBack, useBackFallback } from "../../src/lib/navigation";
 import { AppointmentForm } from "../../src/screens/AppointmentForm";
 
-const CATEGORIES: Category[] = ["École", "Travail", "Maison", "Santé", "Loisirs"];
+const CATEGORIES: Category[] = ["École", "Travail", "Maison", "Santé", "Loisirs", "Sport"];
 const DURATIONS = [15, 30, 45, 60, 90, 120];
 const PRIORITIES: { key: Priority; label: string }[] = [
   { key: "low", label: "Basse" },
@@ -87,6 +89,9 @@ export default function TaskFormScreen() {
   const [notes, setNotes] = useState("");
   const [stars, setStars] = useState(1);
   const [inDigest, setInDigest] = useState(true);
+  // Vacances scolaires : « auto » suit la catégorie (École suspendue).
+  const [holidayMode, setHolidayMode] = useState<HolidayMode>("auto");
+  const [holidayTime, setHolidayTime] = useState("10:00");
 
   // Rempli une seule fois : un rafraîchissement de la liste (toutes les
   // minutes avec la famille partagée) ne doit pas écraser la saisie.
@@ -111,6 +116,8 @@ export default function TaskFormScreen() {
     setNotes(existing.notes);
     setStars(existing.stars ?? 1);
     setInDigest(existing.inDigest ?? true);
+    setHolidayMode(existing.holidayMode ?? "auto");
+    setHolidayTime(existing.holidayTime ?? existing.time);
   }, [existing]);
 
   // « Dupliquer » : on recopie la tâche source dans un formulaire de
@@ -138,6 +145,8 @@ export default function TaskFormScreen() {
     setNotes(source.notes);
     setStars(source.stars ?? 1);
     setInDigest(source.inDigest ?? true);
+    setHolidayMode(source.holidayMode ?? "auto");
+    setHolidayTime(source.holidayTime ?? source.time);
   }, [source]);
 
   function toggleMember(id: string) {
@@ -164,12 +173,14 @@ export default function TaskFormScreen() {
   const times = resolveTimes(weekdays, time, perDayTimes, dayTimes);
   if (customDuration && parseDuration(customFields.hours, customFields.minutes) === null) missing.push("une durée entre 5 min et 16 h");
   if (!autoPlacement && !allTimesValid(times)) missing.push("une heure valide (HH:MM)");
+  const holidayShown = holidayEffect({ category, appointmentDate: null, time, holidayMode, holidayTime });
+  if (holidayShown === "shift" && !/^([01]\d|2[0-3]):[0-5]\d$/.test(holidayTime)) missing.push("une heure valide pour les vacances");
   const isValid = missing.length === 0;
   const [savingSeries, setSavingSeries] = useState(false);
   const saving = savingSeries || createTask.isPending || updateTask.isPending || autoSlotTask.isPending;
 
   async function onSave() {
-    const base = { title: title.trim(), category, duration, priority, deadlineWeekday, recurring, reminders, memberIds, notes, stars, inDigest };
+    const base = { title: title.trim(), category, duration, priority, deadlineWeekday, recurring, reminders, memberIds, notes, stars, inDigest, holidayMode, holidayTime: holidayMode === "shift" ? holidayTime : null };
     try {
       if (existing) {
         setSavingSeries(true);
@@ -375,6 +386,23 @@ export default function TaskFormScreen() {
         </View>
 
         <ReminderPicker value={reminders} onChange={setReminders} />
+
+        <View style={{ gap: space.sm }}>
+          <Text size={13} tone="muted">
+            Pendant les vacances scolaires
+          </Text>
+          <View style={{ flexDirection: "row", gap: space.xs }}>
+            <Chip label="Comme d'habitude" selected={holidayShown === "keep"} onPress={() => setHolidayMode("keep")} size="sm" fill />
+            <Chip label="Suspendue" selected={holidayShown === "off"} onPress={() => setHolidayMode("off")} size="sm" fill />
+            <Chip label="Autre heure" selected={holidayShown === "shift"} onPress={() => setHolidayMode("shift")} size="sm" fill />
+          </View>
+          {holidayShown === "shift" ? <TimeField label="Heure pendant les vacances" value={holidayTime} onChange={setHolidayTime} /> : null}
+          {holidayMode === "auto" && (category === "École" || category === "Sport") ? (
+            <Text size={12} tone="faint">
+              Les tâches École et Sport sont suspendues pendant les vacances, sauf si tu choisis autre chose.
+            </Text>
+          ) : null}
+        </View>
 
         <Pressable
           onPress={() => setInDigest((v) => !v)}

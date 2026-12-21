@@ -1,4 +1,4 @@
-import type { SchoolHoliday } from "../api/types";
+import type { SchoolHoliday, Task } from "../api/types";
 import { addDays, parseDay, shortDate } from "./appointments";
 
 // Le bandeau « vacances » du planning pour un jour donné.
@@ -66,4 +66,32 @@ export function holidayNotifications(holidays: SchoolHoliday[], now: Date = new 
     out.push({ identifier: `${HOLIDAY_ID_PREFIX}back:${back}`, date: at(h.end), title: "Rentrée demain", body: `Pense à préparer les cartables pour ${DAY_NAMES[parseDay(back).getDay()]} ${shortDate(back)}` });
   }
   return out.filter((n) => n.date > now).sort((a, b) => a.date.getTime() - b.date.getTime()).slice(0, 4);
+}
+
+// ---------------------------------------------------------------------------
+// Mode vacances des tâches.
+
+type HolidayTask = Pick<Task, "category" | "appointmentDate" | "time" | "holidayMode" | "holidayTime">;
+
+/** Ce que devient la tâche pendant les vacances (« auto » : École et Sport suspendus, le reste gardé). */
+export function holidayEffect(task: HolidayTask): "keep" | "off" | "shift" {
+  // Un rendez-vous a une date précise : on ne le touche pas.
+  if (task.appointmentDate) return "keep";
+  const mode = task.holidayMode ?? "auto";
+  if (mode === "auto") return task.category === "École" || task.category === "Sport" ? "off" : "keep";
+  if (mode === "shift") return task.holidayTime ? "shift" : "keep";
+  return mode;
+}
+
+/** Les tâches d'un jour de vacances : sans les suspendues, à l'heure des vacances pour les décalées. */
+export function applyHolidayMode<T extends HolidayTask>(tasks: T[]): T[] {
+  return tasks
+    .filter((t) => holidayEffect(t) !== "off")
+    .map((t) => (holidayEffect(t) === "shift" ? { ...t, time: t.holidayTime! } : t))
+    .sort((a, b) => a.time.localeCompare(b.time));
+}
+
+/** Vrai si `day` (« AAAA-MM-JJ ») est un jour de vacances. */
+export function isHoliday(holidays: SchoolHoliday[], day: string): boolean {
+  return holidays.some((h) => h.start <= day && day <= h.end);
 }

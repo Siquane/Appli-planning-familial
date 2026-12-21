@@ -159,7 +159,7 @@ export function categoryOfKind(kind: string): string {
 
 /** Cervelle kind of a Passerelle task, from its category. */
 export function kindOfCategory(category: string): EventKind {
-  return ({ Loisirs: "activite", Maison: "maison", Santé: "sante", Travail: "travail", École: "cours" } as Record<string, EventKind>)[category] ?? "activite";
+  return ({ Loisirs: "activite", Sport: "activite", Maison: "maison", Santé: "sante", Travail: "travail", École: "cours" } as Record<string, EventKind>)[category] ?? "activite";
 }
 
 const eventBase = z.object({

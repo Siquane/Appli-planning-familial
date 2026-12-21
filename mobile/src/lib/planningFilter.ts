@@ -1,6 +1,6 @@
 import type { Category, Task } from "../api/types";
 
-export const TASK_CATEGORIES: Category[] = ["École", "Travail", "Maison", "Santé", "Loisirs"];
+export const TASK_CATEGORIES: Category[] = ["École", "Travail", "Maison", "Santé", "Loisirs", "Sport"];
 
 /**
  * Tâches visibles avec le filtre : celles d'au moins un membre choisi, plus

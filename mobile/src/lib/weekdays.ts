@@ -25,6 +25,8 @@ export function categoryColor(category: string): string {
       return color.pillar3;
     case "Loisirs":
       return color.pillar4;
+    case "Sport":
+      return color.amber;
     case "Santé":
       return color.success;
     default:

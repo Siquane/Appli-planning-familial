@@ -22,7 +22,7 @@ import type { Category, Weekday } from "../../src/api/types";
 import { errorText } from "../../src/lib/errors";
 import { newSeriesId } from "../../src/lib/taskSeries";
 
-const CATEGORIES: Category[] = ["École", "Travail", "Maison", "Santé", "Loisirs"];
+const CATEGORIES: Category[] = ["École", "Travail", "Maison", "Santé", "Loisirs", "Sport"];
 
 interface Draft {
   key: string;
