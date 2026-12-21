@@ -25,7 +25,8 @@ describe("Cervelle — badges", () => {
     expect(empty.body.records.map((r: { id: string }) => r.id)).toEqual(["serie", "notions", "temps", "questions"]);
 
     const revision = await prisma.revision.create({ data: { learnerId, title: "Les volcans", subject: "SVT", status: "ready" } });
-    await prisma.studySession.create({ data: { learnerId, revisionId: revision.id, mode: "a_revoir", correct: 6, total: 10, seconds: 300, day: parisDay() } });
+    // Un jour sans fête (le 10 mars) : un jour de fête ajouterait son badge et ferait échouer le test ce jour-là.
+    await prisma.studySession.create({ data: { learnerId, revisionId: revision.id, mode: "a_revoir", correct: 6, total: 10, seconds: 300, day: `${parisDay().slice(0, 4)}-03-10` } });
     const before = (await prisma.learner.findUniqueOrThrow({ where: { id: learnerId } })).coins;
 
     const first = await request(app).get("/cervelle/learners/me/badges").set(child);
