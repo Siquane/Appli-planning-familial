@@ -8,7 +8,7 @@ import { Text } from "../../src/components/Text";
 import { TextField } from "../../src/components/TextField";
 import { Button } from "../../src/components/Button";
 import { useAuthStore } from "../../src/state/authStore";
-import { useSlowHint } from "../../src/hooks/useSlowHint";
+import { WakeHint } from "../../src/components/WakeHint";
 import { color, space } from "../../src/theme/tokens";
 import { errorText } from "../../src/lib/errors";
 
@@ -25,7 +25,6 @@ export default function SignupScreen() {
   const [age15, setAge15] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const slow = useSlowHint(loading);
 
   async function onSubmit() {
     setError(null);
@@ -125,11 +124,7 @@ export default function SignupScreen() {
             Il manque : {missing.join(", ")}.
           </Text>
         )}
-        {slow && (
-          <Text tone="muted" size={13} center>
-            Passerelle se réveille, ça peut prendre jusqu'à une minute…
-          </Text>
-        )}
+        <WakeHint active={loading} />
       </View>
 
       <View style={{ flexDirection: "row", justifyContent: "center", gap: space.sm }}>

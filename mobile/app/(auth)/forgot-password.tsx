@@ -6,7 +6,7 @@ import { Text } from "../../src/components/Text";
 import { TextField } from "../../src/components/TextField";
 import { Button } from "../../src/components/Button";
 import { useAuthStore } from "../../src/state/authStore";
-import { useSlowHint } from "../../src/hooks/useSlowHint";
+import { WakeHint } from "../../src/components/WakeHint";
 import { space } from "../../src/theme/tokens";
 import { errorText } from "../../src/lib/errors";
 
@@ -22,7 +22,6 @@ export default function ForgotPasswordScreen() {
   const [info, setInfo] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const slow = useSlowHint(loading);
 
   async function run(action: () => Promise<void>) {
     setError(null);
@@ -95,11 +94,7 @@ export default function ForgotPasswordScreen() {
             disabled={code.length !== 6 || password.length < 8}
           />
         )}
-        {slow && (
-          <Text tone="muted" size={13} center>
-            Passerelle se réveille, ça peut prendre jusqu'à une minute…
-          </Text>
-        )}
+        <WakeHint active={loading} />
         {step === "code" && (
           <Button label="Renvoyer un code" variant="ghost" block onPress={sendCode} disabled={loading} />
         )}

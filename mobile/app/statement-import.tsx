@@ -14,7 +14,7 @@ import { ChipPicker } from "../src/components/ChipPicker";
 import { CheckIcon, DocumentIcon, PiggyBankIcon, SparkleIcon, WarningIcon } from "../src/components/icons";
 import { MoreLink } from "../src/components/MoreLink";
 import { useExpenseCategories, useImportStatement, useParseStatement, usePlan } from "../src/hooks/useApi";
-import { useSlowHint } from "../src/hooks/useSlowHint";
+import { WakeHint } from "../src/components/WakeHint";
 import { categoryLabel, formatEuros } from "../src/lib/money";
 import { budgetOfferLabel, hasBudgetPack, showApiError } from "../src/lib/premium";
 import { formatDay, importLabel, importedMessage, initialReview, selectedCount, selectedTotal, toImportPayload, type ReviewRow } from "../src/lib/statementImport";
@@ -33,7 +33,6 @@ export default function StatementImportScreen() {
   const parse = useParseStatement();
   const save = useImportStatement();
   const { options } = useExpenseCategories();
-  const slow = useSlowHint(parse.isPending);
 
   const [result, setResult] = useState<StatementParse | null>(null);
   const [review, setReview] = useState<ReviewRow[]>([]);
@@ -116,11 +115,7 @@ export default function StatementImportScreen() {
               loading={parse.isPending}
               onPress={onPick}
             />
-            {slow && (
-              <Text size={13} tone="faint" center>
-                Passerelle se réveille, ça peut prendre jusqu'à une minute…
-              </Text>
-            )}
+            <WakeHint active={parse.isPending} tone="faint" />
           </>
         )}
 

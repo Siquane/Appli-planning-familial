@@ -6,7 +6,7 @@ import { Text } from "../../src/components/Text";
 import { TextField } from "../../src/components/TextField";
 import { Button } from "../../src/components/Button";
 import { useAuthStore } from "../../src/state/authStore";
-import { useSlowHint } from "../../src/hooks/useSlowHint";
+import { WakeHint } from "../../src/components/WakeHint";
 import { space } from "../../src/theme/tokens";
 import { errorText } from "../../src/lib/errors";
 
@@ -17,7 +17,6 @@ export default function ChildCodeScreen() {
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const slow = useSlowHint(loading);
 
   async function onSubmit() {
     setError(null);
@@ -51,11 +50,7 @@ export default function ChildCodeScreen() {
           </Text>
         )}
         <Button label="Me connecter" variant="primary" block onPress={onSubmit} loading={loading} disabled={code.replace(/[^A-Za-z0-9]/g, "").length < 8} />
-        {slow && (
-          <Text tone="muted" size={13} center>
-            Passerelle se réveille, ça peut prendre jusqu'à une minute…
-          </Text>
-        )}
+        <WakeHint active={loading} />
       </View>
 
       <View style={{ flexDirection: "row", justifyContent: "center", gap: space.sm }}>
