@@ -62,7 +62,8 @@ export function dayOfWeek(week: string, weekday: Weekday): string {
 
 /** Petite phrase pour l'anneau du jour. */
 export function progressLine(done: number, total: number): { title: string; detail: string } {
-  if (total === 0) return { title: "Journée libre", detail: "Rien de prévu." };
+  // École et Travail ne se cochent pas : « journée libre » se contredisait quand l'école était affichée.
+  if (total === 0) return { title: "Rien à cocher aujourd'hui", detail: "Pas de tâche à cocher." };
   const left = total - done;
   if (left === 0) return { title: "Tout est fait !", detail: "Bravo la famille." };
   if (done === 0) return { title: "C'est parti", detail: `${total} tâche${total > 1 ? "s" : ""} au programme.` };

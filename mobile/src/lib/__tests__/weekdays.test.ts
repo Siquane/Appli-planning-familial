@@ -65,7 +65,7 @@ describe("dayOfWeek", () => {
 
 describe("progressLine", () => {
   it("cheers on the day's progress", () => {
-    expect(progressLine(0, 0).title).toBe("Journée libre");
+    expect(progressLine(0, 0).title).toBe("Rien à cocher aujourd'hui");
     expect(progressLine(0, 4).title).toBe("C'est parti");
     expect(progressLine(1, 4)).toEqual({ title: "Bon début", detail: "Encore 3 tâches." });
     expect(progressLine(3, 5)).toEqual({ title: "Belle lancée !", detail: "Plus que 2 tâches." });

@@ -60,7 +60,7 @@ export function starsToWin(tasks: Pick<Task, "id" | "category" | "stars">[], don
 /** Mot d'encouragement dans le planning d'une personne. */
 export function cheerLine(name: string, done: number, total: number): string {
   const left = total - done;
-  if (total === 0) return `Journée libre pour ${name}`;
+  if (total === 0) return `Rien à cocher pour ${name}`;
   if (left === 0) return `Tout est fait, bravo ${name} !`;
   if (done === 0) return `Allez ${name}, ${total} tâche${total > 1 ? "s" : ""} au programme`;
   return `Bravo ${name}, plus que ${left} tâche${left > 1 ? "s" : ""} !`;
