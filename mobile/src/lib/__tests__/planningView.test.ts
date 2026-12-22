@@ -46,6 +46,6 @@ describe("planningView", () => {
     expect(cheerLine("Jules", 1, 3)).toBe("Bravo Jules, plus que 2 tâches !");
     expect(cheerLine("Jules", 3, 3)).toBe("Tout est fait, bravo Jules !");
     expect(cheerLine("Léa", 0, 1)).toBe("Allez Léa, 1 tâche au programme");
-    expect(cheerLine("Léa", 0, 0)).toBe("Journée libre pour Léa");
+    expect(cheerLine("Léa", 0, 0)).toBe("Rien à cocher pour Léa");
   });
 });

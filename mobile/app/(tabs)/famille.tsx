@@ -182,18 +182,10 @@ export default function FamilleTab() {
               </Pressable>
             ))}
             {!isChild && !adding && (
-              <Pressable
-                onPress={() => setAdding(true)}
-                accessibilityRole="button"
-                style={{ flexDirection: "row", alignItems: "center", gap: space.sm, paddingVertical: space.sm, borderTopWidth: members.length > 0 ? 1 : 0, borderTopColor: color.divider }}
-              >
-                <View style={{ width: 34, height: 34, borderRadius: 17, borderWidth: 1.5, borderStyle: "dashed", borderColor: color.neutral500, alignItems: "center", justifyContent: "center" }}>
-                  <PlusIcon size={14} color={color.accent} />
-                </View>
-                <Text size={15} weight="medium" tone="accent">
-                  Ajouter un membre
-                </Text>
-              </Pressable>
+              // Même bouton « nouveau » que partout : contour + « + ».
+              <View style={{ paddingTop: space.sm, borderTopWidth: members.length > 0 ? 1 : 0, borderTopColor: color.divider }}>
+                <Button label="Ajouter un membre" icon={<PlusIcon size={18} color={color.text} />} variant="secondary" block onPress={() => setAdding(true)} />
+              </View>
             )}
           </Card>
           {!isChild && adding && (

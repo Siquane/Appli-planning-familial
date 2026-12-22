@@ -8,7 +8,7 @@ import { Card } from "../src/components/Card";
 import { Chip } from "../src/components/Chip";
 import { Button } from "../src/components/Button";
 import { TopBar } from "../src/components/TopBar";
-import { CalendarIcon, ChevronRightIcon, RecurringIcon } from "../src/components/icons";
+import { CalendarIcon, ChevronRightIcon, PlusIcon, RecurringIcon } from "../src/components/icons";
 import { useMembers, useTasks } from "../src/hooks/useApi";
 import { dayKey, shortDate } from "../src/lib/appointments";
 import { categoryColor, WEEKDAYS_FULL } from "../src/lib/weekdays";
@@ -65,7 +65,8 @@ export default function AllTasksScreen() {
     <Screen scroll={false} padded={false}>
       <TopBar title="Toutes les tâches" onBack={() => router.back()} />
       <ScrollView contentContainerStyle={{ padding: gutter, paddingBottom: 80, gap: space.sm }} showsVerticalScrollIndicator={false}>
-        <Button label="Nouvelle tâche" variant="primary" block onPress={() => router.push("/task/new")} />
+        {/* Boutons « nouveau » : contour + « + » partout ; le dégradé reste pour l'action principale d'un écran. */}
+        <Button label="Nouvelle tâche" icon={<PlusIcon size={18} color={color.text} />} variant="secondary" block onPress={() => router.push("/task/new")} />
 
         {members.length > 1 && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.xs, paddingVertical: space.xs }}>
