@@ -16,7 +16,9 @@ const ZONES: SchoolZone[] = ["A", "B", "C"];
 
 // Vacances scolaires dans le planning : un bandeau pendant les vacances et le
 // dernier jour d'école. Tant que la zone n'est pas choisie, un adulte la choisit ici.
-export function SchoolHolidayCard({ day, canEdit }: { day: string; canEdit: boolean }) {
+// `part` : « banner » (le bandeau, en haut du jour) ou « setup » (le choix de la
+// zone, sous les tâches du jour pour ne pas les cacher).
+export function SchoolHolidayCard({ day, canEdit, part }: { day: string; canEdit: boolean; part: "banner" | "setup" }) {
   const { data } = useSchoolHolidays();
   const setZone = useSetSchoolZone();
   const [changing, setChanging] = useState(false);
@@ -30,14 +32,14 @@ export function SchoolHolidayCard({ day, canEdit }: { day: string; canEdit: bool
   const picker = (
     <View style={{ flexDirection: "row", gap: space.xs }}>
       {ZONES.map((z) => (
-        <Chip key={z} label={`Zone ${z}`} selected={data.zone === z} onPress={() => choose(z)} size="sm" fill />
+        <Chip key={z} label={`Zone ${z}`} selected={data.zone === z} onPress={() => choose(z)} fill />
       ))}
-      <Chip label="Non merci" selected={data.zone === "none"} onPress={() => choose("none")} size="sm" fill />
+      <Chip label="Non merci" selected={data.zone === "none"} onPress={() => choose("none")} fill />
     </View>
   );
 
   if (data.zone === null) {
-    if (!canEdit) return null;
+    if (!canEdit || part !== "setup") return null;
     return (
       <Card style={{ gap: space.sm }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
@@ -47,13 +49,17 @@ export function SchoolHolidayCard({ day, canEdit }: { day: string; canEdit: bool
           </Text>
         </View>
         <Text size={13} tone="muted">
-          Choisis ta zone pour voir les vacances dans le planning. Paris, Toulouse, Montpellier : zone C. Lyon, Bordeaux, Grenoble : zone A. Lille, Nantes, Marseille, Rennes : zone B.
+          Choisis ta zone pour voir les vacances dans le planning.
+        </Text>
+        <Text size={12} tone="faint">
+          Zone A : Lyon, Bordeaux, Grenoble. Zone B : Lille, Nantes, Marseille, Rennes. Zone C : Paris, Toulouse, Montpellier.
         </Text>
         {picker}
       </Card>
     );
   }
 
+  if (part !== "banner") return null;
   const banner = holidayBanner(data.holidays, day);
   if (!banner) return null;
   const Icon = banner.during ? SunIcon : SchoolBagIcon;

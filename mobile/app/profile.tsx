@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Pressable } from "../src/components/Touchable";
-import { Switch, View } from "react-native";
+import { View } from "react-native";
 import { router } from "expo-router";
 import { Screen } from "../src/components/Screen";
 import { BackHeader } from "../src/components/PageHeader";
@@ -146,24 +146,31 @@ export default function ProfileScreen() {
         </Card>
       )}
 
-      <Pressable
-        onPress={() => chooseTheme(themeScheme === "light" ? "dark" : "light")}
-        accessibilityRole="switch"
-        accessibilityLabel="Thème clair"
-        accessibilityState={{ checked: themeScheme === "light" }}
-        style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}
-      >
+      {/* Deux choix côte à côte : on voit tout de suite lequel est actif. */}
+      <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
         <Text weight="medium" size={13} tone="muted" style={{ flex: 1 }}>
           Apparence
         </Text>
-        <Text size={13}>{themeScheme === "light" ? "Clair" : "Sombre"}</Text>
-        <Switch
-          value={themeScheme === "light"}
-          onValueChange={(on) => chooseTheme(on ? "light" : "dark")}
-          trackColor={{ false: color.neutral700, true: color.accent700 }}
-          thumbColor={themeScheme === "light" ? color.accent300 : color.neutral300}
-        />
-      </Pressable>
+        <View accessibilityRole="radiogroup" style={{ flexDirection: "row", gap: 4, padding: 4, borderRadius: 999, backgroundColor: color.neutral900 }}>
+          {(["light", "dark"] as const).map((s) => {
+            const on = themeScheme === s;
+            return (
+              <Pressable
+                key={s}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: on }}
+                accessibilityLabel={s === "light" ? "Thème clair" : "Thème sombre"}
+                onPress={() => chooseTheme(s)}
+                style={{ minHeight: 44, minWidth: 84, paddingHorizontal: space.md, borderRadius: 999, alignItems: "center", justifyContent: "center", backgroundColor: on ? color.accent800 : "transparent" }}
+              >
+                <Text size={14} weight={on ? "semibold" : "regular"} style={{ color: on ? color.accent200 : color.neutral300 }}>
+                  {s === "light" ? "Clair" : "Sombre"}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
 
       {/* Un compte enfant ne gère ni les agendas, ni les achats, ni les horaires de la famille. */}
       {!isChild && (
@@ -191,16 +198,25 @@ export default function ProfileScreen() {
                   )}
                   {unavailable && (
                     <Text size={12} tone="faint">
-                      Bientôt disponible
+                      Pas encore disponible
                     </Text>
                   )}
                 </View>
-                <Button
-                  label={connection ? "Déconnecter" : unavailable ? "Bientôt" : "Connecter"}
-                  variant={connection ? "secondary" : "ghost"}
-                  loading={connecting === p.key}
-                  onPress={() => (connection ? disconnect.mutate(p.key) : onConnect(p.key))}
-                />
+                {unavailable ? (
+                  // Pas encore possible : une étiquette grise, pas un bouton.
+                  <View style={{ borderRadius: 999, paddingHorizontal: space.sm, paddingVertical: 4, backgroundColor: color.neutral900 }}>
+                    <Text size={12} tone="muted">
+                      Bientôt
+                    </Text>
+                  </View>
+                ) : (
+                  <Button
+                    label={connection ? "Déconnecter" : "Connecter"}
+                    variant={connection ? "secondary" : "ghost"}
+                    loading={connecting === p.key}
+                    onPress={() => (connection ? disconnect.mutate(p.key) : onConnect(p.key))}
+                  />
+                )}
               </View>
             );
           })}
