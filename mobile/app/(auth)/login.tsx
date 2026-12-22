@@ -7,7 +7,7 @@ import { TextField } from "../../src/components/TextField";
 import { Button } from "../../src/components/Button";
 import { PasserelleArch } from "../../src/components/Brand";
 import { useAuthStore } from "../../src/state/authStore";
-import { useSlowHint } from "../../src/hooks/useSlowHint";
+import { WakeHint } from "../../src/components/WakeHint";
 import { color, space } from "../../src/theme/tokens";
 import { errorText } from "../../src/lib/errors";
 
@@ -17,7 +17,6 @@ export default function LoginScreen() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const slow = useSlowHint(loading);
 
   async function onSubmit() {
     setError(null);
@@ -63,11 +62,7 @@ export default function LoginScreen() {
           </Text>
         )}
         <Button label="Se connecter" variant="primary" block onPress={onSubmit} loading={loading} disabled={!email || !password} />
-        {slow && (
-          <Text tone="muted" size={13} center>
-            Passerelle se réveille, ça peut prendre jusqu'à une minute…
-          </Text>
-        )}
+        <WakeHint active={loading} />
       </View>
 
       <View style={{ flexDirection: "row", justifyContent: "center", gap: space.sm }}>
