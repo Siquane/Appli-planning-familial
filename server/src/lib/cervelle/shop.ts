@@ -151,12 +151,12 @@ export const SHOP: CatalogItem[] = [
   n("montagne", "Montagne", "decor", 225),
   n("jungle", "Jungle des dinosaures", "decor", 300),
   n("chateau", "Château", "decor", 225),
-  n("fete_foraine", "Fête foraine", "decor", 300),
-  n("desert", "Désert", "decor", 300),
-  n("ville_nuit", "Ville la nuit", "decor", 300),
-  n("champ_fleurs", "Champ de fleurs", "decor", 300),
-  n("cabane", "Cabane dans les arbres", "decor", 300),
-  n("volcan", "Volcan", "decor", 300),
+  n("fete_foraine", "Fête foraine", "decor", 950),
+  n("desert", "Désert", "decor", 500),
+  n("ville_nuit", "Ville la nuit", "decor", 900),
+  n("champ_fleurs", "Champ de fleurs", "decor", 450),
+  n("cabane", "Cabane dans les arbres", "decor", 600),
+  n("volcan", "Volcan", "decor", 1000),
 
   // Séries à collectionner (les objets existants y sont rangés par SERIES_OF).
   sr("sport", "casque_velo", "Casque de vélo", "tete", 90),
@@ -206,12 +206,12 @@ export const SHOP: CatalogItem[] = [
   sr("metiers", "cle", "Clé à molette", "main", 60),
   sr("metiers", "palette", "Palette de peintre", "main", 75),
   // Un fond par série.
-  sr("sport", "stade", "Stade de foot", "decor", 300),
-  sr("sciences", "laboratoire", "Laboratoire", "decor", 300),
-  sr("musique", "concert", "Scène de concert", "decor", 300),
-  sr("animaux", "ferme", "Ferme", "decor", 300),
-  sr("histoire", "musee", "Musée", "decor", 300),
-  sr("metiers", "caserne", "Caserne de pompiers", "decor", 300),
+  sr("sport", "stade", "Stade de foot", "decor", 650),
+  sr("sciences", "laboratoire", "Laboratoire", "decor", 750),
+  sr("musique", "concert", "Scène de concert", "decor", 850),
+  sr("animaux", "ferme", "Ferme", "decor", 550),
+  sr("histoire", "musee", "Musée", "decor", 700),
+  sr("metiers", "caserne", "Caserne de pompiers", "decor", 800),
 ];
 
 for (const item of SHOP) if (SERIES_OF[item.id]) item.series = SERIES_OF[item.id];
