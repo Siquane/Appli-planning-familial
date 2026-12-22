@@ -58,6 +58,15 @@ export const ChevronRightIcon = makeIcon(
   14,
 );
 
+// Locked (a paid tool)
+export const LockIcon = makeIcon(
+  [
+  { kind: "path", d: "M6.5 10.5h11a1 1 0 0 1 1 1V19a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1v-7.5a1 1 0 0 1 1-1z", tint: true },
+  { kind: "path", d: "M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" },
+  ],
+  14,
+);
+
 // Add
 export const PlusIcon = makeIcon(
   [

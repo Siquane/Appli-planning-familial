@@ -290,7 +290,7 @@ export default function HomeScreen() {
             <Chip label="Masquer les récurrentes" selected={hideRecurring} onPress={() => setHideRecurring(!hideRecurring)} size="sm" />
           </ScrollView>
         )}
-        <SchoolHolidayCard day={day} canEdit={!isChild} />
+        <SchoolHolidayCard day={day} canEdit={!isChild} part="banner" />
         {!isLoading && dayTasks.length === 0 && (
           <Card>
             <EmptyState
@@ -317,6 +317,7 @@ export default function HomeScreen() {
           </Cascade>
         ))}
         {nowAt === dayTasks.length && dayTasks.length > 0 && <NowLine time={now} />}
+        <SchoolHolidayCard day={day} canEdit={!isChild} part="setup" />
       </SlideIn>
 
       <Pressable onPress={() => router.push("/tasks")} accessibilityRole="button">

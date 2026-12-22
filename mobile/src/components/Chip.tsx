@@ -24,16 +24,19 @@ export function Chip({ label, selected, onPress, size = "md", mono, squareRadius
     <Pressable
       onPress={onPress}
       // Announced with its state (« sélectionné »); the touch area reaches ~44 px
-      // in height without making the pill itself bigger.
+      // in height (45 px for the small ones) without making the pill itself bigger.
       accessibilityState={{ selected: !!selected }}
       accessibilityLabel={label}
-      hitSlop={{ top: 8, bottom: 8 }}
+      hitSlop={size === "sm" ? { top: 10, bottom: 10, left: 2, right: 2 } : { top: 8, bottom: 8 }}
       style={[
         {
           paddingVertical: size === "sm" ? 5 : 7,
           paddingHorizontal: size === "sm" ? 10 : 14,
           borderRadius: squareRadius ? radius.md : 999,
           backgroundColor: selected ? color.accent800 : color.surface,
+          // Un filet : la pastille se voit comme un bouton, même posée sur une carte.
+          borderWidth: 1,
+          borderColor: selected ? color.accent700 : color.divider,
         },
         fill && { flex: 1, minWidth: 0, paddingHorizontal: 2, alignItems: "center" },
         style,

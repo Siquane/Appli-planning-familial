@@ -78,7 +78,8 @@ export function BackHeader({ title, right }: { title: string; right?: ReactNode 
       <Pressable hitSlop={hitSlopFor(34)} onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Retour" style={{ ...iconButton, width: 34, height: 34 }}>
         <ChevronLeftIcon size={17} color={color.text} />
       </Pressable>
-      <Text heading weight="semibold" size={22} style={{ flex: 1 }} numberOfLines={1}>
+      {/* Même taille de titre que les autres pages secondaires (TopBar). */}
+      <Text heading weight="medium" size={17} style={{ flex: 1 }} numberOfLines={1}>
         {title}
       </Text>
       {right}

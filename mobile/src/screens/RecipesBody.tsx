@@ -38,6 +38,13 @@ export function RecipesBody() {
             </Card>
           </Pressable>
         ))}
+
+        {/* Peu de recettes : dire à quoi elles servent, pour donner envie d'en ajouter. */}
+        {recipes.length > 0 && recipes.length < 4 && (
+          <Text size={13} tone="muted" center style={{ marginTop: space.sm }}>
+            Ajoute vos plats de famille, ou importe-les depuis un lien : Passerelle s'en sert pour proposer les menus de la semaine.
+          </Text>
+        )}
     </View>
   );
 }

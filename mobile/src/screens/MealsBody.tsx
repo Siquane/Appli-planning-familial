@@ -18,11 +18,11 @@ import { useMenuWeek, useMenuWeekStore } from "../state/menuWeekStore";
 import { color, space } from "../theme/tokens";
 import type { Meal, MealType, Recipe, Weekday } from "../api/types";
 
-const MEAL_TYPES: { type: MealType; short: string; label: string }[] = [
-  { type: "petit-déjeuner", short: "Matin", label: "Petit-déjeuner" },
-  { type: "déjeuner", short: "Midi", label: "Déjeuner" },
-  { type: "goûter", short: "Après-midi", label: "Goûter" },
-  { type: "dîner", short: "Soir", label: "Dîner" },
+const MEAL_TYPES: { type: MealType; label: string }[] = [
+  { type: "petit-déjeuner", label: "Petit-déjeuner" },
+  { type: "déjeuner", label: "Déjeuner" },
+  { type: "goûter", label: "Goûter" },
+  { type: "dîner", label: "Dîner" },
 ];
 
 const tint = () => color.pillar2;
@@ -85,7 +85,7 @@ export function MealsBody({ onOpenShopping }: { onOpenShopping?: () => void }) {
       )}
 
       <View style={{ gap: space.sm }}>
-        {MEAL_TYPES.map(({ type, short, label: typeLabel }) => {
+        {MEAL_TYPES.map(({ type, label: typeLabel }) => {
           const { label } = find(type);
           const atCanteen = type === "déjeuner" && !label && canteen.length > 0;
           const highlight = type === "dîner" && isToday && !!label;
@@ -102,14 +102,24 @@ export function MealsBody({ onOpenShopping }: { onOpenShopping?: () => void }) {
                   ...(highlight ? { borderWidth: 1.5, borderColor: tint(), boxShadow: `0 0 18px ${tint()}40` } : null),
                 }}
               >
-                <Text size={12} style={{ width: 72, color: highlight ? tint() : color.neutral400 }}>
-                  {short}
+                <Text size={12} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={{ width: 92, color: highlight ? tint() : color.neutral400 }}>
+                  {typeLabel}
                 </Text>
                 <View style={{ flex: 1, gap: 4 }}>
                   {/* Créneau vide : « Ajouter » en couleur, pour ne pas le prendre pour un plat. */}
-                  <Text size={15} weight="medium" tone={label || atCanteen ? "text" : undefined} style={label || atCanteen ? undefined : { color: tint() }} numberOfLines={1}>
-                    {label ?? (atCanteen ? "Cantine" : "Ajouter")}
-                  </Text>
+                  {label || atCanteen ? (
+                    <Text size={15} weight="medium" tone="text" numberOfLines={1}>
+                      {label ?? "Cantine"}
+                    </Text>
+                  ) : (
+                    // Créneau vide : un seul « + Ajouter », en couleur, pour ne pas le prendre pour un plat.
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                      <PlusIcon size={14} color={tint()} />
+                      <Text size={15} weight="medium" style={{ color: tint() }} numberOfLines={1}>
+                        Ajouter
+                      </Text>
+                    </View>
+                  )}
                   {atCanteen && (
                     <AvatarStack
                       size={20}
@@ -122,11 +132,7 @@ export function MealsBody({ onOpenShopping }: { onOpenShopping?: () => void }) {
                   <SchoolBagIcon size={18} color={tint()} />
                 ) : label ? (
                   <ChevronRightIcon size={14} color={color.neutral500} />
-                ) : (
-                  <View style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 1.5, borderStyle: "dashed", borderColor: color.neutral600, alignItems: "center", justifyContent: "center" }}>
-                    <PlusIcon size={12} color={color.neutral500} />
-                  </View>
-                )}
+                ) : null}
               </Card>
             </Pressable>
           );

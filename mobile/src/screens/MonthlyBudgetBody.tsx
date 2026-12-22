@@ -7,7 +7,7 @@ import { router } from "expo-router";
 import { Text } from "../components/Text";
 import { Card } from "../components/Card";
 import { Button } from "../components/Button";
-import { CalendarIcon, ChartIcon, ShareIcon, ChevronLeftIcon, DocumentIcon, ChevronRightIcon, PlusIcon, ProfileIcon, RecurringIcon, SlidersIcon, SparkleIcon, TargetIcon, WarningIcon } from "../components/icons";
+import { CalendarIcon, ChartIcon, ShareIcon, ChevronLeftIcon, DocumentIcon, ChevronRightIcon, LockIcon, PlusIcon, ProfileIcon, RecurringIcon, SlidersIcon, SparkleIcon, TargetIcon, WarningIcon } from "../components/icons";
 import { useDrifts, useExpenseCategories, useForecast, useMembers, useMonthlyBudget, usePlan, useSavingsGoals, useSplitGroups } from "../hooks/useApi";
 import { ProgressRing } from "../components/PlanningParts";
 import { useAuthStore } from "../state/authStore";
@@ -390,22 +390,23 @@ function roundEuros(cents: number) {
   return Math.round(cents / 1000) * 1000;
 }
 
-/** Un outil Budget(+) : icône et nom court ; « Budget+ » dessous marque une fonction payante. */
+/** Un outil Budget(+) : icône et nom court ; un petit cadenas marque une fonction payante (le toucher explique Budget+). */
 function ToolTile({ label, a11y, Icon, paid, onPress }: { label: string; a11y?: string; Icon: (p: { size?: number; color?: string }) => React.ReactNode; paid?: boolean; onPress: () => void }) {
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${a11y ?? label}${paid ? ", avec Budget+" : ""}`}
-      style={({ pressed }) => ({ flex: 1, alignItems: "center", gap: 6, paddingVertical: space.sm, borderRadius: radius.md, borderWidth: 1, borderColor: color.divider, backgroundColor: pressed ? color.pressed : "transparent" })}
+      style={({ pressed }) => ({ flex: 1, minHeight: 64, alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: space.sm, borderRadius: radius.md, borderWidth: 1, borderColor: color.divider, backgroundColor: pressed ? color.pressed : "transparent" })}
     >
+      {paid ? (
+        <View style={{ position: "absolute", top: 5, right: 5 }} accessible={false}>
+          <LockIcon size={12} color={color.neutral500} />
+        </View>
+      ) : null}
       <Icon size={20} color={color.pillar3} />
       <Text size={11} weight="medium" center numberOfLines={1}>
         {label}
-      </Text>
-      {/* Dit en mots ce qui fait partie de Budget+ (une étincelle seule ne se comprenait pas). */}
-      <Text size={10} weight="semibold" center numberOfLines={1} style={{ color: paid ? color.accent400 : "transparent" }} accessible={false}>
-        Budget+
       </Text>
     </Pressable>
   );
