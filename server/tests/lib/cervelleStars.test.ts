@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { monthRange, openChest, starsOf, STEPS, themeOf } from "../../src/lib/cervelle/stars";
+import { monthRange, openChest, paidSteps, PATH_END, starsOf, STEPS, themeOf } from "../../src/lib/cervelle/stars";
 
 const none = { quizzes: [], interros: 0, studyDays: [], chests: 0, wins: 0, badges: 0 };
 
@@ -22,9 +22,9 @@ describe("Cervelle — chemin d'étoiles", () => {
     expect(monthRange("2026-12")).toEqual({ from: "2026-12-01", to: "2026-12-31" });
     expect(themeOf("2026-11").id).not.toBe(themeOf("2026-12").id);
     expect(STEPS).toHaveLength(100);
-    expect(STEPS.at(-1)).toEqual({ at: 500, reward: { type: "item" } });
-    // A reward every 5 squares (25 stars): coins and chests in turn.
-    expect(STEPS.filter((s) => s.reward.type !== "none").map((s) => s.at).slice(0, 4)).toEqual([25, 50, 75, 100]);
+    expect(STEPS.at(-1)).toEqual({ at: 200, reward: { type: "item" } });
+    // A reward every 5 squares (10 stars): coins and chests in turn.
+    expect(STEPS.filter((s) => s.reward.type !== "none").map((s) => s.at).slice(0, 4)).toEqual([10, 20, 30, 40]);
     expect(STEPS[4].reward).toEqual({ type: "coins", coins: 10 });
     expect(STEPS[9].reward).toEqual({ type: "chest" });
   });
@@ -33,5 +33,15 @@ describe("Cervelle — chemin d'étoiles", () => {
     expect(openChest(() => 0.9, ["casquette"])).toEqual({ coins: 15 + 45, item: null });
     expect(openChest(() => 0.1, ["casquette"])).toEqual({ coins: 0, item: "casquette" });
     expect(openChest(() => 0.1, []).item).toBeNull();
+  });
+
+  it("carries the rewards of the old 500-star path over, so nothing is paid twice", () => {
+    const ev = (key: string) => ({ key });
+    const paid = paidSteps([ev("step:2026-12:25"), ev("step:2026-12:50"), ev("path:2026-12:30"), ev("step:2026-11:25")], "2026-12");
+    // Old 25 and 50 take the first free rewarding squares (10 and 20); 30 was paid on the new path.
+    expect([...paid.keys()].sort((a, b) => a - b)).toEqual([10, 20, 30]);
+    expect(paid.get(10)!.key).toBe("step:2026-12:25");
+    // The old path's item stays the item.
+    expect(paidSteps([ev("step:2026-12:500")], "2026-12").get(PATH_END)!.key).toBe("step:2026-12:500");
   });
 });
