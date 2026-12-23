@@ -1,5 +1,5 @@
-// « Chemin d'étoiles »: each month a new path of 100 squares, one every 5
-// stars (500 to finish). Stars come from revising, the daily missions,
+// « Chemin d'étoiles »: each month a new path of 100 squares, one every 2
+// stars (200 to finish: a month of regular work). Stars come from revising, the daily missions,
 // regularity, duels and badges; every 5 squares a reward (coins, a surprise
 // chest), and at the end an exclusive item and the path's badge. Pure: the
 // route gathers the month's facts.
@@ -7,7 +7,7 @@
 import { addDays, daysBetween } from "./days";
 
 export const SQUARES = 100;
-export const STARS_PER_SQUARE = 5;
+export const STARS_PER_SQUARE = 2;
 export const PATH_END = SQUARES * STARS_PER_SQUARE;
 /** A reward every this many squares. */
 const REWARD_EVERY = 5;
@@ -104,4 +104,30 @@ export function starsOf(f: MonthFacts) {
 export function openChest(random: () => number, candidates: string[]): { coins: number; item: string | null } {
   if (candidates.length && random() < 0.3) return { coins: 0, item: candidates[Math.floor(random() * candidates.length)] };
   return { coins: 15 + 5 * Math.floor(random() * 10), item: null };
+}
+
+/** Key of a paid step: `path:YYYY-MM:<stars>` (« step: » was the 500-star path, until December 2026). */
+export const stepKey = (month: string, at: number) => `path:${month}:${at}`;
+
+/**
+ * The steps already paid this month, by their `at`. Rewards paid on the old
+ * 500-star path (keys « step:month:at ») are carried over in order onto the
+ * new path's rewarding squares, so nothing is paid twice; its item (at 500)
+ * stays the item.
+ */
+export function paidSteps<E extends { key: string }>(events: E[], month: string, oldEnd = 500): Map<number, E> {
+  const out = new Map<number, E>();
+  const atOf = (e: E) => Number(e.key.split(":")[2]);
+  for (const e of events) if (e.key.startsWith(`path:${month}:`)) out.set(atOf(e), e);
+  const legacy = events.filter((e) => e.key.startsWith(`step:${month}:`)).sort((a, b) => atOf(a) - atOf(b));
+  const free = STEPS.filter((s) => s.reward.type === "coins" || s.reward.type === "chest").map((s) => s.at).filter((at) => !out.has(at));
+  for (const e of legacy) {
+    if (atOf(e) >= oldEnd) {
+      if (!out.has(PATH_END)) out.set(PATH_END, e);
+    } else {
+      const at = free.shift();
+      if (at !== undefined) out.set(at, e);
+    }
+  }
+  return out;
 }

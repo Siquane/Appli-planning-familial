@@ -5,7 +5,7 @@ import { prisma } from "../db";
 import { beforeParisDay, addDays, parisDay } from "../lib/cervelle/days";
 import { chestCandidates, equip, SHOP } from "../lib/cervelle/shop";
 import { levelOf } from "../lib/cervelle/game";
-import { monthRange, openChest, PATH_END, starsOf, STAR_RULES, STEPS, themeOf, type MonthFacts } from "../lib/cervelle/stars";
+import { monthRange, openChest, paidSteps as paidOf, PATH_END, starsOf, stepKey, STAR_RULES, STEPS, themeOf, type MonthFacts } from "../lib/cervelle/stars";
 
 // « Chemin d'étoiles »: GET works out the month's stars from what is stored,
 // pays every reached step once (StarEvent « step:YYYY-MM:N »), and at the end
@@ -41,7 +41,7 @@ export async function monthFacts(learner: Learner, month: string): Promise<Month
 
 /** Pays one step (once). Returns what it gave, or null when it was paid before. */
 async function payStep(learner: Learner, month: string, at: number, reward: (typeof STEPS)[number]["reward"]) {
-  const key = `step:${month}:${at}`;
+  const key = stepKey(month, at);
   let coins = 0;
   let item: string | null = null;
   if (reward.type === "coins") coins = reward.coins;
@@ -81,7 +81,8 @@ export function mountStars(router: Router, d: { loadLearner: (req: Request, res:
     const stars = starsOf(await monthFacts(learner, month));
 
     // Read what is already paid first: only the steps newly reached cost a write.
-    const readPaid = async () => new Map((await prisma.starEvent.findMany({ where: { learnerId: learner.id, key: { startsWith: `step:${month}:` } } })).map((e) => [Number(e.key.split(":")[2]), e]));
+    const readPaid = async () =>
+      paidOf(await prisma.starEvent.findMany({ where: { learnerId: learner.id, OR: [{ key: { startsWith: `path:${month}:` } }, { key: { startsWith: `step:${month}:` } }] } }), month);
     let paidSteps = await readPaid();
     const fresh: { at: number; coins: number; item: string | null }[] = [];
     for (const s of STEPS) {
