@@ -5,7 +5,7 @@ import { env } from "../../src/env";
 import { prisma } from "../../src/db";
 import * as ai from "../../src/services/cervelleAi";
 import { authHeader, signup } from "../helpers";
-import { parisDay } from "../../src/lib/cervelle/days";
+import { addDays, mondayOf, parisDay } from "../../src/lib/cervelle/days";
 import { setPushSender, type PushMessage } from "../../src/lib/familyAlerts";
 
 // A tiny valid JPEG header: the route checks the magic bytes, Claude is mocked.
@@ -286,6 +286,19 @@ describe("Cervelle — quiz, mastery and game", () => {
     const overview = await request(app).get(`${url}/overview`).set(auth);
     expect(overview.body.time).toMatchObject({ last30Seconds: 1920, totalSeconds: 1920, changePercent: 100 });
     expect(overview.body.upcoming.map((r: { id: string }) => r.id)).toEqual([revision.id]);
+  });
+
+  it("gives the parent the time of the last 6 weeks, Monday to Sunday", async () => {
+    const { auth, learnerId } = await parentWithChild();
+    const monday = mondayOf(parisDay());
+    const add = (day: string, seconds: number) => prisma.studySession.create({ data: { learnerId, mode: "minuteur", day, seconds } });
+    await add(monday, 600);
+    await add(addDays(monday, -1), 300);
+    await add(addDays(monday, -7), 120);
+    await add(addDays(monday, -35), 60);
+    await add(addDays(monday, -36), 999);
+    const overview = await request(app).get(`/cervelle/learners/${learnerId}/overview`).set(auth);
+    expect(overview.body.time.weeks).toEqual([60, 0, 0, 0, 420, 600].map((seconds, i) => ({ monday: addDays(monday, (i - 5) * 7), seconds })));
   });
 
   it("sells accessories only for coins the child has", async () => {

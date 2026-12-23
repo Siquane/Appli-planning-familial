@@ -9,7 +9,7 @@ import { isMealAiConfigured } from "../env";
 import { verifyAccessToken } from "../lib/jwt";
 import { resolveSpace } from "../lib/family";
 import { getStorage, removeObjects } from "../lib/storage";
-import { beforeParisDay, parisDay, weekdayOf } from "../lib/cervelle/days";
+import { addDays, beforeParisDay, mondayOf, parisDay, weekdayOf } from "../lib/cervelle/days";
 import { mountOrganize } from "./cervelleOrganize";
 import { mountBadges } from "./cervelleBadges";
 import { mountGoals } from "./cervelleGoals";
@@ -405,13 +405,18 @@ cervelleRouter.get("/learners/:learnerId/overview", parentOnly, async (req, res)
   if (!learner) return;
   const now = Date.now();
   const DAY = 86_400_000;
-  const [all, last30, prev30, lastSession, recent] = await Promise.all([
+  // Les 6 dernières semaines, du lundi au dimanche, comme « Bilan de la semaine ».
+  const thisMonday = mondayOf(parisDay());
+  const mondays = Array.from({ length: 6 }, (_, i) => addDays(thisMonday, (i - 5) * 7));
+  const [all, last30, prev30, lastSession, recent, perDay] = await Promise.all([
     prisma.studySession.aggregate({ where: { learnerId: learner.id }, _sum: { seconds: true }, _count: true }),
     prisma.studySession.aggregate({ where: { learnerId: learner.id, createdAt: { gte: new Date(now - 30 * DAY) } }, _sum: { seconds: true }, _count: true }),
     prisma.studySession.aggregate({ where: { learnerId: learner.id, createdAt: { gte: new Date(now - 60 * DAY), lt: new Date(now - 30 * DAY) } }, _sum: { seconds: true } }),
     prisma.studySession.findFirst({ where: { learnerId: learner.id }, orderBy: { createdAt: "desc" } }),
     prisma.studySession.findMany({ where: { learnerId: learner.id }, orderBy: { createdAt: "desc" }, take: 30, include: { revision: { select: { title: true } } } }),
+    prisma.studySession.groupBy({ by: ["day"], where: { learnerId: learner.id, day: { gte: mondays[0], lt: addDays(thisMonday, 7) } }, _sum: { seconds: true } }),
   ]);
+  const weeks = mondays.map((monday) => ({ monday, seconds: perDay.filter((d) => mondayOf(d.day) === monday).reduce((n, d) => n + (d._sum.seconds ?? 0), 0) }));
   const cur = last30._sum.seconds ?? 0;
   const prev = prev30._sum.seconds ?? 0;
   const change = prev === 0 ? (cur > 0 ? 100 : 0) : Math.round(((cur - prev) / prev) * 100);
@@ -425,7 +430,7 @@ cervelleRouter.get("/learners/:learnerId/overview", parentOnly, async (req, res)
 
   res.json({
     learner: await serializeLearner(learner),
-    time: { last30Seconds: cur, totalSeconds: all._sum.seconds ?? 0, changePercent: change, sessionsLast30: last30._count, sessionsTotal: all._count },
+    time: { last30Seconds: cur, totalSeconds: all._sum.seconds ?? 0, changePercent: change, sessionsLast30: last30._count, sessionsTotal: all._count, weeks },
     lastActiveAt: lastSession?.createdAt.toISOString() ?? null,
     notions: counts,
     upcoming,
