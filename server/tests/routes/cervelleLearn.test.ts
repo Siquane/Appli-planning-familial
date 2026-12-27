@@ -4,7 +4,8 @@ import { app } from "../../src/index";
 import { env } from "../../src/env";
 import { prisma } from "../../src/db";
 import * as ai from "../../src/services/cervelleAi";
-import { mondayOf, parisDay } from "../../src/lib/cervelle/days";
+import { addDays, mondayOf, parisDay } from "../../src/lib/cervelle/days";
+import { setPushSender, type PushMessage } from "../../src/lib/familyAlerts";
 import { authHeader, signup } from "../helpers";
 
 async function parentWithChild(grade = "CE2") {
@@ -20,6 +21,7 @@ beforeEach(() => {
 afterEach(() => {
   env.anthropicApiKey = "";
   vi.restoreAllMocks();
+  setPushSender(null);
 });
 
 describe("Cervelle — dictée", () => {
@@ -111,5 +113,64 @@ describe("Cervelle — journal de fierté", () => {
 
     await request(app).post(`/cervelle/learners/${learnerId}/pride/seen`).set(auth);
     expect((await request(app).get(`/cervelle/learners/${learnerId}/pride`).set(auth)).body.pride.seen).toBe(true);
+  });
+
+  it("lets a parent answer the prides they choose: the child is told once, reads them, the public page stays silent", async () => {
+    const sent: PushMessage[] = [];
+    setPushSender(async (m) => {
+      sent.push(...m);
+    });
+    const { auth, learnerId } = await parentWithChild();
+    const url = `/cervelle/learners/${learnerId}/pride`;
+    const code = (await request(app).post(`/cervelle/learners/${learnerId}/code`).set(auth)).body.code as string;
+    const child = authHeader((await request(app).post("/cervelle/child/login").send({ code })).body.token);
+    await prisma.learnerDevice.updateMany({ where: { learnerId }, data: { pushToken: `ExponentPushToken[${learnerId}]` } });
+    const toChild = () => sent.filter((m) => m.to === `ExponentPushToken[${learnerId}]`);
+    // Une semaine passée : lundi, mardi et mercredi ; rien d'écrit le jeudi.
+    const week = mondayOf(addDays(parisDay(), -7));
+    const [mon, tue, wed, thu] = [0, 1, 2, 3].map((n) => addDays(week, n));
+    await prisma.journalEntry.createMany({ data: [mon, tue, wed].map((day) => ({ learnerId, day, mood: 5, proud: `Fierté du ${day}` })) });
+    const reply = (day: string, body: object) => request(app).put(`${url}/replies/${day}`).set(auth).send(body);
+    const read = async () => (await request(app).get(`/cervelle/learners/me/pride?week=${week}`).set(child)).body.pride;
+
+    // Pas de page envoyée : rien à quoi répondre.
+    expect((await reply(mon, { emoji: "👏" })).status).toBe(404);
+    const page = (await request(app).post(`/cervelle/learners/me/pride?week=${week}`).set(child).send({ message: "Coucou" })).body.pride;
+    expect(page.replies).toEqual([]);
+
+    expect((await reply(mon, { emoji: "🤖" })).status).toBe(400);
+    expect((await reply(mon, { text: "a".repeat(301) })).status).toBe(400);
+    expect((await reply(thu, { emoji: "👏" })).status).toBe(404);
+    expect((await reply("hier", { emoji: "👏" })).status).toBe(404);
+    expect((await request(app).put(`/cervelle/learners/me/pride/replies/${mon}`).set(child).send({ emoji: "👏" })).status).toBe(403);
+
+    // Deux fiertés sur trois, à la suite : une seule notification.
+    await reply(mon, { emoji: "💛", text: "Bravo mon grand" });
+    const two = await reply(wed, { emoji: "👏" });
+    expect(two.body.replies).toMatchObject([
+      { day: mon, emoji: "💛", text: "Bravo mon grand", mine: true, seen: false },
+      { day: wed, emoji: "👏", text: "", mine: true },
+    ]);
+    expect(toChild()).toHaveLength(1);
+    expect(toChild()[0].data.url).toBe(`/fierte?week=${week}`);
+
+    // Le parent qui regarde ne marque pas les réponses comme lues ; l'enfant, si.
+    await request(app).post(`${url}/replies/seen?week=${week}`).set(auth);
+    expect((await request(app).get("/cervelle/learners/me/pride/replies/unseen").set(child)).body.unseen).toMatchObject({ week });
+    expect((await read()).replies).toMatchObject([{ text: "Bravo mon grand", mine: false }, { emoji: "👏" }]);
+    await request(app).post(`/cervelle/learners/me/pride/replies/seen?week=${week}`).set(child);
+    expect((await request(app).get("/cervelle/learners/me/pride/replies/unseen").set(child)).body.unseen).toBeNull();
+
+    // Changer son mot : à relire, sans nouvelle notification. Vide : la réponse est retirée.
+    expect((await reply(mon, { emoji: "🎉", text: "Quel travail !" })).body.replies[0]).toMatchObject({ emoji: "🎉", text: "Quel travail !", seen: false });
+    expect((await reply(wed, { emoji: "", text: " " })).body.replies).toHaveLength(1);
+    expect(toChild()).toHaveLength(1);
+
+    const pub = await request(app).get(page.sharePath);
+    expect(pub.text).toContain("Coucou");
+    expect(pub.text).not.toContain("Quel travail !");
+
+    // Une autre famille n'y a pas accès.
+    expect((await request(app).put(`${url}/replies/${mon}`).set(authHeader((await signup(app)).accessToken)).send({ emoji: "👏" })).status).toBe(404);
   });
 });

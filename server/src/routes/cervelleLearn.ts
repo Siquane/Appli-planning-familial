@@ -8,7 +8,8 @@ import { addDays, beforeParisDay, mondayOf, parisDay } from "../lib/cervelle/day
 import { cleanWords, DICTATION_STARS, MAX_WORDS, missedWords, tokens, wordsToReview, type DictationSentence } from "../lib/cervelle/dictation";
 import { isRight, LEVELS, levelForGrade, makeRun, MAX_LEVEL, MENTAL_STARS, nextLevel, LEVEL_UP_RUNS, LEVEL_UP_SCORE, RUN_SIZE } from "../lib/cervelle/mental";
 import type { Level } from "../lib/cervelle/icons";
-import { pushToAccounts } from "../lib/familyAlerts";
+import { CERVELLE_CHANNEL } from "../lib/cervelle/push";
+import { pushToAccounts, sendPush } from "../lib/familyAlerts";
 import * as ai from "../services/cervelleAi";
 import type { fileSchema } from "./cervelle";
 import { weeklyReport } from "./cervelleWeekly";
@@ -122,6 +123,20 @@ export async function prideOf(learner: Learner, monday: string) {
     seen: !!share?.seenAt,
   };
 }
+
+/** Les émojis qu'un parent peut envoyer (même liste dans Passerelle). */
+export const PRIDE_EMOJIS = ["💛", "👏", "🤩", "💪", "🎉"];
+export const PRIDE_REPLY_MAX = 300;
+/** Un parent qui répond à plusieurs fiertés à la suite ne fait sonner le téléphone qu'une fois. */
+const PRIDE_PUSH_QUIET_MS = 60 * 60 * 1000;
+
+/** Les réponses des parents. À part de prideOf : la page publique (/f/:token) ne doit pas les montrer. */
+async function repliesOf(learnerId: string, week: string, accountId?: string) {
+  const list = await prisma.prideReply.findMany({ where: { share: { learnerId, week } }, orderBy: { createdAt: "asc" } });
+  return list.map((r) => ({ id: r.id, day: r.day, name: r.authorName, emoji: r.emoji, text: r.text, mine: r.accountId === accountId, seen: !!r.seenAt }));
+}
+
+const accountOf = (req: Request) => (req.cervelle?.kind === "parent" ? req.cervelle.accountId : undefined);
 
 const weekOf = (req: Request) => {
   const asked = String(req.query.week ?? "");
@@ -279,7 +294,9 @@ export function mountLearn(router: Router, d: Deps) {
   router.get("/learners/:learnerId/pride", async (req, res) => {
     const learner = await d.loadLearner(req, res);
     if (!learner) return;
-    res.json({ pride: await prideOf(learner, weekOf(req)), stars: PRIDE_STARS });
+    const week = weekOf(req);
+    const [pride, replies] = await Promise.all([prideOf(learner, week), repliesOf(learner.id, week, accountOf(req))]);
+    res.json({ pride: { ...pride, replies }, stars: PRIDE_STARS });
   });
 
   /** L'enfant envoie sa page aux parents (et obtient le lien à partager). */
@@ -304,7 +321,7 @@ export function mountLearn(router: Router, d: Deps) {
       ).catch((e) => console.error("Pride push failed:", e));
     }
     const stars = await bonus(learner.id, `fierte:${week}`, PRIDE_STARS);
-    res.json({ pride: await prideOf(learner, week), stars });
+    res.json({ pride: { ...(await prideOf(learner, week)), replies: await repliesOf(learner.id, week, accountOf(req)) }, stars });
   });
 
   /** Le parent a lu la page (Passerelle). */
@@ -312,6 +329,77 @@ export function mountLearn(router: Router, d: Deps) {
     const learner = await d.loadLearner(req, res);
     if (!learner) return;
     await prisma.prideShare.updateMany({ where: { learnerId: learner.id, week: weekOf(req), seenAt: null }, data: { seenAt: new Date() } });
+    res.status(204).end();
+  });
+
+  /**
+   * Un parent répond à une fierté (Passerelle) : un émoji, un petit mot ou les
+   * deux. Il choisit celles auxquelles il répond ; une réponse vide la retire.
+   */
+  router.put("/learners/:learnerId/pride/replies/:day", d.parentOnly, async (req, res) => {
+    const learner = await d.loadLearner(req, res);
+    if (!learner) return;
+    const parsed = z
+      .object({ emoji: z.enum(["", ...PRIDE_EMOJIS]).default(""), text: z.string().trim().max(PRIDE_REPLY_MAX, `Ton mot est trop long : ${PRIDE_REPLY_MAX} caractères au plus.`).default("") })
+      .safeParse(req.body ?? {});
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.path[0] === "text" ? parsed.error.issues[0].message : "Choisis un émoji dans la liste." });
+    const { emoji, text } = parsed.data;
+    const accountId = accountOf(req);
+    const account = accountId ? await prisma.user.findUnique({ where: { id: accountId }, select: { id: true, name: true, familyRole: true } }) : null;
+    if (!account || account.familyRole === "child") return res.status(403).json({ error: "Seul un parent peut répondre." });
+    const day = String(req.params.day);
+    const week = DAY.test(day) ? mondayOf(day) : "";
+    const share = week ? await prisma.prideShare.findUnique({ where: { learnerId_week: { learnerId: learner.id, week } } }) : null;
+    if (!share) return res.status(404).json({ error: `${learner.name} n'a pas envoyé sa page cette semaine-là.` });
+    const key = { shareId_day_accountId: { shareId: share.id, day, accountId: account.id } };
+
+    if (!emoji && !text) {
+      await prisma.prideReply.deleteMany({ where: { shareId: share.id, day, accountId: account.id } });
+      return res.json({ replies: await repliesOf(learner.id, week, account.id) });
+    }
+
+    const entry = await prisma.journalEntry.findFirst({ where: { learnerId: learner.id, day }, select: { proud: true } });
+    if (!entry?.proud.trim()) return res.status(404).json({ error: "Cette fierté n'est plus dans son journal." });
+    const authorName = account.name.trim().split(/\s+/)[0] || "Ton parent";
+    const before = await prisma.prideReply.findUnique({ where: key });
+    const recent = await prisma.prideReply.count({ where: { shareId: share.id, accountId: account.id, createdAt: { gte: new Date(Date.now() - PRIDE_PUSH_QUIET_MS) } } });
+    if (!before || before.emoji !== emoji || before.text !== text) {
+      await prisma.prideReply.upsert({
+        where: key,
+        create: { shareId: share.id, day, accountId: account.id, authorName, emoji, text },
+        update: { authorName, emoji, text, seenAt: null },
+      });
+    }
+    // Corriger son mot, ou répondre à la fierté suivante, ne fait pas sonner de nouveau.
+    if (!before && !recent) {
+      const devices = await prisma.learnerDevice.findMany({ where: { learnerId: learner.id, pushToken: { not: null } }, select: { pushToken: true } });
+      sendPush(
+        devices.map((x) => ({
+          to: x.pushToken!,
+          title: "Cervelle",
+          body: `${authorName} a répondu à ton journal de fierté 💌`,
+          data: { url: `/fierte?week=${week}` },
+          channelId: CERVELLE_CHANNEL,
+          sound: "default" as const,
+        })),
+      ).catch((e) => console.error("Pride reply push failed:", e));
+    }
+    res.json({ replies: await repliesOf(learner.id, week, account.id) });
+  });
+
+  /** Y a-t-il une réponse pas encore lue ? (accueil de l'enfant ; la plus récente d'abord) */
+  router.get("/learners/:learnerId/pride/replies/unseen", async (req, res) => {
+    const learner = await d.loadLearner(req, res);
+    if (!learner) return;
+    const last = await prisma.prideReply.findFirst({ where: { seenAt: null, share: { learnerId: learner.id } }, orderBy: { updatedAt: "desc" }, include: { share: { select: { week: true } } } });
+    res.json({ unseen: last ? { week: last.share.week, name: last.authorName } : null });
+  });
+
+  /** L'enfant a lu les réponses de la semaine. Un parent qui regarde ne compte pas. */
+  router.post("/learners/:learnerId/pride/replies/seen", async (req, res) => {
+    const learner = await d.loadLearner(req, res);
+    if (!learner) return;
+    if (req.cervelle?.kind === "child") await prisma.prideReply.updateMany({ where: { seenAt: null, share: { learnerId: learner.id, week: weekOf(req) } }, data: { seenAt: new Date() } });
     res.status(204).end();
   });
 }
