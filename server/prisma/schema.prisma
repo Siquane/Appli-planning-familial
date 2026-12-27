@@ -95,6 +95,7 @@ model User {
   learners            Learner[]
   aiUsages            AiUsage[]
   splitGroups         SplitGroup[]
+  prideReplies         PrideReply[]
 }
 
 // Code à 6 chiffres envoyé par e-mail pour se connecter sans mot de passe (appli
@@ -1473,8 +1474,30 @@ model PrideShare {
   token     String    @unique
   sentAt    DateTime  @default(now())
   seenAt    DateTime?
+  replies   PrideReply[]
 
   @@unique([learnerId, week])
+}
+
+/// La réponse d'un parent à UNE fierté de la page de la semaine : un émoji, un
+/// petit mot ou les deux. Facultative, modifiable. Jamais sur le lien public.
+model PrideReply {
+  id         String     @id @default(cuid())
+  shareId    String
+  share      PrideShare @relation(fields: [shareId], references: [id], onDelete: Cascade)
+  /// Le jour de la fierté dans le journal (« AAAA-MM-JJ »).
+  day        String
+  accountId  String
+  account    User       @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  authorName String
+  emoji      String     @default("")
+  text       String     @default("")
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+  /// L'enfant a lu la réponse (remis à zéro si le parent la change).
+  seenAt     DateTime?
+
+  @@unique([shareId, day, accountId])
 }
 
 /// Un ado (compte enfant) dit « J'ai fini » sur une tâche ; un adulte valide
