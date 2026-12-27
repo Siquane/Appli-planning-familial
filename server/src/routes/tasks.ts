@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { applyHolidayMode, familyHolidayWeekdays } from "../lib/schoolHolidays";
 import { z } from "zod";
 import { prisma } from "../db";
 import { requireAuth } from "../middleware/auth";
@@ -273,6 +274,15 @@ const autoSlotSchema = z.object({
 });
 
 /** Les rendez-vous d'une autre semaine (heure de Paris) ne gênent pas le placement de cette semaine. */
+/** Tâches de la semaine en cours, mode vacances appliqué (une tâche suspendue ne bloque pas de créneau). */
+async function weekTasks(familyId: string) {
+  const [tasks, owner] = await Promise.all([
+    prisma.task.findMany({ where: { userId: familyId, ...notOtherWeeks() }, include }),
+    prisma.user.findUnique({ where: { id: familyId }, select: { schoolZone: true } }),
+  ]);
+  return applyHolidayMode(tasks, await familyHolidayWeekdays(owner?.schoolZone, mondayOf(parisDay())));
+}
+
 function notOtherWeeks() {
   const monday = mondayOf(parisDay());
   return { OR: [{ appointmentDate: null }, { appointmentDate: { gte: monday, lte: addDayKey(monday, 6) } }] };
@@ -297,7 +307,7 @@ tasksRouter.post("/auto-slot", async (req, res) => {
   const d = parsed.data;
 
   const [tasks, constraints] = await Promise.all([
-    prisma.task.findMany({ where: { userId: req.userId, ...notOtherWeeks() }, include }),
+    weekTasks(req.userId!),
     schedulingConstraints(req.userId!, req.accountId ?? req.userId!),
   ]);
   if (!constraints) return res.status(400).json({ error: "Tes horaires ne sont pas encore réglés : ouvre Profil → Mes horaires." });
@@ -330,7 +340,7 @@ tasksRouter.post("/auto-slot", async (req, res) => {
 // "Replanifier ma semaine" — top-3 scored slot proposals for every flexible task.
 tasksRouter.get("/replan/proposals", async (req, res) => {
   const [tasks, constraints] = await Promise.all([
-    prisma.task.findMany({ where: { userId: req.userId, ...notOtherWeeks() }, include }),
+    weekTasks(req.userId!),
     schedulingConstraints(req.userId!, req.accountId ?? req.userId!),
   ]);
   if (!constraints) return res.status(400).json({ error: "Tes horaires ne sont pas encore réglés : ouvre Profil → Mes horaires." });

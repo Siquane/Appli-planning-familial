@@ -9,7 +9,8 @@ import { ChevronRightIcon, PlusIcon, SchoolBagIcon, SparkleIcon } from "../compo
 import { Button } from "../components/Button";
 import { WeekNav } from "../components/WeekNav";
 import { AvatarStack } from "../components/Avatar";
-import { useMeals, useMembers, useRecipes, useShoppingList } from "../hooks/useApi";
+import { useMeals, useMembers, useRecipes, useSchoolHolidays, useShoppingList } from "../hooks/useApi";
+import { isHoliday } from "../lib/schoolHolidays";
 import { todayWeekday, WEEKDAYS_FULL } from "../lib/weekdays";
 import { weekKey } from "../lib/stars";
 import { dayOfWeek } from "../lib/weekdays";
@@ -55,7 +56,10 @@ export function MealsBody({ onOpenShopping }: { onOpenShopping?: () => void }) {
   const editHref = (type: MealType) => `/meal/edit?week=${week}&weekday=${selected}&type=${encodeURIComponent(type)}`;
   const dinnerMarks = Array.from({ length: 7 }, (_, d) => meals.some((m) => m.weekday === d && m.type === "dîner"));
   // Enfants à la cantine ce jour-là (lundi à vendredi), quand rien n'est prévu le midi.
-  const canteen = members.filter((m) => m.canteenDays.includes(selected));
+  // Pas de cantine pendant les vacances scolaires.
+  const { data: schoolHolidays } = useSchoolHolidays();
+  const holidayDay = isHoliday(schoolHolidays?.holidays ?? [], dayOfWeek(week, selected));
+  const canteen = holidayDay ? [] : members.filter((m) => m.canteenDays.includes(selected));
   const toBuy = shopping.filter((i) => !i.checked);
 
   return (

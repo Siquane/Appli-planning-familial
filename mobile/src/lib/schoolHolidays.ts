@@ -1,5 +1,5 @@
 import type { SchoolHoliday, Task } from "../api/types";
-import { addDays, parseDay, shortDate } from "./appointments";
+import { addDays, dayKey, parseDay, shortDate } from "./appointments";
 
 // Le bandeau « vacances » du planning pour un jour donné.
 
@@ -94,4 +94,23 @@ export function applyHolidayMode<T extends HolidayTask>(tasks: T[]): T[] {
 /** Vrai si `day` (« AAAA-MM-JJ ») est un jour de vacances. */
 export function isHoliday(holidays: SchoolHoliday[], day: string): boolean {
   return holidays.some((h) => h.start <= day && day <= h.end);
+}
+
+/**
+ * Pour les rappels, récaps et widgets (qui se répètent chaque semaine) : chaque
+ * tâche suit le mode vacances si son prochain jour (aujourd'hui compris) est un
+ * jour de vacances. La veille de la rentrée, les tâches du lundi reviennent.
+ */
+export function applyHolidayModeAhead<T extends HolidayTask & Pick<Task, "weekday">>(tasks: T[], holidays: SchoolHoliday[], now: Date = new Date()): T[] {
+  if (!holidays.length) return tasks;
+  const today = dayKey(now);
+  const todayWd = (now.getDay() + 6) % 7;
+  return tasks.flatMap((t) => {
+    if (t.appointmentDate) return [t];
+    const next = addDays(today, (t.weekday - todayWd + 7) % 7);
+    if (!isHoliday(holidays, next)) return [t];
+    const effect = holidayEffect(t);
+    if (effect === "off") return [];
+    return [effect === "shift" ? { ...t, time: t.holidayTime! } : t];
+  });
 }

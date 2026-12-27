@@ -1,9 +1,10 @@
 import { Router } from "express";
+import { applyHolidayMode, familyHolidayWeekdays } from "../lib/schoolHolidays";
 import { z } from "zod";
 import { prisma } from "../db";
 import { requireAuth } from "../middleware/auth";
 import { isMealAiConfigured } from "../env";
-import { addDays, parisDay, weekdayOf } from "../lib/cervelle/days";
+import { addDays, mondayOf, parisDay, weekdayOf } from "../lib/cervelle/days";
 import { OutingsError, geocode, proposeIdeas, weatherOn } from "../services/outings";
 
 // « Sorties & idées » (onglet Planning) : 5 idées d'activités en famille pour
@@ -53,9 +54,14 @@ outingsRouter.post("/ideas", async (req, res) => {
     const wd = weekdayOf(day);
     const [members, tasks] = await Promise.all([
       prisma.familyMember.findMany({ where: { userId: req.userId }, select: { age: true } }),
-      prisma.task.findMany({ where: { userId: req.userId, OR: [{ appointmentDate: day }, { appointmentDate: null, weekday: wd }] }, select: { title: true, time: true, duration: true } }),
+      prisma.task.findMany({
+        where: { userId: req.userId, OR: [{ appointmentDate: day }, { appointmentDate: null, weekday: wd }] },
+        select: { title: true, time: true, duration: true, category: true, appointmentDate: true, weekday: true, holidayMode: true, holidayTime: true },
+      }),
     ]);
-    const busy = tasks
+    // Jour de vacances scolaires : l'école et le sport suspendus ne prennent pas de temps.
+    const owner = await prisma.user.findUnique({ where: { id: req.userId }, select: { schoolZone: true } });
+    const busy = applyHolidayMode(tasks, await familyHolidayWeekdays(owner?.schoolZone, mondayOf(day)))
       .sort((a, b) => a.time.localeCompare(b.time))
       .map((t) => {
         const [h, m] = t.time.split(":").map(Number);

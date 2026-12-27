@@ -3,7 +3,7 @@ import { z } from "zod";
 import { prisma } from "../db";
 import { requireAuth } from "../middleware/auth";
 import { addDays, parisDay } from "../lib/cervelle/days";
-import { SCHOOL_ZONES, allHolidays, holidaysBetween, type SchoolZone } from "../lib/schoolHolidays";
+import { allHolidays, holidaysBetween, zoneOf } from "../lib/schoolHolidays";
 
 // Vacances scolaires dans le planning : la zone de la famille (réglée par un
 // adulte, gardée sur le compte du créateur) et les périodes autour d'aujourd'hui.
@@ -16,7 +16,7 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 schoolHolidaysRouter.get("/", async (req, res) => {
   const owner = await prisma.user.findUnique({ where: { id: req.familyId! }, select: { schoolZone: true } });
   const raw = owner?.schoolZone ?? null;
-  const zone = (SCHOOL_ZONES as readonly string[]).includes(raw ?? "") ? (raw as SchoolZone) : null;
+  const zone = zoneOf(raw);
   // « none » : la famille a dit non merci ; null : pas encore choisi.
   const choice = zone ?? (raw === "none" ? "none" : null);
   if (!zone) return res.json({ zone: choice, holidays: [] });
