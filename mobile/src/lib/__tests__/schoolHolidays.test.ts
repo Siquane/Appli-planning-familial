@@ -1,4 +1,4 @@
-import { applyHolidayMode, holidayBanner, holidayEffect, holidayNotifications, isHoliday } from "../schoolHolidays";
+import { applyHolidayMode, applyHolidayModeAhead, holidayBanner, holidayEffect, holidayNotifications, isHoliday } from "../schoolHolidays";
 import type { Task } from "../../api/types";
 
 const HOLIDAYS = [
@@ -48,5 +48,16 @@ describe("holiday mode of tasks", () => {
     const out = applyHolidayMode([t({ id: "a", time: "07:00", holidayMode: "shift", holidayTime: "09:30" }), t({ id: "b", category: "École" }), t({ id: "c", time: "09:00" })]);
     expect(out.map((x) => [x.id, x.time])).toEqual([["c", "09:00"], ["a", "09:30"]]);
     expect(isHoliday(HOLIDAYS, "2026-12-25")).toBe(true);
+  });
+});
+
+describe("applyHolidayModeAhead", () => {
+  const t = (over: Partial<Task>): Task => ({ ...({ id: "x", title: "T", category: "École", appointmentDate: null, time: "08:30", weekday: 0, holidayMode: "auto", holidayTime: null } as unknown as Task), ...over });
+  it("follows each task's next day: school is back on the eve of the return", () => {
+    const tasks = [t({ id: "mon", weekday: 0 }), t({ id: "sun", weekday: 6 })];
+    // Dimanche 3 janvier 2027, dernier jour des vacances : lundi est la rentrée.
+    expect(applyHolidayModeAhead(tasks, HOLIDAYS, new Date(2027, 0, 3, 18)).map((x) => x.id)).toEqual(["mon"]);
+    // Mardi 22 décembre : le lundi suivant est encore en vacances.
+    expect(applyHolidayModeAhead(tasks, HOLIDAYS, new Date(2026, 11, 22))).toEqual([]);
   });
 });

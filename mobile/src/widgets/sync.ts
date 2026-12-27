@@ -1,6 +1,7 @@
 import { useChildSpaceStore } from "../state/childSpaceStore";
 import { useEffect } from "react";
-import { useMeals, useMembers, useMonthlyBudget, useNotes, useRecipes, useShoppingList, useTasks } from "../hooks/useApi";
+import { useMeals, useMembers, useMonthlyBudget, useNotes, useRecipes, useSchoolHolidays, useShoppingList, useTasks } from "../hooks/useApi";
+import { applyHolidayModeAhead } from "../lib/schoolHolidays";
 import { currentMonth } from "../lib/money";
 import { buildSnapshot } from "./snapshot";
 import { refreshWidgets } from "./refresh";
@@ -14,12 +15,14 @@ export function useWidgetSync() {
   const { data: shopping } = useShoppingList();
   const { data: members } = useMembers();
   const { data: notes } = useNotes();
+  // Pendant les vacances, les widgets montrent le planning des vacances (école et sport suspendus…).
+  const { data: schoolHolidays } = useSchoolHolidays();
   // « Espace de Jules » ouvert : le budget chargé est celui de l'enfant, pas pour les widgets.
   const inChildSpace = useChildSpaceStore((s) => !!s.memberId);
 
   useEffect(() => {
     if (!tasks || !meals || inChildSpace) return;
-    const timer = setTimeout(() => refreshWidgets(buildSnapshot(tasks, meals, recipes ?? [], budget, shopping ?? [], members ?? [], new Date(), notes ?? [])), 500);
+    const timer = setTimeout(() => refreshWidgets(buildSnapshot(applyHolidayModeAhead(tasks, schoolHolidays?.holidays ?? []), meals, recipes ?? [], budget, shopping ?? [], members ?? [], new Date(), notes ?? [])), 500);
     return () => clearTimeout(timer);
-  }, [tasks, meals, recipes, budget, shopping, members, notes, inChildSpace]);
+  }, [tasks, meals, recipes, budget, shopping, members, notes, inChildSpace, schoolHolidays]);
 }

@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { allHolidays, holidayWeekdays, zoneOf } from "../lib/schoolHolidays";
 import { z } from "zod";
 import { prisma } from "../db";
 import { requireAuth } from "../middleware/auth";
@@ -133,7 +134,7 @@ mealsRouter.post("/generate", async (req, res) => {
       select: { age: true, favoriteFoods: true, dislikedFoods: true, appetite: true, canteenDays: true, foodNotes: true, diets: true, allergies: true, foodsToLimit: true },
       orderBy: { order: "asc" },
     }),
-    prisma.user.findUnique({ where: { id: req.userId }, select: { foodHealthConsentAt: true } }),
+    prisma.user.findUnique({ where: { id: req.userId }, select: { foodHealthConsentAt: true, schoolZone: true } }),
     prisma.meal.findMany({
       where: { userId: req.userId, week: { gte: addDays(week, -7 * NEIGHBOUR_WEEKS), lte: addDays(week, 7 * NEIGHBOUR_WEEKS) } },
       include: { recipe: { select: { title: true } } },
@@ -146,7 +147,13 @@ mealsRouter.post("/generate", async (req, res) => {
     .filter((m) => m.title);
 
   try {
-    const members = anonymizeMembers(storedMembers, !!user?.foodHealthConsentAt);
+    // Pas de cantine les jours de vacances scolaires : tout le monde déjeune à la maison.
+    const zone = zoneOf(user?.schoolZone);
+    const offDays = zone ? holidayWeekdays(await allHolidays(), zone, week) : new Set<number>();
+    const members = anonymizeMembers(
+      storedMembers.map((m) => ({ ...m, canteenDays: m.canteenDays.filter((d) => !offDays.has(d)) })),
+      !!user?.foodHealthConsentAt,
+    );
     // Pas les mêmes plats d'une semaine à l'autre : ceux des semaines voisines sont à éviter.
     const recent = meals
       .filter((m) => m.week !== week)

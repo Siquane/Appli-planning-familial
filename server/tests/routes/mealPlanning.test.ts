@@ -1,4 +1,5 @@
 import request from "supertest";
+import { setSchoolHolidaysFetch } from "../../src/lib/schoolHolidays";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { app } from "../../src/index";
 import { env } from "../../src/env";
@@ -29,6 +30,25 @@ describe("POST /meals/generate", () => {
     expect(ctx.recent).toEqual(expect.arrayContaining(["Hachis parmentier", "Raclette"]));
     expect(ctx.recent).not.toContain("Vieux plat");
     expect(ctx.keptMeals.map((m) => m.title)).toEqual(["Soupe"]);
+  });
+
+  it("drops the canteen on school holiday days", async () => {
+    env.anthropicApiKey = "test-key";
+    setSchoolHolidaysFetch(async () => ({
+      ok: true,
+      json: async () => ({ results: [{ description: "Vacances de Noël", start_date: "2026-12-18T23:00:00+00:00", end_date: "2027-01-03T23:00:00+00:00", zones: "Zone A", population: "Élèves" }] }),
+    }));
+    const { accessToken } = await signup(app);
+    const auth = authHeader(accessToken);
+    await request(app).post("/members").set(auth).send({ name: "Jules", age: 9, canteenDays: [0, 1, 3] });
+    await request(app).put("/school-holidays/zone").set(auth).send({ zone: "A" });
+    const spy = vi.spyOn(planner, "proposeMeals").mockResolvedValue([]);
+    const slots = [{ weekday: 0, type: "déjeuner" }];
+    await request(app).post("/meals/generate").set(auth).send({ week: "2026-12-28", slots, preferences: prefs });
+    await request(app).post("/meals/generate").set(auth).send({ week: "2027-01-04", slots, preferences: prefs });
+    expect(spy.mock.calls[0][0].members[0].canteenDays).toEqual([]);
+    expect(spy.mock.calls[1][0].members[0].canteenDays).toEqual([0, 1, 3]);
+    setSchoolHolidaysFetch(async () => ({ ok: false, json: async () => ({}) }));
   });
 
   it("answers 503 when no Claude API key is configured", async () => {

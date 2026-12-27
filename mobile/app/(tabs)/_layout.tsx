@@ -6,8 +6,7 @@ import { useIsChildAccount } from "../../src/state/authStore";
 import { CustomTabBar } from "../../src/components/CustomTabBar";
 import { useBirthdays, useMembers, useTasks, usePocketMoney, useSchoolHolidays } from "../../src/hooks/useApi";
 import { syncBirthdayReminders, syncEveningDigest, syncMorningDigest, syncTaskReminders, syncAppointmentNotifications, syncPocketMoneyNotifications, syncHolidayNotifications } from "../../src/lib/notifications";
-import { applyHolidayMode, holidayNotifications, isHoliday } from "../../src/lib/schoolHolidays";
-import { dayKey } from "../../src/lib/appointments";
+import { applyHolidayModeAhead, holidayNotifications } from "../../src/lib/schoolHolidays";
 import { useSettingsStore } from "../../src/state/settingsStore";
 import { useWidgetSync } from "../../src/widgets/sync";
 import { takeWidgetRoute } from "../../src/widgets/links";
@@ -84,10 +83,9 @@ export default function TabsLayout() {
     if (schoolHolidays) syncHolidayNotifications(holidayNotifications(schoolHolidays.holidays));
   }, [schoolHolidays]);
 
-  // Pendant les vacances, rappels et récaps suivent le mode vacances des tâches
-  // (recalculés à chaque ouverture de l'appli).
-  const inHolidays = isHoliday(schoolHolidays?.holidays ?? [], dayKey(new Date()));
-  const tasks = useMemo(() => (rawTasks && inHolidays ? applyHolidayMode(rawTasks) : rawTasks), [rawTasks, inHolidays]);
+  // Rappels et récaps suivent le mode vacances des tâches : chaque tâche selon
+  // son prochain jour (recalculé à chaque ouverture de l'appli).
+  const tasks = useMemo(() => (rawTasks ? applyHolidayModeAhead(rawTasks, schoolHolidays?.holidays ?? []) : rawTasks), [rawTasks, schoolHolidays]);
 
   const digestHydrated = useSettingsStore((s) => s.hydrated);
   const eveningDigest = useSettingsStore((s) => s.eveningDigest);

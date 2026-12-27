@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { applyHolidayMode, familyHolidayWeekdays } from "../lib/schoolHolidays";
 import { z } from "zod";
 import { nanoid } from "nanoid";
 import { prisma } from "../db";
@@ -62,13 +63,16 @@ shareRouter.get("/m/:token", async (req, res) => {
   }
   const today = parisDay();
   const week = typeof req.query.week === "string" && isMondayKey(req.query.week) ? req.query.week : mondayOf(today);
-  const tasks = await prisma.task.findMany({
+  const rawTasks = await prisma.task.findMany({
     where: {
       userId: member.userId,
       members: { some: { memberId: member.id } },
       OR: [{ appointmentDate: null }, { appointmentDate: { gte: week, lte: addDays(week, 6) } }],
     },
-    select: { title: true, category: true, weekday: true, time: true, duration: true, appointmentDate: true, location: true },
+    select: { title: true, category: true, weekday: true, time: true, duration: true, appointmentDate: true, location: true, holidayMode: true, holidayTime: true },
   });
-  res.type("html").send(renderSharePage({ memberName: member.name, week, today, tasks, selfPath: `${req.baseUrl}/m/${member.shareToken}` }));
+  // Jours de vacances scolaires : même planning que dans l'appli (école et sport suspendus…).
+  const owner = await prisma.user.findUnique({ where: { id: member.userId }, select: { schoolZone: true } });
+  const shown = applyHolidayMode(rawTasks, await familyHolidayWeekdays(owner?.schoolZone, week));
+  res.type("html").send(renderSharePage({ memberName: member.name, week, today, tasks: shown, selfPath: `${req.baseUrl}/m/${member.shareToken}` }));
 });

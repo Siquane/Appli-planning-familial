@@ -101,3 +101,48 @@ export async function allHolidays(now: Date = new Date()): Promise<SchoolHoliday
 export function holidaysBetween(all: SchoolHoliday[], zone: SchoolZone, from: string, to: string): SchoolHoliday[] {
   return all.filter((h) => h.zone === zone && h.end >= from && h.start <= to);
 }
+
+/** Zone de la famille (compte du créateur), ou null sans zone choisie. */
+export function zoneOf(raw: string | null | undefined): SchoolZone | null {
+  return (SCHOOL_ZONES as readonly string[]).includes(raw ?? "") ? (raw as SchoolZone) : null;
+}
+
+/** Jours (0 = lundi … 6 = dimanche) de la semaine `week` (lundi « AAAA-MM-JJ ») qui sont en vacances. */
+export function holidayWeekdays(all: SchoolHoliday[], zone: SchoolZone, week: string): Set<number> {
+  const days = new Set<number>();
+  for (let d = 0; d < 7; d++) {
+    const day = addDays(week, d);
+    if (all.some((h) => h.zone === zone && h.start <= day && day <= h.end)) days.add(d);
+  }
+  return days;
+}
+
+// ---------------------------------------------------------------------------
+// Mode vacances des tâches (même règle que l'appli, lib/schoolHolidays.ts).
+
+type HolidayTask = { category: string; appointmentDate: string | null; weekday: number; time: string; holidayMode: string; holidayTime: string | null };
+
+/** « auto » : École et Sport suspendus, le reste gardé. Un rendez-vous daté ne change pas. */
+export function holidayEffect(t: Omit<HolidayTask, "weekday">): "keep" | "off" | "shift" {
+  if (t.appointmentDate) return "keep";
+  if (t.holidayMode === "auto") return t.category === "École" || t.category === "Sport" ? "off" : "keep";
+  if (t.holidayMode === "shift") return t.holidayTime ? "shift" : "keep";
+  return t.holidayMode === "off" ? "off" : "keep";
+}
+
+/** Les tâches de la semaine, une fois le mode vacances appliqué aux jours `offDays`. */
+export function applyHolidayMode<T extends HolidayTask>(tasks: T[], offDays: Set<number>): T[] {
+  if (!offDays.size) return tasks;
+  return tasks.flatMap((t) => {
+    if (!offDays.has(t.weekday)) return [t];
+    const effect = holidayEffect(t);
+    if (effect === "off") return [];
+    return [effect === "shift" ? { ...t, time: t.holidayTime! } : t];
+  });
+}
+
+/** Jours de vacances de la semaine `week` pour la famille (vide sans zone ou si le calendrier ne répond pas). */
+export async function familyHolidayWeekdays(schoolZone: string | null | undefined, week: string): Promise<Set<number>> {
+  const zone = zoneOf(schoolZone);
+  return zone ? holidayWeekdays(await allHolidays(), zone, week) : new Set();
+}
