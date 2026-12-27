@@ -113,9 +113,10 @@ export function renderSplitPage(token: string | null): string {
       el("div", { class: "big", text: eur(g.spentCents) }),
       el("div", { class: mine > 0 ? "plus" : mine < 0 ? "minus" : "muted", text: mine > 0 ? "On te doit " + eur(mine) : mine < 0 ? "Tu dois " + eur(-mine) : "Tu es à l'équilibre" })
     ]));
+    if (g.archived) app.appendChild(el("p", { class: "muted", text: "Ce groupe est archivé : tu peux le consulter, mais il ne change plus." }));
     var add = el("button", { class: "btn primary", type: "button", text: "Ajouter une dépense" });
     add.addEventListener("click", function () { openForm(null); });
-    app.appendChild(add);
+    if (!g.archived) app.appendChild(add);
 
     app.appendChild(el("h2", { text: "Qui doit combien à qui" }));
     if (!g.transfers.length) app.appendChild(el("div", { class: "card muted", text: "✅ Tout le monde est à l'équilibre." }));
@@ -132,11 +133,11 @@ export function renderSplitPage(token: string | null): string {
         el("div", { class: "grow" }, [
           el("div", { class: "title", text: (transfer ? "💸 " : "") + e.title + (e.photoUrl ? "  📎" : "") }),
           el("div", { class: "faint", text: sub }),
-          e.addedById === me ? el("div", { class: "tag", text: "Ajoutée par toi · touche pour modifier" }) : null
+          e.addedById === me && !g.archived ? el("div", { class: "tag", text: "Ajoutée par toi · touche pour modifier" }) : null
         ]),
         el("div", { class: "amount", text: eur(e.amountCents) })
       ]);
-      if (e.addedById === me) { card.setAttribute("role", "button"); card.tabIndex = 0; card.style.cursor = "pointer"; card.addEventListener("click", function () { openForm(e); }); }
+      if (e.addedById === me && !g.archived) { card.setAttribute("role", "button"); card.tabIndex = 0; card.style.cursor = "pointer"; card.addEventListener("click", function () { openForm(e); }); }
       else if (e.photoUrl) { card.style.cursor = "pointer"; card.addEventListener("click", function () { window.open(e.photoUrl, "_blank", "noopener"); }); }
       app.appendChild(card);
     });
@@ -147,7 +148,7 @@ export function renderSplitPage(token: string | null): string {
   var dlg = document.getElementById("form");
   var f = { amount: byId("f-amount"), title: byId("f-title"), payer: byId("f-payer"), date: byId("f-date"), people: byId("f-people"), hint: byId("f-mode-hint"), photo: byId("f-photo"), thumb: byId("f-thumb"), error: byId("f-error"), save: byId("f-save"), del: byId("f-delete") };
   function byId(id) { return document.getElementById(id); }
-  var payer = null, mode = "equal", values = {};
+  var payer = null, mode = "equal", values = {}, initial = {};
 
   function openForm(e) {
     editing = e;
@@ -163,12 +164,27 @@ export function renderSplitPage(token: string | null): string {
     payer = e ? e.paidById : state.me;
     // Le partage : celui de la dépense, sinon celui retenu par le groupe, sinon à parts égales entre tous.
     if (e) { mode = e.mode; values = {}; e.shares.forEach(function (s) { values[s.participantId] = s.value; }); }
-    else if (g.defaultSplit) { mode = g.defaultSplit.mode; values = Object.assign({}, g.defaultSplit.values); }
+    else if (g.defaultSplit) { mode = g.defaultSplit.mode; values = {}; g.participants.forEach(function (p) { if (p.id in g.defaultSplit.values) values[p.id] = g.defaultSplit.values[p.id]; }); }
     else { mode = "equal"; values = {}; g.participants.forEach(function (p) { values[p.id] = 1; }); }
-    f.hint.textContent = mode === "equal" ? "(à parts égales)" : "(comme d'habitude dans ce groupe)";
+    if (!Object.keys(values).length) { mode = "equal"; g.participants.forEach(function (p) { values[p.id] = 1; }); }
+    initial = Object.assign({}, values);
+    drawHint();
     drawPayer(); drawPeople();
     dlg.showModal();
     setTimeout(function () { f.amount.focus(); }, 50);
+  }
+  // Le partage envoyé. Un partage en % ou en montants ne tombe plus juste si on
+  // change le montant ou les personnes : il est gardé en proportion, ou remis à
+  // parts égales si on ajoute quelqu'un dont on ne connaît pas la part.
+  function split(cents) {
+    var ids = Object.keys(values), m = mode;
+    var sum = ids.reduce(function (n, id) { return n + values[id]; }, 0);
+    if (m !== "equal" && (sum === 0 || (m !== "shares" && ids.some(function (id) { return !(id in initial); })))) m = "equal";
+    if ((m === "amount" && sum !== cents) || (m === "percent" && sum !== 10000)) m = "shares";
+    return { mode: m, shares: ids.map(function (id) { return { participantId: id, value: m === "equal" ? 1 : values[id] }; }) };
+  }
+  function drawHint() {
+    f.hint.textContent = split(parseAmount(f.amount.value)).mode === "equal" ? "(à parts égales)" : editing ? "(même partage qu'avant)" : "(comme d'habitude dans ce groupe)";
   }
   function drawPayer() {
     f.payer.textContent = "";
@@ -184,7 +200,7 @@ export function renderSplitPage(token: string | null): string {
       var id = "pp-" + p.id;
       var box = el("input", { type: "checkbox", id: id });
       box.checked = p.id in values;
-      box.addEventListener("change", function () { if (box.checked) values[p.id] = mode === "equal" ? 1 : (values[p.id] || 0); else delete values[p.id]; });
+      box.addEventListener("change", function () { if (box.checked) values[p.id] = p.id in initial ? initial[p.id] : 1; else delete values[p.id]; drawHint(); });
       f.people.appendChild(el("div", { class: "check" }, [box, el("label", { for: id, text: p.name, style: "margin:0;color:var(--text)" })]));
     });
   }
@@ -195,22 +211,23 @@ export function renderSplitPage(token: string | null): string {
     ev.preventDefault();
     var cents = parseAmount(f.amount.value);
     var title = f.title.value.trim();
-    var shares = Object.keys(values).map(function (pid) { return { participantId: pid, value: mode === "equal" ? 1 : values[pid] }; });
     if (!cents) { f.error.textContent = "Indique un montant."; return; }
     if (!title) { f.error.textContent = "Indique pour quoi."; return; }
-    if (!shares.length) { f.error.textContent = "Choisis au moins une personne."; return; }
-    // Une personne décochée ou ajoutée change un partage en % ou en montants : on repasse à parts égales.
-    if (mode !== "equal" && editing === null && state.group.defaultSplit) {
-      var same = Object.keys(state.group.defaultSplit.values).sort().join() === Object.keys(values).sort().join();
-      if (!same) { mode = "equal"; shares = shares.map(function (s) { return { participantId: s.participantId, value: 1 }; }); }
-    }
+    if (!Object.keys(values).length) { f.error.textContent = "Choisis au moins une personne."; return; }
+    var part = split(cents);
     var file = f.photo.files[0] || null;
-    var body = { title: title, amountCents: cents, paidById: payer, date: f.date.value || today(), mode: mode, shares: shares, photo: file ? { mimeType: file.type || "image/jpeg", size: file.size } : null };
+    var body = { title: title, amountCents: cents, paidById: payer, date: f.date.value || today(), mode: part.mode, shares: part.shares, photo: file ? { mimeType: file.type || "image/jpeg", size: file.size } : null };
     f.save.disabled = true; f.error.textContent = "";
     api(editing ? "PUT" : "POST", "/expenses" + (editing ? "/" + editing.id : ""), body)
       .then(function (r) {
-        if (file && r.upload) return fetch(r.upload.url, { method: r.upload.method, headers: r.upload.headers, body: file }).then(function () { return api("GET", "/data"); });
-        return r;
+        if (!file || !r.upload) return r;
+        // La dépense est déjà enregistrée : une photo qui ne part pas ne doit pas la faire ajouter deux fois.
+        return fetch(r.upload.url, { method: r.upload.method, headers: r.upload.headers, body: file })
+          .then(function (up) { return up.ok; }, function () { return false; })
+          .then(function (sent) {
+            if (!sent) alert("La dépense est enregistrée, mais la photo n'est pas partie. Touche la dépense pour la remettre.");
+            return api("GET", "/data").catch(function () { return r; });
+          });
       })
       .then(function (r) { state = r; render(); dlg.close(); })
       .catch(function (e) { f.error.textContent = e.message; })

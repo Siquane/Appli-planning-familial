@@ -97,7 +97,9 @@ const WRITE_ALLOWED_PATTERNS = [/^\/stars\/rewards\/[^/]+\/request$/, /^\/stars\
 
 const under = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}/`);
 
-export function childAllowed(method: string, path: string): boolean {
+export function childAllowed(method: string, rawPath: string): boolean {
+  // Express accepte « /Stars » comme « /stars » : la vérification aussi.
+  const path = rawPath.toLowerCase();
   if (method === "GET" || method === "HEAD") return !READ_BLOCKED.some((p) => under(path, p));
   if (WRITE_ALLOWED.some((p) => under(path, p)) || WRITE_ALLOWED_PATTERNS.some((r) => r.test(path))) return true;
   return !WRITE_BLOCKED.some((p) => under(path, p));

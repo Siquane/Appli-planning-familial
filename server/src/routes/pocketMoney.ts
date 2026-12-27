@@ -70,7 +70,7 @@ function serializeAdvance(a: { id: string; amountCents: number; label: string; d
 
 const ruleSchema = z
   .object({
-    amountCents: amountCents.max(100_000, "100 € au plus par versement"),
+    amountCents: amountCents.max(100_000, "1 000 € au plus par versement"),
     frequency: z.enum(["weekly", "monthly"]),
     day: z.number().int(),
   })
@@ -198,7 +198,7 @@ pocketMoneyRouter.post("/advances/family", async (req, res) => {
 });
 
 const creditSchema = z.object({
-  amountCents: amountCents.max(100_000, "100 € au plus par versement"),
+  amountCents: amountCents.max(100_000, "1 000 € au plus par versement"),
   label: z.string().trim().min(1, "Un libellé est nécessaire").max(80),
 });
 

@@ -8,7 +8,8 @@ import { addDays as addDayKey, mondayOf, parisDay, weekdayOf } from "../lib/cerv
 import { Constraints, getProposals, SchedulableTask, Weekday } from "../lib/scheduling";
 import { syncTaskToCalendar, unsyncTaskFromCalendar } from "../services/calendarSync";
 import type { Task } from "@prisma/client";
-import { patchSchema } from "../lib/validation";
+import { familyMemberIds } from "../lib/familyMembers";
+import { patchSchema, realDay } from "../lib/validation";
 import { isMondayKey } from "../lib/stars";
 import { isReminderCode, legacyFromReminders, MAX_REMINDERS, normalizeReminders, remindersFromLegacy } from "../lib/taskReminders";
 
@@ -73,10 +74,7 @@ const taskSchema = z.object({
   // Généré par l'appli (elle doit pouvoir créer une série hors connexion).
   seriesId: z.string().min(8).max(40).regex(/^[A-Za-z0-9_-]+$/).nullable().optional(),
   // Rendez-vous : date précise ; le jour de la semaine en est déduit.
-  appointmentDate: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
-    .refine((d) => new Date(`${d}T12:00:00Z`).toISOString().slice(0, 10) === d, "Date invalide")
+  appointmentDate: realDay
     .nullable()
     .optional(),
   location: z.string().max(200).default(""),
@@ -136,6 +134,7 @@ tasksRouter.post("/", async (req, res) => {
   const parsed = taskSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message });
   const d = parsed.data;
+  const members = await familyMemberIds(req.userId!, d.memberIds);
 
   const task = await prisma.task.create({
     data: {
@@ -161,7 +160,7 @@ tasksRouter.post("/", async (req, res) => {
       ...(reminderFields(d, !!d.appointmentDate) ?? { reminders: [], reminder: false, remind: null }),
       appointmentDate: d.appointmentDate ?? null,
       ...(d.appointmentDate ? appointmentFields(d.appointmentDate) : {}),
-      members: { create: d.memberIds.map((memberId) => ({ memberId })) },
+      members: { create: members.map((memberId) => ({ memberId })) },
     },
     include,
   });
@@ -185,14 +184,22 @@ tasksRouter.patch("/:id", async (req, res) => {
 
   const { memberIds, reminders: _r, reminder: _a, remind: _b, ...rest } = d;
   const isAppointment = d.appointmentDate !== undefined ? !!d.appointmentDate : !!existing.appointmentDate;
+  // Un rendez-vous dont on ne change que le jour de la semaine : sa date suit,
+  // dans la même semaine.
+  const day =
+    d.appointmentDate === undefined && existing.appointmentDate && d.weekday !== undefined
+      ? addDayKey(mondayOf(existing.appointmentDate), d.weekday)
+      : d.appointmentDate;
+  const members = memberIds ? await familyMemberIds(req.userId!, memberIds) : null;
   const task = await prisma.task.update({
     where: { id: existing.id },
     data: {
       ...rest,
+      ...(day ? { appointmentDate: day } : {}),
       ...(reminderFields(d, isAppointment) ?? {}),
       date: d.weekday !== undefined ? dateForWeekday(d.weekday as Weekday) : undefined,
-      ...(d.appointmentDate ? appointmentFields(d.appointmentDate) : {}),
-      ...(memberIds ? { members: { deleteMany: {}, create: memberIds.map((memberId) => ({ memberId })) } } : {}),
+      ...(day ? appointmentFields(day) : {}),
+      ...(members ? { members: { deleteMany: {}, create: members.map((memberId) => ({ memberId })) } } : {}),
     },
     include,
   });

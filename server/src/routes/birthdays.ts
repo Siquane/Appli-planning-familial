@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { BirthdayContact, GiftIdea } from "@prisma/client";
 import { prisma } from "../db";
 import { requireAuth } from "../middleware/auth";
+import { patchSchema, realDay } from "../lib/validation";
 
 // Anniversaires : ceux des membres de la famille (leur fiche), ceux des
 // proches (grands-parents, amis…), une liste d'idées de cadeaux par personne,
@@ -28,10 +29,9 @@ birthdaysRouter.get("/", async (req, res) => {
   res.json({ remindDays: owner?.birthdayRemindDays ?? 7, contacts: contacts.map(contact), gifts: gifts.map(gift) });
 });
 
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choisis une date");
 const contactSchema = z.object({
   name: z.string().trim().min(1, "Écris un prénom").max(60),
-  birthday: day,
+  birthday: realDay,
   yearKnown: z.boolean().default(false),
   relation: z.string().trim().max(40).default(""),
 });
@@ -52,7 +52,7 @@ birthdaysRouter.post("/contacts", async (req, res) => {
 });
 
 birthdaysRouter.patch("/contacts/:id", async (req, res) => {
-  const parsed = contactSchema.partial().safeParse(req.body);
+  const parsed = patchSchema(contactSchema).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message });
   const existing = await prisma.birthdayContact.findFirst({ where: { id: req.params.id, userId: req.userId } });
   if (!existing) return res.status(404).json({ error: "Cette personne n'est plus dans la liste." });

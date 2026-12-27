@@ -5,6 +5,7 @@ import { requireAuth } from "../middleware/auth";
 import { removeObjects } from "../lib/storage";
 import type { Recipe } from "@prisma/client";
 import { patchSchema } from "../lib/validation";
+import { familyMemberIds } from "../lib/familyMembers";
 import { ImportError, importRecipeFromUrl } from "../lib/recipeImport";
 
 export const recipesRouter = Router();
@@ -48,6 +49,7 @@ recipesRouter.post("/", async (req, res) => {
   const parsed = recipeSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message });
   const d = parsed.data;
+  const memberIds = await familyMemberIds(req.userId!, d.memberIds);
   const recipe = await prisma.recipe.create({
     data: {
       userId: req.userId!,
@@ -55,7 +57,7 @@ recipesRouter.post("/", async (req, res) => {
       ingredients: d.ingredients,
       steps: d.steps,
       notes: d.notes,
-      members: { create: d.memberIds.map((memberId) => ({ memberId })) },
+      members: { create: memberIds.map((memberId) => ({ memberId })) },
     },
     include,
   });
@@ -86,7 +88,7 @@ recipesRouter.patch("/:id", async (req, res) => {
     where: { id: existing.id },
     data: {
       ...rest,
-      ...(memberIds !== undefined ? { members: { deleteMany: {}, create: memberIds.map((memberId) => ({ memberId })) } } : {}),
+      ...(memberIds !== undefined ? { members: { deleteMany: {}, create: (await familyMemberIds(req.userId!, memberIds)).map((memberId) => ({ memberId })) } } : {}),
     },
     include,
   });
@@ -99,6 +101,8 @@ recipesRouter.delete("/:id", async (req, res) => {
   // Attachment rows cascade with the recipe; their files must go too.
   const attachments = await prisma.document.findMany({ where: { recipeId: existing.id }, select: { fileKey: true } });
   await removeObjects(attachments.map((a) => a.fileKey));
+  // Les repas prévus avec elle gardent son nom, au lieu de devenir vides.
+  await prisma.meal.updateMany({ where: { recipeId: existing.id, title: "" }, data: { title: existing.title } });
   await prisma.recipe.delete({ where: { id: existing.id } });
   res.status(204).end();
 });

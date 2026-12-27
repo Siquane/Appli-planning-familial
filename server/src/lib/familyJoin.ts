@@ -16,6 +16,9 @@ export interface ContentCounts {
   savings: number;
   recurring: number;
   categories: number;
+  notes: number;
+  splits: number;
+  birthdays: number;
 }
 
 export const totalOf = (c: ContentCounts) => Object.values(c).reduce((a, b) => a + b, 0);
@@ -23,7 +26,7 @@ export const totalOf = (c: ContentCounts) => Object.values(c).reduce((a, b) => a
 /** What the account has put in the app so far. */
 export async function contentCounts(userId: string): Promise<ContentCounts> {
   const where = { userId };
-  const [members, tasks, recipes, meals, documents, expenses, shopping, savings, recurring, categories] = await Promise.all([
+  const [members, tasks, recipes, meals, documents, expenses, shopping, savings, recurring, categories, notes, splits, birthdays] = await Promise.all([
     prisma.familyMember.count({ where }),
     prisma.task.count({ where }),
     prisma.recipe.count({ where }),
@@ -34,14 +37,21 @@ export async function contentCounts(userId: string): Promise<ContentCounts> {
     prisma.savingsGoal.count({ where }),
     prisma.recurringExpense.count({ where }),
     prisma.expenseCategory.count({ where }),
+    // Les notes perso restent au compte : seules les notes « Famille » s'effacent.
+    prisma.note.count({ where: { userId, shared: true } }),
+    prisma.splitGroup.count({ where }),
+    prisma.birthdayContact.count({ where }),
   ]);
-  return { members, tasks, recipes, meals, documents, expenses, shopping, savings, recurring, categories };
+  return { members, tasks, recipes, meals, documents, expenses, shopping, savings, recurring, categories, notes, splits, birthdays };
 }
 
 /** Erases what the account holds (stored files included). The account itself stays. */
 export async function eraseContent(userId: string): Promise<void> {
-  const files = await prisma.document.findMany({ where: { userId }, select: { fileKey: true } });
-  await removeObjects(files.map((f) => f.fileKey));
+  const [files, receipts] = await Promise.all([
+    prisma.document.findMany({ where: { userId }, select: { fileKey: true } }),
+    prisma.splitExpense.findMany({ where: { group: { userId }, photoKey: { not: null } }, select: { photoKey: true } }),
+  ]);
+  await removeObjects([...files.map((f) => f.fileKey), ...receipts.map((r) => r.photoKey!)]);
   const where = { userId };
   await prisma.$transaction([
     prisma.task.deleteMany({ where }),
@@ -57,6 +67,10 @@ export async function eraseContent(userId: string): Promise<void> {
     prisma.note.deleteMany({ where: { userId, shared: true } }),
     prisma.rewardRedemption.deleteMany({ where }),
     prisma.reward.deleteMany({ where }),
+    prisma.familyGoal.deleteMany({ where }),
+    prisma.splitGroup.deleteMany({ where }),
+    prisma.giftIdea.deleteMany({ where }),
+    prisma.birthdayContact.deleteMany({ where }),
     prisma.categoryBudget.deleteMany({ where }),
     prisma.importRule.deleteMany({ where }),
     prisma.capAlert.deleteMany({ where }),

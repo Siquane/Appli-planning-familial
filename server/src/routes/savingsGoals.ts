@@ -4,8 +4,9 @@ import type { SavingsGoal } from "@prisma/client";
 import { prisma } from "../db";
 import { privateSpace, requireAuth } from "../middleware/auth";
 import { requireBudgetPack } from "../lib/plan";
-import { patchSchema } from "../lib/validation";
 import { amountCents } from "./expenses";
+import { parisDay } from "../lib/cervelle/days";
+import { patchSchema, realDay } from "../lib/validation";
 
 // Premium: savings goals (« Vacances d'été : 1 200 € »). A payment into a goal
 // is an ordinary expense in the 'épargne' category linked to it, so it shows
@@ -14,7 +15,7 @@ import { amountCents } from "./expenses";
 export const savingsGoalsRouter = Router();
 savingsGoalsRouter.use(requireAuth, privateSpace);
 
-const dayString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date attendue au format AAAA-MM-JJ");
+const dayString = realDay;
 
 function serialize(goal: SavingsGoal, savedCents: number) {
   return {
@@ -87,7 +88,7 @@ savingsGoalsRouter.post("/:id/payments", async (req, res) => {
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message });
   const goal = await prisma.savingsGoal.findFirst({ where: { id: req.params.id, userId } });
   if (!goal) return res.status(404).json({ error: "Introuvable : ça a peut-être été supprimé entre-temps. Actualise l'écran." });
-  const date = parsed.data.date ?? new Date().toISOString().slice(0, 10);
+  const date = parsed.data.date ?? parisDay();
   await prisma.expense.create({
     data: {
       userId,

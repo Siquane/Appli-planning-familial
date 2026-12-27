@@ -27,6 +27,26 @@ describe("DELETE /auth/me", () => {
     }
   });
 
+  it("asks once for the code even when the family needs a second confirmation", async () => {
+    const sent: Mail[] = [];
+    setMailTransport(async (mail) => {
+      sent.push(mail);
+    });
+    try {
+      const email = `famille${Date.now()}@passerelle.test`;
+      const { accessToken, user } = await signup(app, { email });
+      const auth = authHeader(accessToken);
+      const other = await signup(app, { name: "Marc" });
+      await prisma.user.update({ where: { id: other.user.id }, data: { familyOwnerId: user.id, familyRole: "full" } });
+      await request(app).post("/auth/email-code").send({ email, app: "passerelle" });
+      const emailCode = sent.at(-1)!.text.match(/\b(\d{6})\b/)![1];
+      expect((await request(app).delete("/auth/me").set(auth).send({ emailCode })).status).toBe(409);
+      expect((await request(app).delete("/auth/me").set(auth).send({ emailCode, confirmFamily: true })).status).toBe(204);
+      expect(await prisma.emailLoginCode.count({ where: { email } })).toBe(0);
+    } finally {
+      setMailTransport(null);
+    }
+  });
 
   it("refuses a wrong password and keeps the account", async () => {
     const { accessToken, user } = await signup(app);

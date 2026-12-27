@@ -1,9 +1,9 @@
-/** Les étoiles sont pour les enfants : moins de 15 ans (âge saisi, sinon date de naissance). */
+/** Les étoiles sont pour les enfants : moins de 15 ans . */
 export const CHILD_MAX_AGE = 14;
 
+/** L'âge se calcule avec la date de naissance ; l'âge saisi (qui ne grandit pas tout seul) sert sans elle. */
 export function memberAge(member: { age: number | null; birthday: Date | null }, now: Date = new Date()): number | null {
-  if (member.age != null) return member.age;
-  if (!member.birthday) return null;
+  if (!member.birthday) return member.age;
   const b = member.birthday;
   let age = now.getFullYear() - b.getFullYear();
   if (now.getMonth() < b.getMonth() || (now.getMonth() === b.getMonth() && now.getDate() < b.getDate())) age -= 1;
