@@ -76,13 +76,19 @@ export interface Bubble {
 }
 
 /**
- * Une bulle par membre, dans la carte du haut ; toucher une bulle montre son
+ * Une bulle par membre, centrées sous la carte du haut ; toucher une bulle montre son
  * planning, la toucher encore revient à toute la famille. « Tous » n'a plus de
  * bulle à lui : c'est le grand anneau de la carte.
  */
 export function MemberBubbles({ bubbles, selectedId, onSelect }: { bubbles: Bubble[]; selectedId: string | null; onSelect: (id: string | null) => void }) {
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.md }} accessibilityRole="tablist">
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      // flexGrow : centrées tant qu'elles tiennent, défilables sinon. La marge laisse voir le halo.
+      contentContainerStyle={{ flexGrow: 1, justifyContent: "center", gap: space.md, padding: space.sm }}
+      accessibilityRole="tablist"
+    >
       {bubbles.map((b) => {
         const selected = selectedId === b.id;
         return (
@@ -135,7 +141,6 @@ export function PlanningHero({
   tint,
   title,
   lines,
-  footer,
   onRingPress,
 }: {
   done: number;
@@ -149,8 +154,6 @@ export function PlanningHero({
     danger?: boolean;
     onPress?: () => void;
   }[];
-  /** Les bulles des membres, sous le résumé. */
-  footer?: ReactNode;
   /** Toucher l'anneau revient à toute la famille (quand une personne est choisie). */
   onRingPress?: () => void;
 }) {
@@ -175,7 +178,6 @@ export function PlanningHero({
     <Card
       bracket
       style={{
-        gap: space.md,
         paddingVertical: space.md,
         paddingHorizontal: space.md,
         borderWidth: 1,
@@ -234,7 +236,6 @@ export function PlanningHero({
           })}
         </View>
       </View>
-      {footer}
     </Card>
   );
 }

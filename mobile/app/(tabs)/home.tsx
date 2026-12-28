@@ -195,26 +195,23 @@ export default function HomeScreen() {
     >
       <TabHeader title="Planning" />
 
-      {/* Un seul compteur : le grand anneau est « toute la famille », les bulles dessous sont chaque personne. */}
-      <PlanningHero
-        {...hero}
-        onRingPress={selectedMember ? () => setFilterIds([]) : undefined}
-        footer={
-          members.length > 1 ? (
-            <MemberBubbles
-              bubbles={members.map((m, i) => ({
-                id: m.id,
-                label: m.name,
-                initial: m.name.trim().charAt(0).toUpperCase(),
-                tint: memberColor(i),
-                ...memberProgress(categoryTasks, m.id, doneIds),
-              }))}
-              selectedId={selectedMemberId}
-              onSelect={(id) => setFilterIds(id ? [id] : [])}
-            />
-          ) : null
-        }
-      />
+      {/* Un seul compteur : le grand anneau est « toute la famille », les bulles centrées sous la carte sont chaque personne. */}
+      <View style={{ gap: space.sm }}>
+        <PlanningHero {...hero} onRingPress={selectedMember ? () => setFilterIds([]) : undefined} />
+        {members.length > 1 && (
+          <MemberBubbles
+            bubbles={members.map((m, i) => ({
+              id: m.id,
+              label: m.name,
+              initial: m.name.trim().charAt(0).toUpperCase(),
+              tint: memberColor(i),
+              ...memberProgress(categoryTasks, m.id, doneIds),
+            }))}
+            selectedId={selectedMemberId}
+            onSelect={(id) => setFilterIds(id ? [id] : [])}
+          />
+        )}
+      </View>
 
       {upcomingBirthday && (
         <Card row style={{ alignItems: "center", backgroundColor: color.accent900 }}>
