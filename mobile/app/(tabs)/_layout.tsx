@@ -4,8 +4,9 @@ import { AppState } from "react-native";
 import { router, Tabs } from "expo-router";
 import { useIsChildAccount } from "../../src/state/authStore";
 import { CustomTabBar } from "../../src/components/CustomTabBar";
-import { useBirthdays, useMembers, useTasks, usePocketMoney, useSchoolHolidays } from "../../src/hooks/useApi";
+import { useBirthdays, useMembers, useTasks, usePocketMoney, useWorkWeeks, useSchoolHolidays } from "../../src/hooks/useApi";
 import { syncBirthdayReminders, syncEveningDigest, syncMorningDigest, syncTaskReminders, syncAppointmentNotifications, syncPocketMoneyNotifications, syncHolidayNotifications } from "../../src/lib/notifications";
+import { applyWorkWeeksAhead } from "../../src/lib/workWeeks";
 import { applyHolidayModeAhead, holidayNotifications } from "../../src/lib/schoolHolidays";
 import { useSettingsStore } from "../../src/state/settingsStore";
 import { useWidgetSync } from "../../src/widgets/sync";
@@ -83,9 +84,10 @@ export default function TabsLayout() {
     if (schoolHolidays) syncHolidayNotifications(holidayNotifications(schoolHolidays.holidays));
   }, [schoolHolidays]);
 
-  // Rappels et récaps suivent le mode vacances des tâches : chaque tâche selon
+  const { data: workWeeks } = useWorkWeeks();
+  // Rappels et récaps suivent les heures de travail de la semaine et le mode vacances des tâches : chaque tâche selon
   // son prochain jour (recalculé à chaque ouverture de l'appli).
-  const tasks = useMemo(() => (rawTasks ? applyHolidayModeAhead(rawTasks, schoolHolidays?.holidays ?? []) : rawTasks), [rawTasks, schoolHolidays]);
+  const tasks = useMemo(() => (rawTasks ? applyHolidayModeAhead(applyWorkWeeksAhead(rawTasks, workWeeks ?? []), schoolHolidays?.holidays ?? []) : rawTasks), [rawTasks, schoolHolidays, workWeeks]);
 
   const digestHydrated = useSettingsStore((s) => s.hydrated);
   const eveningDigest = useSettingsStore((s) => s.eveningDigest);

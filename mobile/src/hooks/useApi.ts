@@ -1,7 +1,7 @@
 import { weekKey } from "../lib/stars";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { planApi, familyApi, statementsApi, savingsGoalsApi, shoppingApi, calendarApi, categoryBudgetsApi, constraintsApi, documentsApi, expenseCategoriesApi, expensesApi, recurringExpensesApi, mealsApi, membersApi, notificationsApi, recipesApi, shareApi, starsApi, birthdaysApi, schoolHolidaysApi, tasksApi, notesApi, pocketMoneyApi, splitsApi } from "../api/resources";
-import type { SchoolZone, NoteInput, MemberInput, ShoppingItem, DocumentInput, ExpenseInput, RecurringExpenseInput, MealInput, StatementImportRow, Priority, RecipeInput, TaskDoneMark, TaskInput, Tint, Weekday } from "../api/types";
+import type { SchoolZone, NoteInput, MemberInput, ShoppingItem, DocumentInput, ExpenseInput, RecurringExpenseInput, MealInput, StatementImportRow, Priority, RecipeInput, TaskDoneMark, TaskInput, Tint, Weekday, WorkWeek } from "../api/types";
 import { useChildSpaceStore } from "../state/childSpaceStore";
 import { useAuthStore, useIsChildAccount } from "../state/authStore";
 import { uploadPickedFile, type PickedFile } from "../lib/documentUpload";
@@ -479,6 +479,27 @@ export function useUpdateConstraints() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["constraints"] });
       qc.invalidateQueries({ queryKey: ["replan"] });
+    },
+  });
+}
+
+/** Semaines où quelqu'un de la famille travaille à d'autres heures (lib/workWeeks.ts). */
+export function useWorkWeeks() {
+  const enabled = useEnabled();
+  return useQuery({ queryKey: ["work-weeks"], queryFn: () => constraintsApi.weeks().then((r) => r.weeks), enabled, refetchInterval: SHARED_REFRESH_MS });
+}
+
+/** `input` null : la semaine revient aux horaires habituels. */
+export function useSaveWorkWeek() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ week, input }: { week: string; input: Pick<WorkWeek, "changes" | "taskIds"> | null }) => {
+      if (input) await constraintsApi.saveWeek(week, input);
+      else await constraintsApi.removeWeek(week);
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["replan"] });
+      return qc.invalidateQueries({ queryKey: ["work-weeks"] });
     },
   });
 }

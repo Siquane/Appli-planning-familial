@@ -6,7 +6,13 @@ import { Card } from "../src/components/Card";
 import { Chip } from "../src/components/Chip";
 import { TimeField } from "../src/components/TimeField";
 import { TopBar } from "../src/components/TopBar";
-import { useConstraints, useUpdateConstraints } from "../src/hooks/useApi";
+import { Pressable } from "../src/components/Touchable";
+import { Button } from "../src/components/Button";
+import { useConstraints, useUpdateConstraints, useWorkWeeks } from "../src/hooks/useApi";
+import { router } from "expo-router";
+import { weekTitle } from "../src/lib/appointments";
+import { weekKey } from "../src/lib/stars";
+import { changesSummary } from "../src/lib/workWeeks";
 import { goBack, useBackFallback } from "../src/lib/navigation";
 import { WEEKDAYS_SHORT } from "../src/lib/weekdays";
 import { errorText } from "../src/lib/errors";
@@ -19,6 +25,8 @@ const toast = (m: string) => useToastStore.getState().show(m);
 // travail (propre à chaque compte) + sommeil, déjeuner, ne pas déranger (famille).
 export default function ScheduleScreen() {
   const { data: constraints } = useConstraints();
+  const { data: workWeeks = [] } = useWorkWeeks();
+  const specialWeeks = workWeeks.filter((w) => w.mine && w.week >= weekKey());
   const update = useUpdateConstraints();
   useBackFallback("/profile");
 
@@ -88,6 +96,28 @@ export default function ScheduleScreen() {
             </Text>
           )}
         </Card>
+
+        {(constraints?.work?.days.length ?? 0) > 0 ? (
+          <Card style={{ gap: space.sm }}>
+            <Text weight="medium" size={15}>
+              Une semaine différente
+            </Text>
+            <Text size={12} tone="faint">
+              Change tes heures pour une seule semaine : tes horaires habituels reviennent tout seuls ensuite.
+            </Text>
+            {specialWeeks.map((w) => (
+              <Pressable key={w.week} onPress={() => router.push(`/work-week?week=${w.week}`)} accessibilityRole="button" style={{ paddingVertical: space.xs }}>
+                <Text size={13} weight="medium" tone="accent">
+                  {weekTitle(w.week)}
+                </Text>
+                <Text size={12} tone="muted">
+                  {changesSummary(w.changes)}
+                </Text>
+              </Pressable>
+            ))}
+            <Button label="Changer une semaine" block onPress={() => router.push("/work-week")} />
+          </Card>
+        ) : null}
 
         <Card style={{ gap: space.md }}>
           <View style={{ gap: space.xs }}>

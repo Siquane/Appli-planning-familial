@@ -17,10 +17,11 @@ import { MemberBubbles, NowLine, PlanningHero, starsLine } from "../../src/compo
 import { CervelleQuizCard } from "../../src/components/CervelleQuizCard";
 import { SchoolHolidayCard } from "../../src/components/SchoolHolidayCard";
 import { applyHolidayMode, isHoliday } from "../../src/lib/schoolHolidays";
+import { applyWorkWeeks } from "../../src/lib/workWeeks";
 import { Cascade, SlideIn, useDirection } from "../../src/components/motion";
 import { ChevronRightIcon, ListIcon, ReshuffleIcon, GiftIcon, PartyIcon, SunIcon } from "../../src/components/icons";
 import { shiftWeek, shortDate, tasksOn } from "../../src/lib/appointments";
-import { useMeals, useMembers, useMonthlyBudget, useRecipes, useSchoolHolidays, useTaskDone, useTasks, useToggleTaskDone } from "../../src/hooks/useApi";
+import { useMeals, useMembers, useMonthlyBudget, useRecipes, useSchoolHolidays, useTaskDone, useTasks, useToggleTaskDone, useWorkWeeks } from "../../src/hooks/useApi";
 import { cheerLine, memberColor, memberProgress, nextTask, nowLineIndex, starsToWin, untilLabel } from "../../src/lib/planningView";
 import { nowTime, todayLines, todaySummary } from "../../src/lib/today";
 import { currentMonth } from "../../src/lib/money";
@@ -79,10 +80,12 @@ export default function HomeScreen() {
   // Jour de vacances scolaires : tâches suspendues retirées, horaires décalés appliqués.
   const { data: schoolHolidays } = useSchoolHolidays();
   const holidayDay = isHoliday(schoolHolidays?.holidays ?? [], dayOfWeek(week, selected));
+  // Heures de travail différentes cette semaine-là (« Une semaine différente »).
+  const { data: workWeeks } = useWorkWeeks();
   const categoryTasks = useMemo(() => {
-    const onDay = tasksOn(tasks, selected, week);
+    const onDay = tasksOn(applyWorkWeeks(tasks, workWeeks ?? [], week), selected, week);
     return filterRecurring(filterByCategories(holidayDay ? applyHolidayMode(onDay) : onDay, filterCategories), hideRecurring);
-  }, [tasks, selected, week, filterCategories, hideRecurring, holidayDay]);
+  }, [tasks, workWeeks, selected, week, filterCategories, hideRecurring, holidayDay]);
   const dayTasks = useMemo(
     () => filterByMembers(categoryTasks, selectedMemberId ? [selectedMemberId] : [], memberIdsAll),
     [categoryTasks, selectedMemberId, memberIdsAll],

@@ -536,3 +536,15 @@ Programmés d'après les maquettes validées, une demande de fusion par écran :
   épargne et « qui doit » visibles.
 - Famille : prochain anniversaire en haut, membres à leur couleur (rôle,
   connecté, étoiles), rubriques en tuiles.
+
+## Heures de travail pour une seule semaine (28/12/2026)
+
+- « Mes horaires » → « Changer une semaine » (`mobile/app/work-week.tsx`, aussi
+  depuis une tâche Travail) : heures jour par jour pour une semaine, préremplies
+  avec les horaires habituels, qui reviennent seuls la semaine suivante.
+- Serveur : table `WorkWeek` (par compte et par lundi, seulement les jours qui
+  changent + les tâches Travail à suivre), routes `/constraints/weeks`.
+- La semaine type n'est jamais modifiée : `applyWorkWeeks` (serveur et appli,
+  `lib/workWeeks.ts`) transforme les tâches à la lecture, avant le mode
+  vacances : Planning, rappels, récaps, widgets, lien de partage, Sorties &
+  idées, Replanifier. Pas appliqué aux agendas Google/Outlook synchronisés.

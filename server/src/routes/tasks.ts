@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { applyHolidayMode, familyHolidayWeekdays } from "../lib/schoolHolidays";
+import { applyWorkWeeks, familyWorkWeeks, parseChanges } from "../lib/workWeeks";
 import { z } from "zod";
 import { prisma } from "../db";
 import { requireAuth } from "../middleware/auth";
@@ -281,13 +282,15 @@ const autoSlotSchema = z.object({
 });
 
 /** Les rendez-vous d'une autre semaine (heure de Paris) ne gênent pas le placement de cette semaine. */
-/** Tâches de la semaine en cours, mode vacances appliqué (une tâche suspendue ne bloque pas de créneau). */
+/** Tâches de la semaine en cours, heures de travail de la semaine et mode vacances appliqués (une tâche suspendue ne bloque pas de créneau). */
 async function weekTasks(familyId: string) {
-  const [tasks, owner] = await Promise.all([
+  const week = mondayOf(parisDay());
+  const [tasks, owner, workWeeks] = await Promise.all([
     prisma.task.findMany({ where: { userId: familyId, ...notOtherWeeks() }, include }),
     prisma.user.findUnique({ where: { id: familyId }, select: { schoolZone: true } }),
+    familyWorkWeeks(familyId, week),
   ]);
-  return applyHolidayMode(tasks, await familyHolidayWeekdays(owner?.schoolZone, mondayOf(parisDay())));
+  return applyHolidayMode(applyWorkWeeks(tasks, workWeeks), await familyHolidayWeekdays(owner?.schoolZone, week));
 }
 
 function notOtherWeeks() {
@@ -297,12 +300,13 @@ function notOtherWeeks() {
 
 /** Plages de la famille + horaires de travail du compte qui demande. */
 async function schedulingConstraints(familyId: string, accountId: string): Promise<Constraints | null> {
-  const [family, account] = await Promise.all([
+  const [family, account, workWeek] = await Promise.all([
     prisma.constraints.findUnique({ where: { userId: familyId } }),
     prisma.user.findUnique({ where: { id: accountId }, select: { workDays: true, workStart: true, workEnd: true } }),
+    prisma.workWeek.findUnique({ where: { accountId_week: { accountId, week: mondayOf(parisDay()) } } }),
   ]);
   if (!family) return null;
-  return { ...family, work: account ? { days: account.workDays, start: account.workStart, end: account.workEnd } : null };
+  return { ...family, work: account ? { days: account.workDays, start: account.workStart, end: account.workEnd, changes: parseChanges(workWeek?.changes) } : null };
 }
 
 // Called when a task is created with no day picked: reuses the same scoring

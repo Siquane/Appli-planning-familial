@@ -9,8 +9,10 @@ import { Card } from "../src/components/Card";
 import { Button } from "../src/components/Button";
 import { TopBar } from "../src/components/TopBar";
 import { ReshuffleIcon } from "../src/components/icons";
-import { useConstraints, useReplanProposals, useUpdateTask } from "../src/hooks/useApi";
+import { useConstraints, useReplanProposals, useUpdateTask, useWorkWeeks } from "../src/hooks/useApi";
 import { workSummary } from "../src/lib/workHours";
+import { weekKey } from "../src/lib/stars";
+import { changesSummary } from "../src/lib/workWeeks";
 import { Pressable } from "../src/components/Touchable";
 import { useToastStore } from "../src/state/toastStore";
 import { color, space, gutter } from "../src/theme/tokens";
@@ -21,6 +23,8 @@ export default function ReplanScreen() {
   const { data: proposals = [], isLoading } = useReplanProposals();
   const { data: constraints } = useConstraints();
   const work = workSummary(constraints?.work);
+  const { data: workWeeks = [] } = useWorkWeeks();
+  const special = workWeeks.find((w) => w.mine && w.week === weekKey());
   const updateTask = useUpdateTask();
 
   function apply(taskId: string, title: string, candidate: Pick<ReplanCandidate, "weekday" | "time">) {
@@ -46,6 +50,13 @@ export default function ReplanScreen() {
             {work ? `Ton travail : ${work} · Modifier` : "Indique tes horaires de travail pour ne rien recevoir pendant ces heures →"}
           </Text>
         </Pressable>
+        {special ? (
+          <Pressable onPress={() => router.push(`/work-week?week=${special.week}`)} accessibilityRole="link">
+            <Text size={13} tone="muted">
+              Cette semaine seulement : {changesSummary(special.changes)} · Modifier
+            </Text>
+          </Pressable>
+        ) : null}
 
         {!isLoading && proposals.length === 0 && (
           <Card style={{ alignItems: "center", paddingVertical: space.xl }}>

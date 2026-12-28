@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { applyWorkWeeks, familyWorkWeeks } from "../lib/workWeeks";
 import { applyHolidayMode, familyHolidayWeekdays } from "../lib/schoolHolidays";
 import { z } from "zod";
 import { prisma } from "../db";
@@ -57,13 +58,14 @@ outingsRouter.post("/ideas", async (req, res) => {
     const [members, tasks] = await Promise.all([
       prisma.familyMember.findMany({ where: { userId: req.userId }, select: { age: true, birthday: true } }),
       prisma.task.findMany({
-        where: { userId: req.userId, OR: [{ appointmentDate: day }, { appointmentDate: null, weekday: wd }] },
-        select: { title: true, time: true, duration: true, category: true, appointmentDate: true, weekday: true, holidayMode: true, holidayTime: true },
+        where: { userId: req.userId, OR: [{ appointmentDate: day }, { appointmentDate: null }] },
+        select: { id: true, title: true, time: true, duration: true, category: true, appointmentDate: true, weekday: true, holidayMode: true, holidayTime: true },
       }),
     ]);
     // Jour de vacances scolaires : l'école et le sport suspendus ne prennent pas de temps.
     const owner = await prisma.user.findUnique({ where: { id: req.userId }, select: { schoolZone: true } });
-    const busy = applyHolidayMode(tasks, await familyHolidayWeekdays(owner?.schoolZone, mondayOf(day)))
+    const dayTasks = applyWorkWeeks(tasks, await familyWorkWeeks(req.userId!, mondayOf(day))).filter((t) => t.weekday === wd);
+    const busy = applyHolidayMode(dayTasks, await familyHolidayWeekdays(owner?.schoolZone, mondayOf(day)))
       .sort((a, b) => a.time.localeCompare(b.time))
       .map((t) => {
         const [h, m] = t.time.split(":").map(Number);
