@@ -192,8 +192,6 @@ export const SHOP: CatalogItem[] = [
   sr("animaux", "museau_chien", "Museau de chiot", "visage", 60),
   sr("animaux", "queue_renard", "Queue de renard", "tenue", 105),
   sr("animaux", "queue_chat", "Queue de chat", "tenue", 105),
-  sr("animaux", "queue_vache", "Queue de vache", "tenue", 105),
-  sr("animaux", "queue_cochon", "Queue de cochon", "tenue", 105),
   sr("animaux", "queue_lion", "Queue de lion", "tenue", 120),
   sr("animaux", "queue_serpent", "Queue de serpent", "tenue", 120),
   sr("animaux", "queue_dino", "Queue de dinosaure", "tenue", 135),
