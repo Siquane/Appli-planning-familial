@@ -91,7 +91,7 @@ Dernière mise à jour : 26 novembre 2026.
 ## Synchronisation d'agenda Google / Outlook : pas activée
 
 - Le serveur sait synchroniser les tâches avec Google Agenda et Outlook, mais **aucun identifiant OAuth n'est configuré dans Render** (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET`, `MICROSOFT_REDIRECT_URI`).
-- Conséquence : dans Profil → Synchronisation calendrier, Google et Outlook affichent « Pas encore activé sur le serveur » et un bouton « Bientôt » (avant, « Connecter » ouvrait une page d'erreur brute). Apple Calendar fonctionne (passe par le téléphone).
+- Conséquence : dans Profil → Synchronisation calendrier, Google et Outlook affichent « Pas encore activé sur le serveur » et un bouton « Bientôt » (avant, « Connecter » ouvrait une page d'erreur brute). Le calendrier du téléphone fonctionne (voir « Calendrier du téléphone »).
 - Décision du 10/11/2026 : ne pas les activer pour l'instant. Pour le faire plus tard : créer une application dans le portail Azure (Outlook) ou Google Cloud (Google Agenda), avec l'adresse de retour `https://appli-planning-familial-0lyd.onrender.com/calendar/microsoft/callback` (ou `/calendar/google/callback`), puis ajouter les 3 variables correspondantes dans Render. Environ 15 min chacun.
 
 ## Ajouts récents (branche, PR #4)
@@ -548,3 +548,18 @@ Programmés d'après les maquettes validées, une demande de fusion par écran :
   `lib/workWeeks.ts`) transforme les tâches à la lecture, avant le mode
   vacances : Planning, rappels, récaps, widgets, lien de partage, Sorties &
   idées, Replanifier. Pas appliqué aux agendas Google/Outlook synchronisés.
+
+## Calendrier du téléphone, dans les deux sens (28/12/2026)
+
+- Mon profil → « Calendrier du téléphone ». Réglage propre à chaque téléphone
+  (`mobile/src/state/phoneCalendarStore.ts`), rien sur le serveur
+  (`POST /calendar/apple/connect` ne sert plus qu'aux anciennes versions).
+- Passerelle → téléphone : calendrier local « Passerelle », tâches des 8
+  prochaines semaines (vacances et semaines de travail différentes comprises) et
+  rendez-vous sur un an, ou rendez-vous seulement. Mis à jour quand l'appli est
+  ouverte, en comparant avec ce que le calendrier contient (`diffEvents`) :
+  une modification faite dans ce calendrier est remplacée.
+- Téléphone → Planning : lecture seule, vue « Tous » sans filtre de catégorie ;
+  ces rendez-vous ne quittent pas le téléphone.
+- expo-calendar 58 : les fonctions en « …Async » échouent toujours ; utiliser
+  les nouvelles (`requestCalendarPermissions`, `getCalendars`…).

@@ -12,6 +12,9 @@ import { Button } from "../../src/components/Button";
 import { WeekStrip } from "../../src/components/WeekStrip";
 import { WeekNav } from "../../src/components/WeekNav";
 import { TaskCard } from "../../src/components/TaskCard";
+import { PhoneEventCard } from "../../src/components/PhoneEventCard";
+import { usePhoneEvents } from "../../src/hooks/usePhoneCalendar";
+import { phoneEventsOn } from "../../src/lib/phoneCalendar";
 import { TabHeader } from "../../src/components/PageHeader";
 import { MemberBubbles, NowLine, PlanningHero, starsLine } from "../../src/components/PlanningParts";
 import { CervelleQuizCard } from "../../src/components/CervelleQuizCard";
@@ -116,7 +119,15 @@ export default function HomeScreen() {
   }, []);
   const isToday = isCurrentWeek && selected === today;
   const next = isToday ? nextTask(dayTasks, doneIds, now) : null;
-  const nowAt = isToday ? nowLineIndex(dayTasks, now) : -1;
+  // Calendrier du téléphone : avec les tâches de « Tous », sans filtre (ces rendez-vous n'ont ni membre ni catégorie).
+  const phoneEvents = usePhoneEvents(week);
+  const phoneToday = useMemo(
+    () => (selectedMember || activeCategories.length > 0 ? [] : phoneEventsOn(phoneEvents, day, dayTasks)),
+    [phoneEvents, day, dayTasks, selectedMember, activeCategories.length],
+  );
+  // `sort` garde l'ordre à heure égale : la tâche d'abord.
+  const rows = [...dayTasks.map((task) => ({ time: task.time, task, event: null })), ...phoneToday.map((event) => ({ time: event.time, task: null, event }))].sort((a, b) => a.time.localeCompare(b.time));
+  const nowAt = isToday ? nowLineIndex(rows, now) : -1;
 
   // Carte du haut : repas du soir et budget pour la famille ; encouragement et étoiles pour une personne.
   const { data: meals = [] } = useMeals();
@@ -292,7 +303,7 @@ export default function HomeScreen() {
           </ScrollView>
         )}
         <SchoolHolidayCard day={day} canEdit={!isChild} part="banner" />
-        {!isLoading && dayTasks.length === 0 && (
+        {!isLoading && rows.length === 0 && (
           <Card>
             <EmptyState
               title="Journée libre"
@@ -304,20 +315,20 @@ export default function HomeScreen() {
             />
           </Card>
         )}
-        {dayTasks.map((task, i) => (
-          <Cascade key={task.id} index={i} style={{ gap: space.sm }}>
+        {rows.map(({ task, event }, i) => (
+          <Cascade key={task ? task.id : event!.key} index={i} style={{ gap: space.sm }}>
             {i === nowAt && <NowLine time={now} />}
-            <TaskCard
+            {event ? <PhoneEventCard event={event} /> : <TaskCard
               task={task}
               members={members}
               done={doneIds.has(task.id)}
               onToggleDone={() => onToggle(task.id)}
               soon={next?.id === task.id ? untilLabel(task.time, now) : undefined}
               showStars={!!selectedMember}
-            />
+            />}
           </Cascade>
         ))}
-        {nowAt === dayTasks.length && dayTasks.length > 0 && <NowLine time={now} />}
+        {nowAt === rows.length && rows.length > 0 && <NowLine time={now} />}
         <SchoolHolidayCard day={day} canEdit={!isChild} part="setup" />
       </SlideIn>
 

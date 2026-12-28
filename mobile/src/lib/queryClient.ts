@@ -49,6 +49,8 @@ export const persistOptions: Omit<PersistQueryClientOptions, "queryClient"> = {
     shouldDehydrateQuery: (query) =>
       query.state.status === "success" &&
       query.queryKey[0] !== "documents" &&
+      // Relu sur le téléphone à chaque fois.
+      query.queryKey[0] !== "phone-calendar" &&
       !(useChildSpaceStore.getState().memberId && PRIVATE_QUERY_KEYS.includes(String(query.queryKey[0]))),
   },
 };

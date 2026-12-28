@@ -6,6 +6,7 @@ import type { User } from "../api/types";
 import { clearQueryCache } from "../lib/queryClient";
 import { refreshWidgets } from "../widgets/refresh";
 import { statusMessage } from "../lib/errors";
+import { disconnectPhoneCalendar } from "../lib/phoneCalendarSync";
 import { getPushToken, setPushToken } from "../lib/pushToken";
 
 const ACCESS_KEY = "passerelle.accessToken";
@@ -198,6 +199,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     await clearQueryCache();
     // …nor on the home-screen widgets.
     await refreshWidgets(null);
+    // …nor in the phone's calendar.
+    disconnectPhoneCalendar().catch(() => {});
     if (refreshToken || pushToken) {
       fetch(`${API_URL}/auth/logout`, {
         method: "POST",
