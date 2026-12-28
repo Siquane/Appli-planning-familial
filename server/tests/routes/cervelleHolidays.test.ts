@@ -45,6 +45,31 @@ describe("Cervelle — mode vacances", () => {
     expect((await request(app).get(`${url}/home`).set(auth)).body.learner.holiday.current).toBeNull();
   });
 
+  it("lets the child take the holiday outfit off and put it back, for these holidays only", async () => {
+    const { accessToken } = await signup(app);
+    const auth = authHeader(accessToken);
+    const learnerId = (await request(app).post("/cervelle/learners").set(auth).send({ name: "Jules", level: "primaire" })).body.learner.id as string;
+    const code = await request(app).post(`/cervelle/learners/${learnerId}/code`).set(auth);
+    const child = { Authorization: `Bearer ${(await request(app).post("/cervelle/child/login").send({ code: code.body.code })).body.token}` };
+    const current = async () => (await request(app).get("/cervelle/learners/me/home").set(child)).body.learner.holiday.current;
+    const outfit = (on: unknown) => request(app).put("/cervelle/learners/me/holidays/outfit").set(child).send({ on });
+    await prisma.learner.update({ where: { id: learnerId }, data: { equipped: ["beret"] } });
+    expect((await outfit(false)).status).toBe(409);
+
+    const today = parisDay();
+    await prisma.learnerHoliday.create({ data: { learnerId, start: today, end: addDays(today, 3), name: "Voyage d'été" } });
+    expect(await current()).toMatchObject({ outfitOn: true, wear: HOLIDAY_OUTFITS.ete });
+    expect((await outfit("non")).status).toBe(400);
+    expect((await outfit(false)).body).toEqual({ on: false });
+    expect(await current()).toMatchObject({ outfitOn: false, wear: ["beret"], outfit: HOLIDAY_OUTFITS.ete });
+    expect((await outfit(true)).body).toEqual({ on: true });
+    expect(await current()).toMatchObject({ outfitOn: true, wear: HOLIDAY_OUTFITS.ete });
+
+    // Enlevée pendant d'autres vacances : elle est revenue pour celles-ci.
+    await prisma.learner.update({ where: { id: learnerId }, data: { holidayOutfitOff: addDays(today, -60) } });
+    expect(await current()).toMatchObject({ outfitOn: true });
+  });
+
   describe("« C'est les vacances ! »", () => {
     afterEach(() => setPushSender(null));
 

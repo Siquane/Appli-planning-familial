@@ -46,8 +46,10 @@ export interface HolidayContext {
   view: ReturnType<typeof holidayView>;
 }
 
-function holidayView(periods: HolidayPeriod[], today: string, equipped: string[]) {
+function holidayView(periods: HolidayPeriod[], today: string, equipped: string[], outfitOff: string | null) {
   const s = holidayState(periods, today);
+  // Enlevée pour ces vacances seulement : elle revient aux suivantes.
+  const outfitOn = !!s.current && outfitOff !== s.current.start;
   const slotOf = (id: string) => shopItem(id)?.slot;
   return {
     current: s.current && {
@@ -56,8 +58,10 @@ function holidayView(periods: HolidayPeriod[], today: string, equipped: string[]
       start: s.current.start,
       end: s.current.end,
       daysLeft: s.current.daysLeft,
-      /** Cervelle en tenue de vacances, par-dessus ce que l'enfant porte. */
-      wear: dressForHoliday(equipped, s.current.outfit, slotOf),
+      /** Cervelle en tenue de vacances, par-dessus ce que l'enfant porte (sauf s'il l'a enlevée). */
+      wear: outfitOn ? dressForHoliday(equipped, s.current.outfit, slotOf) : equipped,
+      outfit: s.current.outfit,
+      outfitOn,
     },
     soon: s.soon && { name: s.soon.name, start: s.soon.start, end: s.soon.end, inDays: s.soon.inDays },
     ended: s.ended && { name: s.ended.name, start: s.ended.start, end: s.ended.end },
@@ -68,7 +72,7 @@ function holidayView(periods: HolidayPeriod[], today: string, equipped: string[]
 
 export async function holidayContext(learner: Learner, equipped: string[], today = parisDay()): Promise<HolidayContext> {
   const periods = await holidayPeriods(learner, today);
-  return { sheltered: shelteredDays(periods, addDays(today, -LOOK_BACK), today), view: holidayView(periods, today, equipped) };
+  return { sheltered: shelteredDays(periods, addDays(today, -LOOK_BACK), today), view: holidayView(periods, today, equipped, learner.holidayOutfitOff) };
 }
 
 /** Jours de vacances passés d'un enfant (pour la série). */
@@ -193,6 +197,19 @@ export function mountHolidays(router: Router, d: Deps) {
     if (!parsed.success) return res.status(400).json({ error: "Choisis oui ou non." });
     await prisma.learner.update({ where: { id: learner.id }, data: { holidayAuto: parsed.data.auto } });
     res.json({ auto: parsed.data.auto });
+  });
+
+  // L'enfant (ou un parent) enlève ou remet la tenue de vacances de Cervelle.
+  router.put("/learners/:learnerId/holidays/outfit", async (req, res) => {
+    const learner = await d.loadLearner(req, res);
+    if (!learner) return;
+    const parsed = z.object({ on: z.boolean() }).safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: "Ça n'a pas marché. Réessaie dans un instant." });
+    const today = parisDay();
+    const current = holidayState(await holidayPeriods(learner, today), today).current;
+    if (!current) return res.status(409).json({ error: "Les vacances sont finies : Cervelle porte déjà ta tenue." });
+    await prisma.learner.update({ where: { id: learner.id }, data: { holidayOutfitOff: parsed.data.on ? null : current.start } });
+    res.json({ on: parsed.data.on });
   });
 
   router.post("/learners/:learnerId/holidays", d.parentOnly, async (req, res) => {
