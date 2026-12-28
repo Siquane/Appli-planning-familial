@@ -1,4 +1,4 @@
-import { filterByCategories, filterByMembers, filterRecurring, isCheckable, toggleMember } from "../planningFilter";
+import { filterByCategories, filterByMembers, filterRecurring, hidingFilters, isCheckable, toggleMember } from "../planningFilter";
 
 const t = (id: string, memberIds: string[]) => ({ id, memberIds });
 const tasks = [t("jules", ["j"]), t("lea", ["l"]), t("both", ["j", "l"]), t("family", [])];
@@ -52,5 +52,24 @@ describe("filterRecurring", () => {
   });
   it("drops recurring tasks when hiding", () => {
     expect(filterRecurring(list, true).map((x) => x.id)).toEqual(["once"]);
+  });
+});
+
+describe("hidingFilters", () => {
+  const members = [{ id: "j", name: "Jules" }, { id: "l", name: "Léa" }];
+  const none = { memberIds: [], categories: [], hideRecurring: false };
+  const trip = { category: "Loisirs" as const, memberIds: ["l"], recurring: false };
+
+  it("says which filters hide what was just saved", () => {
+    expect(hidingFilters(trip, { ...none, categories: ["Travail"] }, members)).toEqual(["Travail"]);
+    expect(hidingFilters(trip, { ...none, memberIds: ["j"] }, members)).toEqual(["Jules"]);
+    expect(hidingFilters({ ...trip, recurring: true }, { memberIds: ["j"], categories: ["École", "Travail"], hideRecurring: true }, members)).toEqual(["École, Travail", "Jules", "sans récurrentes"]);
+  });
+
+  it("stays silent when it is visible", () => {
+    expect(hidingFilters(trip, none, members)).toEqual([]);
+    expect(hidingFilters(trip, { memberIds: ["l"], categories: ["Loisirs"], hideRecurring: true }, members)).toEqual([]);
+    expect(hidingFilters({ ...trip, memberIds: [] }, { ...none, memberIds: ["j"] }, members)).toEqual([]);
+    expect(hidingFilters(trip, { ...none, memberIds: ["gone"] }, members)).toEqual([]);
   });
 });

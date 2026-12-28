@@ -10,6 +10,7 @@ import { Chip } from "../components/Chip";
 import { Button } from "../components/Button";
 import { TopBar } from "../components/TopBar";
 import { useCreateTask, useMembers, useUpdateTask } from "../hooks/useApi";
+import { usePlanningFilterStore } from "../state/planningFilterStore";
 import { useToastStore } from "../state/toastStore";
 import { ReminderPicker } from "../components/ReminderPicker";
 import { durationLabel, taskReminders } from "../lib/taskReminders";
@@ -139,6 +140,7 @@ export function AppointmentForm({ existing, source, prefillTitle, prefillMember,
       if (existing) await updateTask.mutateAsync({ id: existing.id, data });
       else await createTask.mutateAsync(data);
       useToastStore.getState().show(`${existing ? "Rendez-vous modifié" : "Rendez-vous ajouté"} : ${appointmentDayLabel(day)} à ${time}.`);
+      void usePlanningFilterStore.getState().checkHidden(data, members);
       goBack();
     } catch (e) {
       useToastStore.getState().show(errorText(e, "enregistrer le rendez-vous"));
