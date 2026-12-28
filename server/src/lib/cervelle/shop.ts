@@ -191,6 +191,7 @@ export const SHOP: CatalogItem[] = [
   sr("animaux", "moustaches_chat", "Moustaches de chat", "visage", 55),
   sr("animaux", "museau_chien", "Museau de chiot", "visage", 60),
   sr("animaux", "queue_renard", "Queue de renard", "tenue", 105),
+  sr("animaux", "queue_chat", "Queue de chat", "tenue", 105),
   sr("espace", "collier_etoile", "Collier étoile", "cou", 70),
   sr("espace", "jetpack", "Réacteur dorsal", "tenue", 180),
   sr("espace", "planete", "Planète", "main", 75),
