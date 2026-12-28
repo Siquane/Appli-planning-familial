@@ -14,6 +14,7 @@ import { requestNotificationPermission, syncTrialReminder } from "../src/lib/not
 import { color, space, gutter } from "../src/theme/tokens";
 import { Button } from "../src/components/Button";
 import { useAuthStore } from "../src/state/authStore";
+import { errorText } from "../src/lib/errors";
 import { useToastStore } from "../src/state/toastStore";
 import { MANAGE_SUBSCRIPTIONS_URL, buyPackage, isBillingAvailable, loadPackPrices, restorePurchases, type PackOffering, type PackPrices } from "../src/lib/billing";
 import type { Plan } from "../src/api/types";
@@ -60,7 +61,7 @@ export default function PremiumScreen() {
         useToastStore.getState().show("Merci ! Ton offre est active.", "sparkle");
       }
     } catch (e) {
-      useToastStore.getState().show(e instanceof Error ? e.message : "L'achat n'a pas abouti. Aucun montant n'a été prélevé.");
+      useToastStore.getState().show(errorText(e, "finaliser l'achat"));
     } finally {
       setBusy(null);
     }
@@ -73,7 +74,7 @@ export default function PremiumScreen() {
       // The reminder 5 days before the end needs the notification permission.
       if (await requestNotificationPermission()) await syncTrialReminder(updated.packs.budget.trial?.endsAt);
     } catch (e) {
-      useToastStore.getState().show(e instanceof Error ? e.message : "Impossible de démarrer l'essai. Réessaie.");
+      useToastStore.getState().show(errorText(e, "démarrer l'essai"));
     }
   }
 
@@ -85,7 +86,7 @@ export default function PremiumScreen() {
       await qc.invalidateQueries();
       useToastStore.getState().show("Achats restaurés.");
     } catch (e) {
-      useToastStore.getState().show(e instanceof Error ? e.message : "Impossible de restaurer tes achats. Vérifie ta connexion et le compte Play Store utilisé, puis réessaie.");
+      useToastStore.getState().show(errorText(e, "restaurer tes achats"));
     } finally {
       setBusy(null);
     }

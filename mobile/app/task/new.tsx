@@ -312,7 +312,7 @@ export default function TaskFormScreen() {
           {customDuration && (
             <View style={{ flexDirection: "row", alignItems: "flex-end", gap: space.sm }}>
               <View style={{ flex: 1 }}>
-                <TextField label="Heures" value={customFields.hours} onChangeText={(v) => setCustomField("hours", v)} keyboardType="number-pad" maxLength={1} placeholder="0" />
+                <TextField label="Heures" value={customFields.hours} onChangeText={(v) => setCustomField("hours", v)} keyboardType="number-pad" maxLength={2} placeholder="0" />
               </View>
               <View style={{ flex: 1 }}>
                 <TextField label="Minutes" value={customFields.minutes} onChangeText={(v) => setCustomField("minutes", v)} keyboardType="number-pad" maxLength={2} placeholder="0" />

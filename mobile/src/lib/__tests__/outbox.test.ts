@@ -17,8 +17,9 @@ import type { ShoppingItem, Task } from "../../api/types";
 import { useAuthStore } from "../../state/authStore";
 import { useNetworkStore } from "../../state/networkStore";
 import { useOutboxStore } from "../../state/outboxStore";
-import { offlineShopping, offlineTasks } from "../offlineApi";
-import { flushOutbox } from "../outbox";
+import { offlineMeals, offlineShopping, offlineTasks } from "../offlineApi";
+import { useChildSpaceStore } from "../../state/childSpaceStore";
+import { checkConnection, flushOutbox } from "../outbox";
 import { clearQueryCache, queryClient } from "../queryClient";
 
 const ok = (body: unknown) => ({ ok: true, status: 200, json: async () => body }) as Response;
@@ -99,6 +100,64 @@ describe("working without a connection", () => {
     (global.fetch as jest.Mock).mockResolvedValueOnce(refused(404)).mockResolvedValueOnce(ok({ task: { id: "t2" } })).mockResolvedValue(ok({ tasks: [] }));
     await flushOutbox();
     expect(useOutboxStore.getState().items).toHaveLength(0);
+  });
+
+  it("keeps what is changed while an earlier change is being sent", async () => {
+    const { item } = await offlineShopping.add("lait");
+    await offlineShopping.add("pain");
+    await flushOutbox();
+    let answer: (r: Response) => void = () => {};
+    const f = jest.fn().mockImplementationOnce(() => new Promise<Response>((resolve) => (answer = resolve)));
+    f.mockImplementation((url: string, init?: RequestInit) => Promise.resolve(ok(init?.method === "GET" || !init?.method ? { items: [] } : { item: { id: "real-x" } })));
+    global.fetch = f as unknown as typeof fetch;
+
+    const sending = flushOutbox();
+    await new Promise((r) => setTimeout(r, 0));
+    // « lait » is on its way: ticking it, deleting it and adding « œufs » must all survive.
+    await offlineShopping.setChecked(item.id, true);
+    await offlineShopping.remove(item.id);
+    await offlineShopping.add("œufs");
+    answer(ok({ item: { id: "real-1" } }));
+    await sending;
+    await flushOutbox();
+
+    const writes = f.mock.calls.filter(([, init]) => init?.method && init.method !== "GET").map(([url, init]) => `${init.method} ${url.replace("http://localhost:4000", "")} ${init.body ?? ""}`.trim());
+    expect(writes).toEqual(['POST /shopping {"label":"lait"}', 'POST /shopping {"label":"pain"}', "DELETE /shopping/real-1", 'POST /shopping {"label":"œufs"}']);
+    expect(useOutboxStore.getState().items).toHaveLength(0);
+
+    // Still shown under its temporary id: the real one is used.
+    await offlineShopping.setChecked(item.id, true);
+    await flushOutbox();
+    expect(f.mock.calls.some(([url, init]) => init?.method === "PATCH" && url.endsWith("/shopping/real-1"))).toBe(true);
+  });
+
+  it("keeps a change made while the server is still waking up", async () => {
+    (global.fetch as jest.Mock).mockResolvedValue(refused(503));
+    await offlineShopping.add("lait");
+    expect(useOutboxStore.getState().items).toHaveLength(1);
+    await checkConnection();
+    expect(useNetworkStore.getState().online).toBe(false);
+    expect(useOutboxStore.getState().items).toHaveLength(1);
+  });
+
+  it("puts a change made at launch after the ones stored on the phone", async () => {
+    await offlineShopping.add("lait");
+    const stored = useOutboxStore.getState().items;
+    // The app is opened again: nothing read yet.
+    useOutboxStore.setState({ items: [], hydrated: false });
+    await Promise.all([useOutboxStore.getState().hydrate(), offlineShopping.add("pain")]);
+    expect(useOutboxStore.getState().items.map((i) => i.body)).toEqual([stored[0].body, { label: "pain" }]);
+  });
+
+  it("remembers the week of a meal, and replays it in the person's own space", async () => {
+    await offlineMeals.set({ weekday: 1, type: "dîner", title: "Soupe" });
+    expect(useOutboxStore.getState().items[0].body).toMatchObject({ week: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
+    useChildSpaceStore.setState({ memberId: "jules" });
+    const f = jest.fn().mockResolvedValue(ok({ meal: { id: "m1" } }));
+    global.fetch = f as unknown as typeof fetch;
+    await flushOutbox();
+    useChildSpaceStore.setState({ memberId: null });
+    expect(f.mock.calls[0][1].headers["X-Child-Space"]).toBeUndefined();
   });
 
   it("is forgotten when the account signs out", async () => {

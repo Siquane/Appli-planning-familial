@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { router } from "expo-router";
 import { Screen } from "../../src/components/Screen";
 import { Text } from "../../src/components/Text";
-import { TextField } from "../../src/components/TextField";
+import { TimeField } from "../../src/components/TimeField";
 import { Button } from "../../src/components/Button";
 import { StepDots } from "../../src/components/StepDots";
 import { useConstraints, useUpdateConstraints } from "../../src/hooks/useApi";
@@ -20,8 +20,10 @@ export default function ConstraintsOnboardingScreen() {
   const [dndStart, setDndStart] = useState("20:00");
   const [dndEnd, setDndEnd] = useState("08:00");
 
+  const filled = useRef(false);
   useEffect(() => {
-    if (!constraints) return;
+    if (!constraints || filled.current) return;
+    filled.current = true;
     setSleepStart(constraints.sleepStart);
     setSleepEnd(constraints.sleepEnd);
     setLunchStart(constraints.lunchStart);
@@ -45,7 +47,7 @@ export default function ConstraintsOnboardingScreen() {
             Tes moments sans tâches
           </Text>
           <Text tone="muted" size={15}>
-            Passerelle évite de proposer des tâches pendant ces créneaux. Écris les heures comme 21:00.
+            Passerelle évite de proposer des tâches pendant ces créneaux. Touche une heure pour la changer.
           </Text>
         </View>
 
@@ -55,10 +57,10 @@ export default function ConstraintsOnboardingScreen() {
           </Text>
           <View style={{ flexDirection: "row", gap: space.sm }}>
             <View style={{ flex: 1 }}>
-              <TextField label="Début" value={sleepStart} onChangeText={setSleepStart} placeholder="21:00" />
+              <TimeField label="Début" value={sleepStart} onChange={setSleepStart} />
             </View>
             <View style={{ flex: 1 }}>
-              <TextField label="Fin" value={sleepEnd} onChangeText={setSleepEnd} placeholder="07:00" />
+              <TimeField label="Fin" value={sleepEnd} onChange={setSleepEnd} />
             </View>
           </View>
 
@@ -67,10 +69,10 @@ export default function ConstraintsOnboardingScreen() {
           </Text>
           <View style={{ flexDirection: "row", gap: space.sm }}>
             <View style={{ flex: 1 }}>
-              <TextField label="Début" value={lunchStart} onChangeText={setLunchStart} placeholder="12:00" />
+              <TimeField label="Début" value={lunchStart} onChange={setLunchStart} />
             </View>
             <View style={{ flex: 1 }}>
-              <TextField label="Fin" value={lunchEnd} onChangeText={setLunchEnd} placeholder="13:30" />
+              <TimeField label="Fin" value={lunchEnd} onChange={setLunchEnd} />
             </View>
           </View>
 
@@ -79,10 +81,10 @@ export default function ConstraintsOnboardingScreen() {
           </Text>
           <View style={{ flexDirection: "row", gap: space.sm }}>
             <View style={{ flex: 1 }}>
-              <TextField label="Début" value={dndStart} onChangeText={setDndStart} placeholder="20:00" />
+              <TimeField label="Début" value={dndStart} onChange={setDndStart} />
             </View>
             <View style={{ flex: 1 }}>
-              <TextField label="Fin" value={dndEnd} onChangeText={setDndEnd} placeholder="08:00" />
+              <TimeField label="Fin" value={dndEnd} onChange={setDndEnd} />
             </View>
           </View>
         </View>

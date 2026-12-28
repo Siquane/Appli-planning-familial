@@ -37,6 +37,9 @@ function daysLabel(days: number): string {
 }
 
 const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+/** À midi : le jour reste le même une fois converti en heure universelle. */
+const atNoon = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12);
+
 const contactDate = (c: BirthdayContact) => `${c.birthday}T12:00:00`;
 /** Âge à son prochain anniversaire, quand on connaît l'année. */
 function nextAge(birthday: string): number {
@@ -221,7 +224,7 @@ export default function BirthdaysScreen() {
               )}
             </View>
             {!isChild && (
-              <DateField label="Date de naissance" value={member.birthday ? new Date(member.birthday) : null} onChange={(date) => updateMember.mutate({ id: member.id, data: { birthday: date.toISOString() } })} />
+              <DateField label="Date de naissance" value={member.birthday ? new Date(member.birthday) : null} onChange={(date) => updateMember.mutate({ id: member.id, data: { birthday: atNoon(date).toISOString() } })} />
             )}
             {!isChild && member.birthday ? giftsButton(member.id) : null}
             {!isChild && open === member.id ? <Gifts gifts={giftsOf(member.id)} owner={{ memberId: member.id }} /> : null}

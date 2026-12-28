@@ -48,7 +48,7 @@ export default function RecipeFormScreen() {
       setImportUrl("");
       useToastStore.getState().show("Recette importée : vérifie-la puis enregistre.");
     } catch (e) {
-      useToastStore.getState().show(e instanceof Error ? e.message : "Impossible de lire cette recette. Vérifie le lien, ou saisis-la à la main.");
+      useToastStore.getState().show(errorText(e, "lire cette recette"));
     } finally {
       setImporting(false);
     }

@@ -14,6 +14,7 @@ import { CalendarIcon, ChevronRightIcon, ClockIcon, SparkleIcon } from "../src/c
 import { workSummary } from "../src/lib/workHours";
 import { useCalendarStatus, useConstraints, useDisconnectCalendar, usePlan } from "../src/hooks/useApi";
 import { useAuthStore, useIsChildAccount } from "../src/state/authStore";
+import { errorText } from "../src/lib/errors";
 import { useToastStore } from "../src/state/toastStore";
 import { connectAppleCalendar, startOAuthConnect } from "../src/lib/calendarConnect";
 import { color, space } from "../src/theme/tokens";
@@ -70,7 +71,7 @@ export default function ProfileScreen() {
       setEditingName(false);
       useToastStore.getState().show("Nom enregistré.");
     } catch (e) {
-      useToastStore.getState().show(e instanceof Error ? e.message : "Impossible d'enregistrer le nom.");
+      useToastStore.getState().show(errorText(e, "enregistrer le nom"));
     } finally {
       setSavingName(false);
     }

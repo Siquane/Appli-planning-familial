@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Pressable } from "../../src/components/Touchable";
 import { View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
@@ -20,6 +20,9 @@ import { useToastStore } from "../../src/state/toastStore";
 import { color, space, gutter } from "../../src/theme/tokens";
 import type { Appetite, MemberDiet } from "../../src/api/types";
 import { errorText } from "../../src/lib/errors";
+import { memberAge } from "../../src/lib/stars";
+
+const ageFromBirthday = (age: number | null) => (age === null ? "" : age === 0 ? "Moins d'un an." : `${age} an${age > 1 ? "s" : ""}.`);
 
 // A family member's page: name, age and the « Repas » preferences that tailor
 // generated menus. Diets, allergies and foods to limit are health-related
@@ -44,10 +47,12 @@ export default function MemberScreen() {
   const [allergies, setAllergies] = useState("");
   const [foodsToLimit, setFoodsToLimit] = useState("");
 
-  // Fill the form once the member is loaded (and again if the server erased
-  // the sensitive fields after a consent withdrawal).
+  // Fill the form once the member is loaded. Only once: the list is refreshed
+  // in the background and must not wipe what is being typed.
+  const filledFor = useRef<string | null>(null);
   useEffect(() => {
-    if (!member) return;
+    if (!member || filledFor.current === member.id) return;
+    filledFor.current = member.id;
     setName(member.name);
     setAge(member.age != null ? String(member.age) : "");
     setFavoriteFoods(member.favoriteFoods);
@@ -59,6 +64,13 @@ export default function MemberScreen() {
     setAllergies(member.allergies);
     setFoodsToLimit(member.foodsToLimit);
   }, [member]);
+  // Consent withdrawn: the server erased these fields, so does the form.
+  useEffect(() => {
+    if (consentedAt !== null) return;
+    setDiets([]);
+    setAllergies("");
+    setFoodsToLimit("");
+  }, [consentedAt]);
 
   if (!member) {
     return (
@@ -79,7 +91,8 @@ export default function MemberScreen() {
         id: member!.id,
         data: {
           name: name.trim(),
-          age: ageValue,
+          // With a birthday, the age is worked out from it.
+          ...(member!.birthday ? {} : { age: ageValue }),
           favoriteFoods,
           dislikedFoods,
           appetite,
@@ -101,7 +114,13 @@ export default function MemberScreen() {
       <KeyboardScrollView contentContainerStyle={{ padding: gutter, gap: space.section }} showsVerticalScrollIndicator={false}>
         <Card style={{ gap: space.md }}>
           <TextField label="Prénom" value={name} onChangeText={setName} />
-          <TextField label="Âge (facultatif)" value={age} onChangeText={setAge} keyboardType="number-pad" placeholder="Ex. 8" />
+          {member.birthday ? (
+            <Text size={13} tone="muted">
+              {ageFromBirthday(memberAge(member))} D'après sa date de naissance, à changer dans « Anniversaires ».
+            </Text>
+          ) : (
+            <TextField label="Âge (facultatif)" value={age} onChangeText={setAge} keyboardType="number-pad" placeholder="Ex. 8" />
+          )}
           {ageInvalid ? (
             <Text size={13} tone="danger">
               L'âge doit être compris entre 0 et 120 ans.

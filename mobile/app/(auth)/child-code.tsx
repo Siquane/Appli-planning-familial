@@ -38,7 +38,7 @@ export default function ChildCodeScreen() {
           J'ai un code enfant
         </Text>
         <Text tone="muted" size={15}>
-          Demande à ton parent d'ouvrir Passerelle : Famille → ta fiche → « Créer mon accès ». Il te donne un code à 8 caractères, valable 24 h.
+          Demande à ton parent d'ouvrir Passerelle : Famille → ta fiche → « Créer l'accès ». Il te donne un code à 8 caractères, valable 24 h.
         </Text>
       </View>
 

@@ -85,7 +85,9 @@ export const offlineShopping = {
 };
 
 export const offlineMeals = {
-  set: (data: MealInput) => {
+  set: (input: MealInput) => {
+    // Always with its week: sent next Monday, « this week » would be another one.
+    const data = { ...input, week: input.week ?? weekKey() };
     const tempId = newTempId();
     return writeOrQueue<{ meal: Meal }>({
       entity: "meals",
@@ -95,7 +97,7 @@ export const offlineMeals = {
       tempId,
       send: () => mealsApi.set(data),
       queuedResult: () => ({ meal: setMealIn([], tempId, data)[0] }),
-      applyToCache: () => qc.setQueryData<Meal[]>(["meals", data.week ?? weekKey()], (list) => setMealIn(list ?? [], tempId, data)),
+      applyToCache: () => qc.setQueryData<Meal[]>(["meals", data.week], (list) => setMealIn(list ?? [], tempId, data)),
     });
   },
   remove: (id: string) =>

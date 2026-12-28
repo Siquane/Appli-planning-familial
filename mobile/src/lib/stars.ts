@@ -4,8 +4,8 @@ import type { Member } from "../api/types";
 export const CHILD_MAX_AGE = 14;
 
 export function memberAge(member: Pick<Member, "age" | "birthday">, now: Date = new Date()): number | null {
-  if (member.age != null) return member.age;
-  if (!member.birthday) return null;
+  // Comme le serveur : la date de naissance d'abord (elle suit les années), l'âge tapé sinon.
+  if (!member.birthday) return member.age ?? null;
   const b = new Date(member.birthday);
   let age = now.getFullYear() - b.getFullYear();
   if (now.getMonth() < b.getMonth() || (now.getMonth() === b.getMonth() && now.getDate() < b.getDate())) age -= 1;

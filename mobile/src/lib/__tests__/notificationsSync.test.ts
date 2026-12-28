@@ -142,3 +142,23 @@ describe("taskReminders (several per task)", () => {
     expect(ids).toEqual(["rem:a:m30", "rem:a:morning"]);
   });
 });
+
+describe("one sync at a time", () => {
+  it("lets a sync finish before the next one starts, so the last task list wins", async () => {
+    const steps: string[] = [];
+    N.getAllScheduledNotificationsAsync.mockImplementation(async () => {
+      steps.push("read");
+      await new Promise((r) => setTimeout(r, 5));
+      return [];
+    });
+    N.scheduleNotificationAsync.mockImplementation(async (n) => {
+      steps.push(String(n.content.body));
+      return "id";
+    });
+    await Promise.all([
+      syncEveningDigest([task({ title: "Piano", weekday: 1 })], true),
+      syncEveningDigest([task({ title: "Judo", weekday: 1 })], true),
+    ]);
+    expect(steps).toEqual(["read", "1 tâche : 08:00 Piano.", "read", "1 tâche : 08:00 Judo."]);
+  });
+});

@@ -70,7 +70,7 @@ export function parseHeirs(details: unknown): HeirChoice[] {
 }
 
 /** What an existing account holds, as the server counts it before joining a family. */
-export type ContentCounts = Partial<Record<"members" | "tasks" | "recipes" | "meals" | "documents" | "expenses" | "shopping" | "savings" | "recurring" | "categories", number>>;
+export type ContentCounts = Partial<Record<"members" | "tasks" | "recipes" | "meals" | "documents" | "expenses" | "shopping" | "savings" | "recurring" | "categories" | "notes" | "splits" | "birthdays", number>>;
 
 const COUNT_LABELS: [keyof ContentCounts, string, string][] = [
   ["members", "membre", "membres"],
@@ -83,6 +83,9 @@ const COUNT_LABELS: [keyof ContentCounts, string, string][] = [
   ["savings", "objectif d'épargne", "objectifs d'épargne"],
   ["documents", "document", "documents"],
   ["categories", "catégorie", "catégories"],
+  ["notes", "note", "notes"],
+  ["splits", "compte partagé", "comptes partagés"],
+  ["birthdays", "anniversaire", "anniversaires"],
 ];
 
 /** « 3 tâches, 1 dépense et 2 documents », or null when there is nothing. */

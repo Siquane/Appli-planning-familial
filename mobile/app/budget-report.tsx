@@ -15,6 +15,7 @@ import { budgetOfferLabel, hasBudgetPack } from "../src/lib/premium";
 import { Chip } from "../src/components/Chip";
 import { Button } from "../src/components/Button";
 import { EXPORT_PERIODS, exportExpenses, type ExportFormat, type ExportPeriod } from "../src/lib/exportExpenses";
+import { errorText } from "../src/lib/errors";
 import { useToastStore } from "../src/state/toastStore";
 import { color, radius, space, gutter } from "../src/theme/tokens";
 
@@ -195,7 +196,7 @@ function ExportSection() {
     try {
       await exportExpenses(period, format);
     } catch (e) {
-      useToastStore.getState().show(e instanceof Error ? e.message : "L'export a échoué. Vérifie ta connexion et réessaie.");
+      useToastStore.getState().show(errorText(e, "exporter"));
     } finally {
       setBusy(null);
     }

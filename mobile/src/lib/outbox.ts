@@ -1,11 +1,11 @@
 import { useChildSpaceStore } from "../state/childSpaceStore";
 import { AppState } from "react-native";
-import { api, ApiError, API_URL, setBeforeRead } from "../api/client";
+import { ApiError, API_URL, isServerAway, sendQueued, setBeforeRead } from "../api/client";
 import { queryClient } from "./queryClient";
 import { useNetworkStore } from "../state/networkStore";
 import { useOutboxStore } from "../state/outboxStore";
 import { useToastStore } from "../state/toastStore";
-import { createdId, newTempId, remapTempId, type OutboxEntity, type OutboxItem } from "./outboxQueue";
+import { createdId, isTempId, newTempId, remapTempId, type OutboxEntity, type OutboxItem } from "./outboxQueue";
 
 // Working without a connection.
 //
@@ -43,13 +43,14 @@ export async function writeOrQueue<T>(w: Write<T>): Promise<T> {
   // « Espace de Jules » : une file d'attente rejouée plus tard perdrait l'espace
   // visé (elle irait dans son propre budget). On envoie tout de suite, ou rien.
   if (useChildSpaceStore.getState().memberId) return w.send();
-  const store = useOutboxStore.getState();
+  await useOutboxStore.getState().hydrate();
   const queue = () => {
-    store.enqueue({ id: newTempId(), method: w.method, path: w.path, body: w.body, entity: w.entity, tempId: w.tempId, foldable: w.foldable, at: Date.now() });
+    useOutboxStore.getState().enqueue(withRealIds({ id: newTempId(), method: w.method, path: w.path, body: w.body, entity: w.entity, tempId: w.tempId, foldable: w.foldable, at: Date.now() }));
     w.applyToCache();
     return w.queuedResult();
   };
-  if (store.items.length > 0) {
+  // Still shown under its temporary id: go through the line, which knows the real one.
+  if (useOutboxStore.getState().items.length > 0 || isTempId(w.path)) {
     const result = queue();
     void flushOutbox();
     return result;
@@ -57,16 +58,19 @@ export async function writeOrQueue<T>(w: Write<T>): Promise<T> {
   try {
     return await w.send();
   } catch (e) {
-    if (e instanceof ApiError && e.status === 0) return queue();
+    if (isServerAway(e)) return queue();
     throw e;
   }
 }
 
-const send = (item: OutboxItem) => {
-  if (item.method === "POST") return api.post<unknown>(item.path, item.body);
-  if (item.method === "PATCH") return api.patch<unknown>(item.path, item.body);
-  return api.delete<unknown>(item.path, item.body);
-};
+/** Real ids of the things created since the app started, by temporary id: a screen may still show the temporary one. */
+const realIds = new Map<string, string>();
+
+function withRealIds(item: OutboxItem): OutboxItem {
+  let out = item;
+  for (const [temp, real] of realIds) [out] = remapTempId([out], temp, real);
+  return out;
+}
 
 /** The server turned this change down (it was already deleted, or no longer valid): no use sending it again. */
 const isRefused = (e: unknown) => e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 401 && e.status !== 429;
@@ -84,24 +88,30 @@ async function run() {
   const touched = new Set<OutboxEntity>();
   let refused = 0;
   for (;;) {
-    const [item, ...rest] = useOutboxStore.getState().items;
+    const [item] = useOutboxStore.getState().items;
     if (!item) break;
+    useOutboxStore.getState().setSending(item.id);
     try {
-      const result = await send(item);
-      const real = item.tempId ? createdId(result) : null;
-      useOutboxStore.getState().setItems(item.tempId && real ? remapTempId(rest, item.tempId, real) : rest);
+      const result = await sendQueued(item.method, item.path, item.body);
+      const temp = item.tempId;
+      const real = temp ? createdId(result) : null;
+      if (temp && real) realIds.set(temp, real);
+      useOutboxStore.getState().settle(item.id, (rest) => (temp && real ? remapTempId(rest, temp, real) : rest));
       touched.add(item.entity);
     } catch (e) {
       if (isRefused(e)) {
-        useOutboxStore.getState().setItems(rest);
+        useOutboxStore.getState().settle(item.id);
         touched.add(item.entity);
         refused += 1;
         continue;
       }
       break; // Still offline, or the server is struggling: keep the line and try again later.
+    } finally {
+      useOutboxStore.getState().setSending(null);
     }
   }
-  for (const entity of touched) await queryClient.invalidateQueries({ queryKey: QUERY_KEYS[entity] });
+  // Not awaited: these reads wait for the line to be sent (setBeforeRead), so waiting for them here could hang.
+  for (const entity of touched) void queryClient.invalidateQueries({ queryKey: QUERY_KEYS[entity] });
   if (refused > 0) {
     useToastStore.getState().show(refused === 1 ? "Un changement fait hors connexion n'a pas pu être appliqué (déjà modifié ou supprimé ailleurs)." : `${refused} changements faits hors connexion n'ont pas pu être appliqués (déjà modifiés ou supprimés ailleurs).`);
   }
@@ -112,7 +122,9 @@ export async function checkConnection(): Promise<void> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 6_000);
   try {
-    await fetch(`${API_URL}/health`, { signal: controller.signal });
+    const res = await fetch(`${API_URL}/health`, { signal: controller.signal });
+    // 502, 503: the host answers for a server that is still waking up.
+    if (!res.ok) throw new Error("asleep");
     useNetworkStore.getState().setOnline(true);
     await flushOutbox();
   } catch {
