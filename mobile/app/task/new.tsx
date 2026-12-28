@@ -21,15 +21,14 @@ import { TopBar } from "../../src/components/TopBar";
 import { useAutoSlotTask, useCreateTask, useDeleteTask, useMembers, useTasks, useUpdateTask } from "../../src/hooks/useApi";
 import { useToastStore } from "../../src/state/toastStore";
 import { color, space, gutter } from "../../src/theme/tokens";
-import { WEEKDAYS_SHORT } from "../../src/lib/weekdays";
-import { parseDuration, splitDuration } from "../../src/lib/duration";
+import { formatDuration, WEEKDAYS_SHORT } from "../../src/lib/weekdays";
+import { DURATIONS, parseDuration, splitDuration } from "../../src/lib/duration";
 import type { Category, HolidayMode, Priority, Task, Weekday } from "../../src/api/types";
 import { errorText } from "../../src/lib/errors";
 import { goBack, useBackFallback } from "../../src/lib/navigation";
 import { AppointmentForm } from "../../src/screens/AppointmentForm";
 
 const CATEGORIES: Category[] = ["École", "Travail", "Maison", "Santé", "Loisirs", "Sport"];
-const DURATIONS = [15, 30, 45, 60, 90, 120];
 const PRIORITIES: { key: Priority; label: string }[] = [
   { key: "low", label: "Basse" },
   { key: "medium", label: "Moyenne" },
@@ -60,7 +59,7 @@ export default function TaskFormScreen() {
   const [perDayTimes, setPerDayTimes] = useState(false);
   const [dayTimes, setDayTimes] = useState<DayTimes>({});
   const [duration, setDuration] = useState(prefillDuration ? Number(prefillDuration) : 30);
-  // « Autre » : durée libre en heures + minutes.
+  // « Personnaliser » : durée libre en heures + minutes.
   const [customDuration, setCustomDuration] = useState(prefillDuration ? !DURATIONS.includes(Number(prefillDuration)) : false);
   const [customFields, setCustomFields] = useState(() => splitDuration(prefillDuration ? Number(prefillDuration) : 30));
 
@@ -292,7 +291,7 @@ export default function TaskFormScreen() {
             {DURATIONS.map((d) => (
               <Chip
                 key={d}
-                label={d < 60 ? `${d} min` : d % 60 ? `${Math.floor(d / 60)}h${d % 60}` : `${d / 60}h`}
+                label={formatDuration(d)}
                 selected={!customDuration && duration === d}
                 onPress={() => applyDuration(d)}
                 size="sm"
@@ -300,7 +299,7 @@ export default function TaskFormScreen() {
               />
             ))}
             <Chip
-              label="Autre"
+              label="Personnaliser"
               selected={customDuration}
               onPress={() => {
                 setCustomDuration(true);

@@ -36,7 +36,7 @@ export function untilLabel(time: string, now: string): string {
 }
 
 /** Prochaine tâche à cocher, pas encore faite, à partir de maintenant. */
-export function nextTask<T extends Pick<Task, "id" | "time" | "category">>(tasks: T[], doneIds: Set<string>, now: string): T | null {
+export function nextTask<T extends Pick<Task, "id" | "time" | "category" | "span">>(tasks: T[], doneIds: Set<string>, now: string): T | null {
   return tasks.find((t) => isCheckable(t) && !doneIds.has(t.id) && t.time >= now) ?? null;
 }
 
@@ -47,13 +47,13 @@ export function nowLineIndex(tasks: Pick<Task, "time">[], now: string): number {
 }
 
 /** Tâches à cocher d'un membre ce jour-là, et combien sont faites. */
-export function memberProgress(tasks: Pick<Task, "id" | "category" | "memberIds">[], memberId: string, doneIds: Set<string>): { done: number; total: number } {
+export function memberProgress(tasks: Pick<Task, "id" | "category" | "memberIds" | "span">[], memberId: string, doneIds: Set<string>): { done: number; total: number } {
   const mine = tasks.filter((t) => isCheckable(t) && t.memberIds.includes(memberId));
   return { done: mine.filter((t) => doneIds.has(t.id)).length, total: mine.length };
 }
 
 /** Étoiles encore à gagner : tâches à cocher pas encore faites. */
-export function starsToWin(tasks: Pick<Task, "id" | "category" | "stars">[], doneIds: Set<string>): number {
+export function starsToWin(tasks: Pick<Task, "id" | "category" | "stars" | "span">[], doneIds: Set<string>): number {
   return tasks.filter((t) => isCheckable(t) && !doneIds.has(t.id)).reduce((sum, t) => sum + (t.stars || 0), 0);
 }
 

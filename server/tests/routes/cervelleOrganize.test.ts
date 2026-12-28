@@ -200,6 +200,20 @@ describe("Cervelle — agenda", () => {
     const again = await request(app).get(`${url}/agenda`).set(auth);
     expect(again.body.events.find((e: { title: string }) => e.title === "Piscine")).toMatchObject({ kind: "activite", category: "Loisirs" });
 
+    // A stay over several days takes one slot per day, and leaves none behind when it gets shorter.
+    const stay = await request(app).post("/tasks").set(auth).send({ title: "Séjour", category: "Loisirs", weekday: 0, time: "09:00", duration: 2 * 1440 + 540, appointmentDate: "2099-03-02", memberIds: [memberId] });
+    expect((await request(app).post(`${url}/agenda/sync`).set(auth)).body).toEqual({ pushed: 2, pulled: 4, removed: 0 });
+    const slots = await prisma.studyEvent.findMany({ where: { learnerId, title: "Séjour" }, orderBy: { day: "asc" } });
+    expect(slots.map((e) => [e.day, e.start, e.end])).toEqual([
+      ["2099-03-02", "09:00", "23:59"],
+      ["2099-03-03", "00:00", "23:59"],
+      ["2099-03-04", "00:00", "18:00"],
+    ]);
+    await request(app).patch(`/tasks/${stay.body.task.id}`).set(auth).send({ duration: 60 });
+    expect((await request(app).post(`${url}/agenda/sync`).set(auth)).body).toEqual({ pushed: 2, pulled: 2, removed: 2 });
+    await prisma.task.delete({ where: { id: stay.body.task.id } });
+    expect((await request(app).post(`${url}/agenda/sync`).set(auth)).body.removed).toBe(1);
+
     // Again: nothing duplicated. Then the task goes away in Passerelle.
     expect((await request(app).post(`${url}/agenda/sync`).set(auth)).body).toEqual({ pushed: 2, pulled: 1, removed: 0 });
     await prisma.task.delete({ where: { id: task.body.task.id } });

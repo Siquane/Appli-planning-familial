@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { splitDays } from "../lib/multiDay";
 import type { NextFunction, Request, Response, Router } from "express";
 import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import { z } from "zod";
@@ -526,11 +527,10 @@ export function mountOrganize(router: Router, d: OrganizeDeps) {
     if (direction !== "to_passerelle") {
       const tasks = await prisma.task.findMany({ where: { userId: familyId, members: { some: { memberId } } } });
       const imported = events.filter((e) => e.source === "passerelle");
-      const byTask = new Map(imported.map((e) => [e.passerelleTaskId, e]));
-      const live = new Set<string>();
-      for (const t of tasks) {
+      // Un rendez-vous sur plusieurs jours donne un créneau par jour.
+      const left = [...imported];
+      for (const t of tasks.flatMap((x) => splitDays(x))) {
         if (ownTaskIds.has(t.id) || !HHMM.test(t.time)) continue;
-        live.add(t.id);
         const data = {
           title: t.title.slice(0, 60),
           kind: kindOfCategory(t.category),
@@ -541,12 +541,13 @@ export function mountOrganize(router: Router, d: OrganizeDeps) {
           start: t.time,
           end: hhmm(Math.min(minutesOf(t.time) + t.duration, 23 * 60 + 59)),
         };
-        const had = byTask.get(t.id);
+        const at = left.findIndex((e) => e.passerelleTaskId === t.id);
+        const had = at >= 0 ? left.splice(at, 1)[0] : null;
         if (had) await prisma.studyEvent.update({ where: { id: had.id }, data });
         else await prisma.studyEvent.create({ data: { ...data, learnerId: learner.id, source: "passerelle", passerelleTaskId: t.id, createdBy: "parent" } });
         pulled++;
       }
-      const gone = imported.filter((e) => !e.passerelleTaskId || !live.has(e.passerelleTaskId)).map((e) => e.id);
+      const gone = left.map((e) => e.id);
       if (gone.length) removed = (await prisma.studyEvent.deleteMany({ where: { id: { in: gone } } })).count;
     }
     res.json({ pushed, pulled, removed });

@@ -5,7 +5,7 @@ import { Platform } from "react-native";
 import { useToastStore } from "../state/toastStore";
 import type { Member, PocketMoneyRule, Task, Weekday } from "../api/types";
 import { whoLabel } from "../widgets/snapshot";
-import { dayKey, parseDay } from "./appointments";
+import { dayKey, parseDay, spanLabel, splitDays } from "./appointments";
 import { datedReminderMoment, reminderContent, taskReminders, weeklyReminderMoment } from "./taskReminders";
 import { formatEuros } from "./money";
 import { de } from "./elision";
@@ -397,12 +397,14 @@ export function appointmentNotifications(tasks: Task[], members: Member[], morni
       const at = parseDay(day);
       at.setHours(h, m, 0, 0);
       if (at <= now) continue;
-      const lines = upcoming
+      // Un rendez-vous commencé les jours d'avant est rappelé dans la liste, sans créer de résumé à lui seul.
+      const lines = tasks
+        .flatMap((t) => splitDays(t))
         .filter((t) => t.appointmentDate === day && t.inDigest !== false)
         .sort((a, b) => a.time.localeCompare(b.time))
         .map((t) => {
           const who = whoLabel(t.memberIds ?? [], members);
-          return `${t.time} ${t.title}${t.location?.trim() ? ` · ${t.location.trim()}` : ""}${who ? ` · ${who}` : ""}`;
+          return `${t.span?.index ? "" : `${t.time} `}${t.title}${t.span ? ` (${spanLabel(t.span)})` : ""}${t.location?.trim() ? ` · ${t.location.trim()}` : ""}${who ? ` · ${who}` : ""}`;
         });
       planned.push({ identifier: `${APPOINTMENT_DAY_ID_PREFIX}${day}`, date: at, title: lines.length > 1 ? `${lines.length} rendez-vous aujourd'hui` : "Rendez-vous aujourd'hui", body: lines.join("\n") });
     }

@@ -9,8 +9,9 @@ import { BriefcaseIcon, PinIcon, RecurringIcon, SchoolBagIcon, StarIcon } from "
 import { DoneCheck } from "./Playful";
 import { color, space } from "../theme/tokens";
 import { categoryColor, formatDuration } from "../lib/weekdays";
-import { isCheckable } from "../lib/planningFilter";
+import { isCheckable, NOT_CHECKABLE } from "../lib/planningFilter";
 import { endTime } from "../lib/planningView";
+import { spanLabel, spanTimes } from "../lib/appointments";
 import type { Member, Task } from "../api/types";
 
 // Une tâche : l'heure dans une colonne à gauche, le titre et les personnes,
@@ -47,14 +48,16 @@ export function TaskCard({
   // proposée comme action (« Marquer comme faite ») plutôt que cachée dedans.
   const checkable = isCheckable(task);
   const canToggle = !!onToggleDone && checkable;
-  const block = !!onToggleDone && !checkable;
+  const block = !!onToggleDone && NOT_CHECKABLE.includes(task.category);
+  // Rendez-vous sur plusieurs jours : début, « Jour 2 sur 3 » ou fin à la place de l'heure.
+  const times = task.span ? spanTimes({ ...task, span: task.span }) : null;
   const tint = categoryColor(task.category);
   const toggleLabel = done ? "Décocher" : "Marquer comme faite";
   const stars = showStars && checkable && task.stars > 0;
   return (
     <Pressable
       onPress={() => router.push(`/task/${task.id}`)}
-      accessibilityLabel={`${task.title}, ${task.time}, ${task.category}${done ? ", faite" : ""}${soon ? `, ${soon}` : ""}`}
+      accessibilityLabel={`${task.title}, ${task.span && times ? `${spanLabel(task.span)}${times.sub.startsWith("sur") ? "" : `, ${times.sub} à ${times.main}`}` : task.time}, ${task.category}${done ? ", faite" : ""}${soon ? `, ${soon}` : ""}`}
       accessibilityHint="Ouvre la tâche"
       accessibilityActions={canToggle ? [{ name: "activate" }, { name: "toggleDone", label: toggleLabel }] : undefined}
       onAccessibilityAction={(e) => {
@@ -90,10 +93,10 @@ export function TaskCard({
       >
         <View style={{ width: 52, gap: 2 }}>
           <Text mono size={13} weight="medium" style={soon ? { color: color.accent } : undefined}>
-            {task.time}
+            {times?.main ?? task.time}
           </Text>
           <Text size={11} tone="faint" mono numberOfLines={1}>
-            {block ? `→ ${endTime(task.time, task.duration)}` : formatDuration(task.duration)}
+            {times ? times.sub : block ? `→ ${endTime(task.time, task.duration)}` : formatDuration(task.duration)}
           </Text>
         </View>
 
@@ -172,7 +175,7 @@ export function TaskCard({
         {onToggleDone &&
           (checkable ? (
             <DoneCheck done={!!done} tint={soon ? color.accent : tint} label={task.title} onToggle={onToggleDone} />
-          ) : (
+          ) : block ? (
             <View
               style={{
                 width: 24,
@@ -184,7 +187,7 @@ export function TaskCard({
             >
               {task.category === "École" ? <SchoolBagIcon size={20} color={tint} /> : <BriefcaseIcon size={20} color={tint} />}
             </View>
-          ))}
+          ) : null)}
       </Card>
     </Pressable>
   );

@@ -19,11 +19,13 @@ interface Props {
   placeholder?: string;
   /** Dates à venir permises (rendez-vous, échéance). Par défaut : jusqu'à aujourd'hui (naissance, dépense). */
   future?: boolean;
+  /** Pas de date avant celle-ci (date de fin). */
+  min?: Date;
 }
 
 // Same pattern as TimeField: Android's native dialog dismisses itself,
 // iOS's spinner is wrapped in a bottom-sheet modal with an explicit confirm.
-export function DateField({ label, value, onChange, placeholder = "Choisir une date", future = false }: Props) {
+export function DateField({ label, value, onChange, placeholder = "Choisir une date", future = false, min }: Props) {
   const maximumDate = future ? undefined : new Date();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(() => value ?? new Date());
@@ -72,7 +74,7 @@ export function DateField({ label, value, onChange, placeholder = "Choisir une d
       </Pressable>
 
       {open && Platform.OS === "android" && (
-        <DateTimePicker value={draft} mode="date" display="calendar" maximumDate={maximumDate} onChange={handleChange} />
+        <DateTimePicker value={draft} mode="date" display="calendar" minimumDate={min} maximumDate={maximumDate} onChange={handleChange} />
       )}
 
       {Platform.OS === "ios" && (
@@ -83,7 +85,7 @@ export function DateField({ label, value, onChange, placeholder = "Choisir une d
               style={{ backgroundColor: color.surface, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, padding: space.md }}
               onPress={(e) => e.stopPropagation()}
             >
-              <DateTimePicker value={draft} mode="date" display="spinner" maximumDate={maximumDate} onChange={handleChange} textColor={color.text} />
+              <DateTimePicker value={draft} mode="date" display="spinner" minimumDate={min} maximumDate={maximumDate} onChange={handleChange} textColor={color.text} />
               <Button label="Valider" variant="primary" block onPress={confirmIOS} style={{ marginTop: space.sm }} />
             </Pressable>
           </Pressable>

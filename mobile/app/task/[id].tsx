@@ -7,7 +7,7 @@ import { Tag } from "../../src/components/Tag";
 import { TopBar } from "../../src/components/TopBar";
 import { Avatar } from "../../src/components/Avatar";
 import { CalendarIcon, ClockIcon, DeadlineIcon, PinIcon, StarIcon } from "../../src/components/icons";
-import { shortDate, weekTitle } from "../../src/lib/appointments";
+import { appointmentDayLabel, appointmentEnd, lastDay, shortDate, weekTitle } from "../../src/lib/appointments";
 import { Button } from "../../src/components/Button";
 import { isChild, starsLabel, weekKey } from "../../src/lib/stars";
 import { errorText } from "../../src/lib/errors";
@@ -51,6 +51,9 @@ export default function TaskDetailScreen() {
   // Un enfant ne modifie que les tâches où il est indiqué (le serveur le vérifie aussi).
   const canEdit = !viewerIsChild || (!!user?.childMemberId && task.memberIds.includes(user.childMemberId));
   const assigned = task.memberIds.map((mid) => members.find((m) => m.id === mid)).filter((m): m is NonNullable<typeof m> => !!m);
+
+  // Rendez-vous sur plusieurs jours : début et fin à la place de la durée.
+  const end = task.appointmentDate && lastDay(task) !== task.appointmentDate ? appointmentEnd(task.appointmentDate, task.time, task.duration) : null;
 
   const siblings = seriesOf(tasks, task);
   const schedule: DayTimes = {};
@@ -120,7 +123,7 @@ export default function TaskDetailScreen() {
               Tous les jours de cette tâche : {describeSchedule(schedule)}
             </Text>
           )}
-          <Row icon={<ClockIcon size={16} color={color.neutral400} />} label={`${task.time} · ${formatDuration(task.duration)}`} />
+          <Row icon={<ClockIcon size={16} color={color.neutral400} />} label={end ? `De ${task.time} jusqu'au ${appointmentDayLabel(end.day)} à ${end.time}` : `${task.time} · ${formatDuration(task.duration)}`} />
           {special.map((w) => (
             <Text key={w.week} size={13} tone="accent">
               {weekTitle(w.week)} : {changesSummary(w.changes)}
