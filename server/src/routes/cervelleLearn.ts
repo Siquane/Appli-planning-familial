@@ -5,6 +5,7 @@ import type { NextFunction, Request, Response, Router } from "express";
 import { z } from "zod";
 import { prisma } from "../db";
 import { addDays, beforeParisDay, mondayOf, parisDay } from "../lib/cervelle/days";
+import { displayedMastery } from "../lib/cervelle/mastery";
 import { cleanWords, DICTATION_STARS, MAX_WORDS, missedWords, tokens, wordsToReview, type DictationSentence } from "../lib/cervelle/dictation";
 import { isRight, LEVELS, levelForGrade, makeRun, MAX_LEVEL, MENTAL_STARS, nextLevel, LEVEL_UP_RUNS, LEVEL_UP_SCORE, RUN_SIZE } from "../lib/cervelle/mental";
 import type { Level } from "../lib/cervelle/icons";
@@ -211,8 +212,8 @@ export function mountLearn(router: Router, d: Deps) {
     if (!learner) return;
     const revision = await prisma.revision.findFirst({ where: { id: String(req.params.revisionId), learnerId: learner.id, status: "ready" } });
     if (!revision) return res.status(404).json({ error: "Cette révision n'existe plus. Elle a peut-être été supprimée." });
-    const leaves = await prisma.notion.findMany({ where: { revisionId: revision.id, children: { none: {} } }, select: { id: true, title: true, mastery: true } });
-    const mastery = Object.fromEntries(leaves.map((n) => [n.id, n.mastery]));
+    const leaves = await prisma.notion.findMany({ where: { revisionId: revision.id, children: { none: {} } }, select: { id: true, title: true, mastery: true, nextReviewAt: true } });
+    const mastery = Object.fromEntries(leaves.map((n) => [n.id, displayedMastery(n)]));
     if (revision.mindMap) return res.json({ map: revision.mindMap, mastery });
     if (!leaves.length) return res.status(400).json({ error: "Cette leçon n'a pas encore de notions." });
     if (!d.aiConfigured(res)) return;

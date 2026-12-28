@@ -16,6 +16,7 @@ export const DUEL_QUESTIONS = 10;
 export const DUEL_FINISH_COINS = 10;
 export const DUEL_PROGRESS_COINS = 10;
 const DUEL_DAYS = 7;
+const DUEL_OVER = "Ce défi est terminé : le temps est passé, ou le cours a changé. Lance un nouveau défi !";
 
 const answersSchema = z.object({ answers: z.array(z.object({ questionId: z.string().min(1).max(40), answer: z.string().max(10) })).max(DUEL_QUESTIONS) });
 
@@ -135,8 +136,14 @@ export function mountDuels(router: Router, d: { loadLearner: (req: Request, res:
     const duel = await prisma.quizDuel.findFirst({ where: { id: String(req.params.duelId), OR: [{ fromId: learner.id }, { toId: learner.id }] } });
     if (!duel) return res.status(404).json({ error: "Ce défi n'existe plus." });
     const played = (duel.fromId === learner.id ? duel.fromScore : duel.toScore) !== null;
-    if (played || duel.status !== "open") return res.status(409).json({ error: "Tu as déjà joué ce défi." });
+    if (played) return res.status(409).json({ error: "Tu as déjà joué ce défi." });
+    if (duel.status !== "open") return res.status(410).json({ error: DUEL_OVER });
     const qs = await prisma.question.findMany({ where: { id: { in: duel.questionIds } }, select: { id: true, type: true, prompt: true, choices: true } });
+    if (!qs.length) {
+      // The course was deleted or prepared again: nobody can play this duel any more.
+      await prisma.quizDuel.updateMany({ where: { id: duel.id, status: "open" }, data: { status: "expired", endedAt: new Date() } });
+      return res.status(410).json({ error: DUEL_OVER });
+    }
     const byId = new Map(qs.map((q) => [q.id, q]));
     res.json({ id: duel.id, title: duel.revisionTitle, questions: duel.questionIds.map((id) => byId.get(id)).filter(Boolean) });
   });
@@ -151,6 +158,7 @@ export function mountDuels(router: Router, d: { loadLearner: (req: Request, res:
     if (!duel) return res.status(404).json({ error: "Ce défi est déjà terminé." });
     const mine = duel.fromId === learner.id;
     const qs = await prisma.question.findMany({ where: { id: { in: duel.questionIds } }, select: { id: true, answer: true } });
+    if (!qs.length) return res.status(410).json({ error: DUEL_OVER });
     const expected = new Map(qs.map((q) => [q.id, q.answer.trim().toLowerCase()]));
     const given = new Map(parsed.data.answers.map((a) => [a.questionId, a.answer.trim().toLowerCase()]));
     const score = duel.questionIds.filter((id) => expected.has(id) && given.get(id) === expected.get(id)).length;

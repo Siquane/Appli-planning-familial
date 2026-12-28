@@ -3,10 +3,12 @@ import { Router } from "express";
 import type { NextFunction, Request, Response } from "express";
 import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import { z } from "zod";
-import type { Learner, Notion, Prisma, Question, Revision } from "@prisma/client";
+import { Prisma } from "@prisma/client";
+import type { Learner, Notion, Question, Revision } from "@prisma/client";
 import { prisma } from "../db";
 import { isMealAiConfigured } from "../env";
 import { verifyAccessToken } from "../lib/jwt";
+import { patchSchema, realDay } from "../lib/validation";
 import { resolveSpace } from "../lib/family";
 import { getStorage, removeObjects } from "../lib/storage";
 import { addDays, beforeParisDay, mondayOf, parisDay, weekdayOf } from "../lib/cervelle/days";
@@ -123,6 +125,8 @@ async function cervelleAuth(req: Request, res: Response, next: NextFunction) {
   }
   const space = await resolveSpace(accountId);
   if (!space) return res.status(401).json({ error: "Ta connexion a expiré. Reconnecte-toi pour continuer." });
+  // Un compte enfant de Passerelle n'est pas un parent : dans Cervelle, un enfant entre avec son code.
+  if (space.role === "child") return res.status(403).json({ error: "C'est réservé aux parents. Pour réviser, ouvre Cervelle avec le code donné par tes parents.", code: "child_forbidden" });
   req.cervelle = { kind: "parent", familyId: space.familyId, accountId };
   next();
 }
@@ -347,7 +351,7 @@ cervelleRouter.post("/learners", parentOnly, async (req, res) => {
 cervelleRouter.patch("/learners/:learnerId", parentOnly, async (req, res) => {
   const learner = await loadLearner(req, res);
   if (!learner) return;
-  const parsed = learnerSchema.partial().safeParse(req.body);
+  const parsed = patchSchema(learnerSchema).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message });
   const d = parsed.data;
   if (d.memberId && !(await prisma.familyMember.findFirst({ where: { id: d.memberId, userId: learner.userId } }))) {
@@ -455,7 +459,14 @@ function leaves(notions: Notion[]): Notion[] {
 
 async function failStale(revision: Revision): Promise<Revision> {
   if (revision.status === "processing" && Date.now() - revision.updatedAt.getTime() > PROCESSING_TIMEOUT_MS) {
-    return prisma.revision.update({ where: { id: revision.id }, data: { status: "failed", error: "La préparation a été interrompue. Relance-la." } });
+    // Interrupted while adding pages: the fiches made before are still there.
+    const hadSheets = Array.isArray(revision.sheets) && revision.sheets.length > 0;
+    return prisma.revision.update({
+      where: { id: revision.id },
+      data: hadSheets
+        ? { status: "ready", error: "Les nouvelles pages n'ont pas pu être ajoutées : la préparation a été interrompue. Ajoute-les à nouveau." }
+        : { status: "failed", error: "La préparation a été interrompue. Relance-la." },
+    });
   }
   return revision;
 }
@@ -591,7 +602,7 @@ const createRevisionSchema = z.object({
   files: z.array(fileSchema).min(1, "Ajoute au moins une photo du cours").max(MAX_FILES, `${MAX_FILES} photos au plus`),
   title: z.string().trim().max(120).default(""),
   subject: z.string().trim().max(60).default(""),
-  examDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  examDate: realDay.nullable().optional(),
 });
 
 /** Decodes and checks the uploaded files (real images or PDF, sizes). */
@@ -628,7 +639,10 @@ async function storeFiles(prefix: string, files: ai.CourseFile[], start = 0): Pr
     }
   } catch (e) {
     // Keeping the photos is a nice-to-have: the revision is prepared anyway.
+    // All or nothing: half the pages would later be taken for the whole course.
     console.error("Cervelle: photos not stored", e);
+    await removeObjects(keys).catch(() => {});
+    return [];
   }
   return keys;
 }
@@ -669,7 +683,7 @@ export async function processRevision(
     const programme = school ? programmeForPrompt(learner.grade) : null;
     const out = await ai.generateRevision({ files, level: learner.level as Level, grade: learner.grade, hint, programme });
     await saveGenerated(revisionId, out, hint, { school, grade: learner.grade });
-    if (update) await prisma.revision.update({ where: { id: revisionId }, data: { photoKeys: [...update.photoKeys, ...update.newKeys] } });
+    if (update) await prisma.revision.update({ where: { id: revisionId }, data: { photoKeys: [...update.photoKeys, ...update.newKeys], photoCount: files.length } });
     await notifyRevisionReady(revisionId);
   } catch (e) {
     const message = e instanceof ai.CervelleAiError ? e.message : "La préparation a échoué. Réessaie.";
@@ -685,6 +699,17 @@ export async function processRevision(
 
 const sameTitle = (t: string) => t.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 
+/**
+ * The questions of this revision are about to go: quizzes waiting for a parent
+ * are dropped and open duels are closed, since nobody could answer them any more.
+ */
+async function retireQuestions(tx: Prisma.TransactionClient, revisionId: string) {
+  const ids = (await tx.question.findMany({ where: { revisionId }, select: { id: true } })).map((q) => q.id);
+  if (!ids.length) return;
+  await tx.teachQuiz.deleteMany({ where: { revisionId, answeredAt: null } });
+  await tx.quizDuel.updateMany({ where: { status: "open", questionIds: { hasSome: ids } }, data: { status: "expired", endedAt: new Date() } });
+}
+
 async function saveGenerated(revisionId: string, out: ai.GeneratedRevision, hint: { title: string; subject: string }, ctx: { school: boolean; grade: string }) {
   const chapter = ctx.school && out.chapitre_programme ? findChapter(ctx.grade, out.chapitre_programme) : null;
   let additions = 0;
@@ -692,11 +717,12 @@ async function saveGenerated(revisionId: string, out: ai.GeneratedRevision, hint
     async (tx) => {
       // Prepared again (pages added): what was learned on a notion that keeps its title is kept.
       const before = new Map(
-        (await tx.notion.findMany({ where: { revisionId, parentId: { not: null } }, select: { title: true, mastery: true, streak: true, nextReviewAt: true, lastAnsweredAt: true } })).map((n) => [
+        (await tx.notion.findMany({ where: { revisionId, parentId: { not: null } }, select: { title: true, mastery: true, streak: true, nextReviewAt: true, lastAnsweredAt: true, masteredAt: true } })).map((n) => [
           sameTitle(n.title),
-          { mastery: n.mastery, streak: n.streak, nextReviewAt: n.nextReviewAt, lastAnsweredAt: n.lastAnsweredAt },
+          { mastery: n.mastery, streak: n.streak, nextReviewAt: n.nextReviewAt, lastAnsweredAt: n.lastAnsweredAt, masteredAt: n.masteredAt },
         ]),
       );
+      await retireQuestions(tx, revisionId);
       await tx.notion.deleteMany({ where: { revisionId } });
       const sheets: Prisma.InputJsonValue[] = [];
       let questionOrder = 0;
@@ -733,6 +759,8 @@ async function saveGenerated(revisionId: string, out: ai.GeneratedRevision, hint
           summary: out.resume.trim().slice(0, 800),
           sheets,
           programmeChapterId: chapter?.chapter.id ?? null,
+          // The mind map points at the notions just replaced: it is drawn again when asked.
+          mindMap: Prisma.DbNull,
         },
       });
     },
@@ -779,8 +807,10 @@ cervelleRouter.post("/learners/:learnerId/revisions/:revisionId/retry", async (r
   const files = await loadStoredFiles(revision.photoKeys);
   if (!files) return res.status(410).json({ error: "Je n'ai plus les photos de ce cours. Ajoute une nouvelle révision avec les photos." });
   if (!(await underDailyLimit(req.cervelle!.familyId, "revision", res))) return;
+  // Conditional: two taps at once prepare it only once.
+  const started = await prisma.revision.updateMany({ where: { id: revision.id, status: "failed" }, data: { status: "processing", error: null } });
+  if (started.count === 0) return res.status(202).json({ revision: { id: revision.id, status: "processing" } });
   const usage = await recordUsage(req.cervelle!.familyId, "revision", learner.id);
-  await prisma.revision.update({ where: { id: revision.id }, data: { status: "processing", error: null } });
   void withUsage(usage.id, () => processRevision(revision.id, files, learner, { title: revision.title, subject: revision.subject }));
   res.status(202).json({ revision: { id: revision.id, status: "processing" } });
 });
@@ -804,13 +834,17 @@ cervelleRouter.post("/learners/:learnerId/revisions/:revisionId/pages", async (r
   if (!kept) return res.status(410).json({ error: "Je n'ai plus les photos de ce cours. Ajoute une nouvelle révision avec toutes les pages." });
   const familyId = req.cervelle!.familyId;
   if (!(await underDailyLimit(familyId, "revision", res))) return;
-  const usage = await recordUsage(familyId, "revision", learner.id);
   const newKeys = await storeFiles(`cervelle/${familyId}/${revision.id}`, added, revision.photoKeys.length);
   if (newKeys.length !== added.length) {
-    await removeObjects(newKeys).catch(() => {});
     return res.status(503).json({ error: "Les nouvelles pages n'ont pas pu être enregistrées. Réessaie dans un instant." });
   }
-  await prisma.revision.update({ where: { id: revision.id }, data: { status: "processing", error: null } });
+  // Conditional: two taps at once add the pages only once.
+  const started = await prisma.revision.updateMany({ where: { id: revision.id, status: "ready" }, data: { status: "processing", error: null } });
+  if (started.count === 0) {
+    await removeObjects(newKeys).catch(() => {});
+    return res.status(409).json({ error: "Attends que la révision soit prête pour ajouter des pages." });
+  }
+  const usage = await recordUsage(familyId, "revision", learner.id);
   void withUsage(usage.id, () => processRevision(revision.id, [...kept, ...added], learner, { title: revision.title, subject: revision.subject }, { photoKeys: revision.photoKeys, newKeys }));
   res.status(202).json({ revision: { id: revision.id, status: "processing" } });
 });
@@ -818,7 +852,7 @@ cervelleRouter.post("/learners/:learnerId/revisions/:revisionId/pages", async (r
 const patchRevisionSchema = z.object({
   title: z.string().trim().min(1).max(120).optional(),
   subject: z.string().trim().max(60).optional(),
-  examDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  examDate: realDay.nullable().optional(),
 });
 
 cervelleRouter.patch("/learners/:learnerId/revisions/:revisionId", async (req, res) => {
@@ -842,7 +876,10 @@ cervelleRouter.delete("/learners/:learnerId/revisions/:revisionId", async (req, 
   if (!learner) return;
   const revision = await loadRevision(req, res, learner);
   if (!revision) return;
-  await prisma.revision.delete({ where: { id: revision.id } });
+  await prisma.$transaction(async (tx) => {
+    await retireQuestions(tx, revision.id);
+    await tx.revision.delete({ where: { id: revision.id } });
+  });
   await removeObjects(revision.photoKeys);
   res.status(204).end();
 });
@@ -915,9 +952,14 @@ cervelleRouter.get("/learners/:learnerId/quiz", async (req, res) => {
     return res.status(404).json({ error: "Cette révision n'existe plus. Elle a peut-être été supprimée." });
   }
   const now = new Date();
-  // Une branche de carte mentale : seulement les questions de ces notions (3 questions).
-  const notionIds = typeof req.query.notionIds === "string" && revisionId && mode === "qcm" ? req.query.notionIds.split(",").filter(Boolean).slice(0, 20) : [];
-  const scope: Prisma.QuestionWhereInput = revisionId ? { revisionId, ...(notionIds.length ? { notionId: { in: notionIds } } : {}) } : { revision: { learnerId: learner.id, status: "ready" } };
+  // Seulement les questions de ces notions : une branche de carte mentale (QCM,
+  // 3 questions), ou « Rejouer » les notions ratées d'un quiz (replay=1, ou tout autre mode).
+  const notionIds = typeof req.query.notionIds === "string" ? req.query.notionIds.split(",").filter(Boolean).slice(0, 20) : [];
+  const replay = notionIds.length > 0 && (mode !== "qcm" || req.query.replay === "1");
+  const scope: Prisma.QuestionWhereInput = {
+    ...(revisionId ? { revisionId } : { revision: { learnerId: learner.id, status: "ready" } }),
+    ...(notionIds.length ? { notionId: { in: notionIds } } : {}),
+  };
   // Boss: every type the app can check by itself (no flash card graded by the child).
   const types: Record<QuizMode, string[] | null> = { qcm: ["qcm", "vrai_faux"], cartes: ["carte", "courte", "trous"], interro: null, a_revoir: null, express: null, boss: ["qcm", "vrai_faux", "courte", "trous", "ordre"] };
   if (mode === "boss") {
@@ -927,7 +969,9 @@ cervelleRouter.get("/learners/:learnerId/quiz", async (req, res) => {
   const all = await prisma.question.findMany({ where: { ...scope, ...(types[mode] ? { type: { in: types[mode]! } } : {}) }, include: { notion: true } });
 
   let picked: (Question & { notion: Notion })[];
-  if (mode === "a_revoir") {
+  if (replay && mode !== "boss") {
+    picked = pickSpread(all, Math.max(3, notionIds.length), now);
+  } else if (mode === "a_revoir") {
     picked = pickSpread(all.filter((q) => labelOf(q.notion, now) === "review"), 12, now);
   } else if (mode === "cartes") {
     picked = pickSpread(all, 20, now);
@@ -1292,9 +1336,10 @@ cervelleRouter.post("/learners/:learnerId/shop/outfits/:n/wear", async (req, res
 const assistantSchema = z.object({
   revisionId: z.string().nullable().optional(),
   messages: z
-    .array(z.object({ role: z.enum(["user", "assistant"]), text: z.string().trim().min(1).max(2000) }))
+    // The app sends the whole conversation: only its last turns are used (see below).
+    .array(z.object({ role: z.enum(["user", "assistant"]), text: z.string().trim().min(1).max(20_000) }))
     .min(1)
-    .max(30),
+    .max(400),
 });
 
 export function courseText(r: Revision): string {
@@ -1310,13 +1355,16 @@ cervelleRouter.post("/learners/:learnerId/assistant", async (req, res) => {
   const parsed = assistantSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message });
   const { revisionId, messages } = parsed.data;
-  if (messages[0].role !== "user" || messages[messages.length - 1].role !== "user") return res.status(400).json({ error: "Écris ta question, puis envoie-la." });
+  if (messages[messages.length - 1].role !== "user") return res.status(400).json({ error: "Écris ta question, puis envoie-la." });
+  // Last 12 turns, starting with the child's (Claude's API wants a user turn first).
+  const recent = messages.slice(-12).map((m) => ({ role: m.role, text: m.text.slice(0, m.role === "user" ? 2000 : 4000) }));
+  const turns = recent.slice(recent.findIndex((m) => m.role === "user"));
   const revision = revisionId ? await prisma.revision.findFirst({ where: { id: revisionId, learnerId: learner.id, status: "ready" } }) : null;
   const familyId = req.cervelle!.familyId;
   if (!(await underDailyLimit(familyId, "assistant", res))) return;
   const usage = await recordUsage(familyId, "assistant", learner.id);
   try {
-    const reply = await withUsage(usage.id, () => ai.assistantReply({ level: learner.level as Level, grade: learner.grade, course: revision ? courseText(revision) : null, turns: messages.slice(-12) }));
+    const reply = await withUsage(usage.id, () => ai.assistantReply({ level: learner.level as Level, grade: learner.grade, course: revision ? courseText(revision) : null, turns }));
     res.json({ reply });
   } catch (e) {
     if (e instanceof ai.CervelleAiError) return res.status(502).json({ error: e.message });
@@ -1325,6 +1373,8 @@ cervelleRouter.post("/learners/:learnerId/assistant", async (req, res) => {
 });
 
 // ─── Corrected tests ─────────────────────────────────────────────────────
+
+const EXAM_INTERRUPTED = "L'analyse a été interrompue. Renvoie les photos.";
 
 const examSchema = z.object({
   files: z.array(fileSchema).min(1, "Ajoute au moins une photo de la copie").max(MAX_FILES),
@@ -1343,7 +1393,7 @@ export async function processExam(examId: string, files: ai.CourseFile[], learne
     await prisma.$transaction([
       prisma.examReview.update({ where: { id: examId }, data: { status: "ready", error: null, analysis } }),
       // The teacher saw a mistake on these notions: back to « À revoir ».
-      prisma.notion.updateMany({ where: { id: { in: toReview }, revisionId: revisionId ?? undefined }, data: { mastery: "review", streak: 0, nextReviewAt: new Date() } }),
+      ...(revisionId ? [prisma.notion.updateMany({ where: { id: { in: toReview }, revisionId }, data: { mastery: "review", streak: 0, nextReviewAt: new Date() } })] : []),
     ]);
   } catch (e) {
     const message = e instanceof ai.CervelleAiError ? e.message : "L'analyse a échoué. Réessaie.";
@@ -1375,6 +1425,10 @@ cervelleRouter.post("/learners/:learnerId/exam-reviews", async (req, res) => {
 cervelleRouter.get("/learners/:learnerId/exam-reviews", async (req, res) => {
   const learner = await loadLearner(req, res);
   if (!learner) return;
+  await prisma.examReview.updateMany({
+    where: { learnerId: learner.id, status: "processing", createdAt: { lt: new Date(Date.now() - PROCESSING_TIMEOUT_MS) } },
+    data: { status: "failed", error: EXAM_INTERRUPTED },
+  });
   const exams = await prisma.examReview.findMany({ where: { learnerId: learner.id }, orderBy: { createdAt: "desc" }, take: 30, include: { revision: { select: { title: true } } } });
   res.json({ examReviews: exams.map(serializeExam) });
 });
@@ -1385,7 +1439,7 @@ cervelleRouter.get("/learners/:learnerId/exam-reviews/:examId", async (req, res)
   let exam = await prisma.examReview.findFirst({ where: { id: String(req.params.examId), learnerId: learner.id }, include: { revision: { select: { title: true } } } });
   if (!exam) return res.status(404).json({ error: "Cette copie n'existe plus. Elle a peut-être été supprimée." });
   if (exam.status === "processing" && Date.now() - exam.createdAt.getTime() > PROCESSING_TIMEOUT_MS) {
-    exam = await prisma.examReview.update({ where: { id: exam.id }, data: { status: "failed", error: "L'analyse a été interrompue. Renvoie les photos." }, include: { revision: { select: { title: true } } } });
+    exam = await prisma.examReview.update({ where: { id: exam.id }, data: { status: "failed", error: EXAM_INTERRUPTED }, include: { revision: { select: { title: true } } } });
   }
   res.json({ examReview: serializeExam(exam) });
 });

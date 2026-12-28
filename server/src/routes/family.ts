@@ -143,6 +143,12 @@ familyRouter.post("/join", loginLimiter, async (req, res) => {
 
   const joined = await prisma.$transaction(async (tx) => {
     await tx.familyInvite.deleteMany({ where: { ownerId: accountId } });
+    // Ses enfants dans Cervelle le suivent dans la famille (sinon plus personne ne les
+    // voit). Pas pour un accès « planning » : ils ne regardent pas cette famille.
+    if (invite.role === "full") {
+      await tx.learner.updateMany({ where: { userId: accountId }, data: { userId: invite.ownerId, memberId: null } });
+      await tx.aiUsage.updateMany({ where: { userId: accountId, learnerId: { not: null } }, data: { userId: invite.ownerId } });
+    }
     return tx.user.update({ where: { id: accountId }, data: { familyOwnerId: invite.ownerId, familyRole: invite.role, familyNotice: null } });
   });
   res.json({ user: publicUser(joined) });

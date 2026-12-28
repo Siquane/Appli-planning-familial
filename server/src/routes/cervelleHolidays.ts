@@ -5,6 +5,7 @@ import { prisma } from "../db";
 import { addDays, beforeParisDay, parisDay } from "../lib/cervelle/days";
 import { dressForHoliday, holidayState, mergePeriods, shelteredDays, type HolidayPeriod } from "../lib/cervelle/holidays";
 import { shopItem } from "../lib/cervelle/shop";
+import { realDay } from "../lib/validation";
 import { sendPush } from "../lib/familyAlerts";
 import { CERVELLE_CHANNEL } from "../lib/cervelle/push";
 import { SCHOOL_ZONES, allHolidays, holidaysBetween, type SchoolZone } from "../lib/schoolHolidays";
@@ -77,17 +78,20 @@ export async function shelteredFor(learner: Learner, today = parisDay()): Promis
 
 /** La carte postale du retour : ce que l'enfant a fait pendant les vacances (jamais de note). */
 export async function postcard(learnerId: string, period: { start: string; end: string }) {
+  const inPeriod = (day: string) => day >= period.start && day <= period.end;
   const [sessions, learned] = await Promise.all([
     prisma.studySession.findMany({ where: { learnerId, day: { gte: period.start, lte: period.end } }, select: { day: true } }),
-    prisma.notion.count({
+    prisma.notion.findMany({
       where: {
         revision: { learnerId },
         mastery: "mastered",
-        masteredAt: { gte: beforeParisDay(period.start), lt: beforeParisDay(addDays(period.end, 1)) },
+        masteredAt: { gte: beforeParisDay(period.start), lt: beforeParisDay(addDays(period.end, 2)) },
+        children: { none: {} },
       },
+      select: { masteredAt: true },
     }),
   ]);
-  return { workedDays: new Set(sessions.map((s) => s.day)).size, learned };
+  return { workedDays: new Set(sessions.map((s) => s.day)).size, learned: learned.filter((n) => inPeriod(parisDay(n.masteredAt!))).length };
 }
 
 // ─── « C'est les vacances ! » sur le téléphone de l'enfant ──────────────
@@ -146,13 +150,12 @@ interface Deps {
   loadLearner: (req: Request, res: Response) => Promise<Learner | null>;
 }
 
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_DAYS = 70;
 
 const addSchema = z
   .object({
-    start: z.string().regex(DAY, "Choisis le premier jour."),
-    end: z.string().regex(DAY, "Choisis le dernier jour."),
+    start: realDay,
+    end: realDay,
     name: z.string().trim().max(40).optional(),
   })
   .refine((d) => d.end >= d.start, { message: "Le dernier jour doit venir après le premier." });

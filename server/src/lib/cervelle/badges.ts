@@ -242,11 +242,13 @@ export interface BadgeView {
   earnedKeys: string[];
 }
 
-export function computeBadges(stats: BadgeStats, studyDays: string[], today: string): BadgeView {
+export function computeBadges(stats: BadgeStats, studyDays: string[], today: string, stored: string[] = []): BadgeView {
   const earnedKeys: string[] = [];
   const successes = SUCCESSES.map((s) => {
     const value = stats[s.stat];
-    const tier = tierOf(value, s.tiers);
+    // A tier already won stays won, even if the number went down since (a deleted revision…).
+    const kept = [3, 2, 1].find((t) => stored.includes(`${s.id}:${t}`)) ?? 0;
+    const tier = Math.max(tierOf(value, s.tiers), kept);
     for (let t = 1; t <= tier; t++) earnedKeys.push(`${s.id}:${t}`);
     const target = tier < 3 ? s.tiers[tier] : null;
     return {

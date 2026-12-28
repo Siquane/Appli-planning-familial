@@ -97,11 +97,15 @@ export function mountRoutines(router: Router, d: { loadLearner: (req: Request, r
     const steps = readSteps(routine?.steps);
     if (!steps.some((s) => s.id === parsed.data.stepId)) return res.status(404).json({ error: "Cette étape n'existe plus." });
     const day = parisDay();
-    const current = await prisma.routineCheck.findUnique({ where: { learnerId_kind_day: { learnerId: learner.id, kind, day } } });
-    const ids = new Set(current?.stepIds ?? []);
-    if (parsed.data.on) ids.add(parsed.data.stepId);
-    else ids.delete(parsed.data.stepId);
-    await prisma.routineCheck.upsert({ where: { learnerId_kind_day: { learnerId: learner.id, kind, day } }, create: { learnerId: learner.id, kind, day, stepIds: [...ids] }, update: { stepIds: [...ids] } });
+    // In one statement per tap: two steps ticked at once must both be kept.
+    const { stepId, on } = parsed.data;
+    await prisma.routineCheck.createMany({ data: [{ learnerId: learner.id, kind, day, stepIds: [] }], skipDuplicates: true });
+    const [row] = await prisma.$queryRaw<{ stepIds: string[] }[]>`
+      UPDATE "RoutineCheck"
+      SET "stepIds" = array_remove(COALESCE("stepIds", '{}'), ${stepId}) || CASE WHEN ${on} THEN ARRAY[${stepId}]::text[] ELSE '{}'::text[] END
+      WHERE "learnerId" = ${learner.id} AND "kind" = ${kind} AND "day" = ${day}
+      RETURNING "stepIds"`;
+    const ids = new Set(row?.stepIds ?? []);
     let earned = 0;
     if (steps.every((s) => ids.has(s.id))) {
       try {

@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import type { Learner, Question, TeachQuiz } from "@prisma/client";
+import type { Learner, Prisma, Question, TeachQuiz } from "@prisma/client";
 import type { NextFunction, Request, Response, Router } from "express";
 import { z } from "zod";
 import { prisma } from "../db";
@@ -68,10 +68,20 @@ async function view(t: TeachQuiz, withAnswers: boolean) {
     answeredByName: t.answeredByName,
     answeredAt: t.answeredAt?.toISOString() ?? null,
     score: t.answeredAt ? graded.filter((g) => g.correct).length : null,
-    total: ordered.length,
+    // Once answered, the score is out of what was asked, even if the course changed since.
+    total: t.answeredAt ? graded.length : ordered.length,
     seen: !!t.seenAt,
     questions: ordered.map((q) => questionView(q, graded.find((g) => g.questionId === q.id) ?? null, withAnswers && !!t.answeredAt)),
   };
+}
+
+/** Retire les quiz sans réponse dont les questions n'existent plus (cours préparé à nouveau) : personne ne pourrait y répondre. */
+async function dropOrphans(where: Prisma.TeachQuizWhereInput) {
+  const open = await prisma.teachQuiz.findMany({ where: { ...where, answeredAt: null }, select: { id: true, questionIds: true } });
+  if (!open.length) return;
+  const alive = new Set((await prisma.question.findMany({ where: { id: { in: open.flatMap((t) => t.questionIds) } }, select: { id: true } })).map((q) => q.id));
+  const gone = open.filter((t) => !t.questionIds.some((id) => alive.has(id))).map((t) => t.id);
+  if (gone.length) await prisma.teachQuiz.deleteMany({ where: { id: { in: gone }, answeredAt: null } });
 }
 
 /** Les comptes parents de la famille (pas les comptes enfants de Passerelle). */
@@ -88,6 +98,7 @@ export function mountTeach(router: Router, d: { loadLearner: (req: Request, res:
     if (!parsed.success) return res.status(400).json({ error: "Ça n'a pas marché. Réessaie dans un instant." });
     const revision = await prisma.revision.findFirst({ where: { id: parsed.data.revisionId, learnerId: learner.id, status: "ready" } });
     if (!revision) return res.status(404).json({ error: "Cette révision n'existe plus. Elle a peut-être été supprimée." });
+    await dropOrphans({ learnerId: learner.id });
     const pending = await prisma.teachQuiz.count({ where: { learnerId: learner.id, answeredAt: null } });
     if (pending >= MAX_PENDING) return res.status(400).json({ error: `Tu as déjà ${MAX_PENDING} quiz qui attendent une réponse. Attends que tes parents y répondent !` });
     const questions = await prisma.question.findMany({ where: { revisionId: revision.id, type: { in: ["qcm", "vrai_faux"] } }, select: { id: true, notionId: true } });
@@ -118,6 +129,7 @@ export function mountTeach(router: Router, d: { loadLearner: (req: Request, res:
   router.get("/learners/:learnerId/teach", async (req, res) => {
     const learner = await d.loadLearner(req, res);
     if (!learner) return;
+    await dropOrphans({ learnerId: learner.id });
     const list = await prisma.teachQuiz.findMany({ where: { learnerId: learner.id }, orderBy: { createdAt: "desc" }, take: 20 });
     const quizzes = await Promise.all(list.map((t) => view(t, true)));
     res.json({ quizzes, unseen: quizzes.filter((q) => q.answered && !q.seen).length, stars: TEACH_STARS });
@@ -132,6 +144,7 @@ export function mountTeach(router: Router, d: { loadLearner: (req: Request, res:
 
   // ── Côté parent (Passerelle) ──
   router.get("/teach/pending", d.parentOnly, async (req, res) => {
+    await dropOrphans({ learner: { userId: req.cervelle!.familyId } });
     const list = await prisma.teachQuiz.findMany({
       where: { answeredAt: null, learner: { userId: req.cervelle!.familyId } },
       orderBy: { createdAt: "desc" },
@@ -158,15 +171,17 @@ export function mountTeach(router: Router, d: { loadLearner: (req: Request, res:
     if (!quiz) return;
     if (quiz.answeredAt) return res.status(409).json({ error: `${quiz.answeredByName ?? "Quelqu'un"} a déjà répondu à ce quiz.` });
     const parsed = answersSchema.safeParse(req.body);
-    if (!parsed.success || parsed.data.answers.length !== quiz.questionIds.length) return res.status(400).json({ error: "Réponds à toutes les questions." });
-    const questions = await prisma.question.findMany({ where: { id: { in: quiz.questionIds } } });
+    // Les questions encore là, dans l'ordre où le parent les a vues.
+    const found = await prisma.question.findMany({ where: { id: { in: quiz.questionIds } } });
+    const questions = quiz.questionIds.map((id) => found.find((q) => q.id === id)).filter((q): q is Question => !!q);
+    if (!questions.length) return res.status(410).json({ error: "La leçon a changé depuis : ce quiz n'est plus disponible." });
+    if (!parsed.success || parsed.data.answers.length !== questions.length) return res.status(400).json({ error: "Réponds à toutes les questions." });
     // Réponses envoyées comme l'index du choix (0, 1, …) ; vrai ou faux : 0 = vrai, 1 = faux.
-    const graded: Graded[] = quiz.questionIds.map((id, i) => {
-      const q = questions.find((x) => x.id === id);
-      const raw = parsed.data.answers[i];
-      if (!q) return { questionId: id, answer: raw, correct: false };
+    const answers = parsed.data.answers;
+    const graded: Graded[] = questions.map((q, i) => {
+      const raw = answers[i];
       const answer = q.type === "vrai_faux" ? (raw === "0" ? "vrai" : "faux") : raw;
-      return { questionId: id, answer, correct: answer === q.answer };
+      return { questionId: q.id, answer, correct: answer === q.answer };
     });
     const accountId = req.cervelle!.kind === "parent" ? req.cervelle!.accountId : undefined;
     const who = accountId ? await prisma.user.findUnique({ where: { id: accountId }, select: { name: true } }) : null;

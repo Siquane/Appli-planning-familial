@@ -26,6 +26,7 @@ import {
   streakState,
   studyDay,
 } from "../lib/cervelle/game";
+import { patchSchema, realDay } from "../lib/validation";
 import * as ai from "../services/cervelleAi";
 
 // Cervelle, the « s'organiser » side, inspired by what students ask for:
@@ -81,6 +82,18 @@ async function grant(learnerId: string, coins: number, xp: number) {
   }
   const l = await prisma.learner.findUniqueOrThrow({ where: { id: learnerId } });
   return prisma.learner.update({ where: { id: learnerId }, data: { coins: Math.max(0, l.coins + coins), xp: Math.max(0, l.xp + xp) } });
+}
+
+/**
+ * Removes slots, and the copy « synchroniser » made of them in the family
+ * planning: it would stay there for ever. Tasks born in Passerelle are left alone.
+ */
+function removeEvents(learner: Learner, events: { id: string; source: string; passerelleTaskId: string | null }[]) {
+  const copies = events.filter((e) => e.source === "cervelle" && e.passerelleTaskId).map((e) => e.passerelleTaskId!);
+  return [
+    prisma.task.deleteMany({ where: { id: { in: copies }, userId: learner.userId } }),
+    prisma.studyEvent.deleteMany({ where: { id: { in: events.map((e) => e.id) }, learnerId: learner.id } }),
+  ];
 }
 
 const levelUpOf = (before: Learner, after: Learner) => (levelOf(after.xp).level > levelOf(before.xp).level ? levelOf(after.xp) : null);
@@ -167,7 +180,7 @@ const eventBase = z.object({
   title: z.string().trim().min(1, "Donne un nom").max(60),
   kind: z.enum(EVENT_KINDS).default("cours"),
   weekday: z.number().int().min(0).max(6).nullable().default(null),
-  day: z.string().regex(DAY).nullable().default(null),
+  day: realDay.nullable().default(null),
   start: z.string().regex(HHMM, "Heure de début invalide"),
   end: z.string().regex(HHMM, "Heure de fin invalide"),
   room: z.string().trim().max(30).default(""),
@@ -181,7 +194,7 @@ const todoSchema = z.object({
   title: z.string().trim().min(1, "Écris ta tâche").max(80),
   urgent: z.boolean().default(false),
   important: z.boolean().default(true),
-  dueDay: z.string().regex(DAY).nullable().default(null),
+  dueDay: realDay.nullable().default(null),
 });
 
 const HABIT_COLORS = ["violet", "corail", "menthe", "soleil", "ciel", "framboise"] as const;
@@ -395,7 +408,9 @@ export function mountOrganize(router: Router, d: OrganizeDeps) {
     if (!learner) return;
     const parsed = eventSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message });
-    if ((await prisma.studyEvent.count({ where: { learnerId: learner.id } })) >= 300) return res.status(400).json({ error: "Ton agenda est plein (300 créneaux)." });
+    // Past slots and those that come from Passerelle don't fill the agenda.
+    const used = await prisma.studyEvent.count({ where: { learnerId: learner.id, source: "cervelle", OR: [{ weekday: { not: null } }, { day: { gte: parisDay() } }] } });
+    if (used >= 300) return res.status(400).json({ error: "Ton agenda est plein (300 créneaux)." });
     const event = await prisma.studyEvent.create({ data: { ...parsed.data, learnerId: learner.id, createdBy: by(req) } });
     res.status(201).json({ event: serializeEvent(event) });
   });
@@ -409,8 +424,11 @@ export function mountOrganize(router: Router, d: OrganizeDeps) {
       .safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message });
     const ok = parsed.data.events.filter((e) => e.start < e.end);
+    const replaced = parsed.data.replace
+      ? await prisma.studyEvent.findMany({ where: { learnerId: learner.id, source: "cervelle", kind: "cours", weekday: { not: null } }, select: { id: true, source: true, passerelleTaskId: true } })
+      : [];
     await prisma.$transaction([
-      ...(parsed.data.replace ? [prisma.studyEvent.deleteMany({ where: { learnerId: learner.id, source: "cervelle", kind: "cours", weekday: { not: null } } })] : []),
+      ...removeEvents(learner, replaced),
       prisma.studyEvent.createMany({ data: ok.map((e) => ({ ...e, learnerId: learner.id, createdBy: by(req) })) }),
     ]);
     res.status(201).json({ created: ok.length });
@@ -430,7 +448,8 @@ export function mountOrganize(router: Router, d: OrganizeDeps) {
   router.delete("/learners/:learnerId/agenda/events/:eventId", async (req, res) => {
     const learner = await loadLearner(req, res);
     if (!learner) return;
-    await prisma.studyEvent.deleteMany({ where: { id: String(req.params.eventId), learnerId: learner.id } });
+    const event = await prisma.studyEvent.findFirst({ where: { id: String(req.params.eventId), learnerId: learner.id } });
+    if (event) await prisma.$transaction(removeEvents(learner, [event]));
     res.status(204).end();
   });
 
@@ -486,6 +505,8 @@ export function mountOrganize(router: Router, d: OrganizeDeps) {
           time: e.start,
           duration: Math.min(480, Math.max(5, minutesOf(e.end) - minutesOf(e.start))),
           recurring: e.weekday !== null,
+          // Without it, Passerelle would show a one-day slot every week.
+          appointmentDate: e.day,
           notes: e.room ? `Salle ${e.room} · depuis Cervelle` : "Depuis Cervelle",
         };
         const existing = e.passerelleTaskId ? await prisma.task.findFirst({ where: { id: e.passerelleTaskId, userId: familyId } }) : null;
@@ -512,8 +533,9 @@ export function mountOrganize(router: Router, d: OrganizeDeps) {
           title: t.title.slice(0, 60),
           kind: kindOfCategory(t.category),
           passerelleCategory: t.category || null,
-          weekday: t.recurring ? t.weekday : null,
-          day: t.recurring ? null : parisDay(t.date),
+          // A task without a precise date comes back every week in Passerelle.
+          weekday: t.appointmentDate ? null : t.weekday,
+          day: t.appointmentDate,
           start: t.time,
           end: hhmm(Math.min(minutesOf(t.time) + t.duration, 23 * 60 + 59)),
         };
@@ -556,7 +578,7 @@ export function mountOrganize(router: Router, d: OrganizeDeps) {
     if (!learner) return;
     const todo = await prisma.todoItem.findFirst({ where: { id: String(req.params.todoId), learnerId: learner.id } });
     if (!todo) return res.status(404).json({ error: "Cette tâche n'existe plus. Elle a peut-être été supprimée." });
-    const parsed = todoSchema.partial().extend({ done: z.boolean().optional() }).safeParse(req.body);
+    const parsed = patchSchema(todoSchema).extend({ done: z.boolean().optional() }).safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message });
     const { done, ...fields } = parsed.data;
     const data: Prisma.TodoItemUpdateInput = { ...fields };
@@ -628,7 +650,7 @@ export function mountOrganize(router: Router, d: OrganizeDeps) {
   router.patch("/learners/:learnerId/habits/:habitId", async (req, res) => {
     const learner = await loadLearner(req, res);
     if (!learner) return;
-    const parsed = habitSchema.partial().safeParse(req.body);
+    const parsed = patchSchema(habitSchema).safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message });
     const data = parsed.data.days ? { ...parsed.data, days: [...new Set(parsed.data.days)].sort() } : parsed.data;
     const done = await prisma.habit.updateMany({ where: { id: String(req.params.habitId), learnerId: learner.id }, data });

@@ -57,9 +57,11 @@ export async function badgeStats(learner: Learner): Promise<{ stats: BadgeStats;
   };
 }
 
+const storedKeys = async (learnerId: string) => (await prisma.learnerBadge.findMany({ where: { learnerId }, select: { key: true } })).map((b) => b.key);
+
 /** Saves the badges not stored yet and pays them. Returns the keys actually added. */
 async function award(learnerId: string, keys: string[]): Promise<{ added: string[]; coins: number }> {
-  const stored = new Set((await prisma.learnerBadge.findMany({ where: { learnerId }, select: { key: true } })).map((b) => b.key));
+  const stored = new Set(await storedKeys(learnerId));
   const added: string[] = [];
   let coins = 0;
   for (const key of keys.filter((k) => !stored.has(k))) {
@@ -93,7 +95,7 @@ export function mountBadges(router: Router, d: { loadLearner: (req: Request, res
     const learner = await d.loadLearner(req, res);
     if (!learner) return;
     const { stats, studyDays } = await badgeStats(learner);
-    const view = computeBadges(stats, studyDays, parisDay());
+    const view = computeBadges(stats, studyDays, parisDay(), await storedKeys(learner.id));
     const { added, coins } = await award(learner.id, view.earnedKeys);
     const unseen = new Set((await prisma.learnerBadge.findMany({ where: { learnerId: learner.id, seenAt: null }, select: { key: true } })).map((b) => b.key));
     // Badges of the « chemin d'étoiles », earned at the end of a month's path.
