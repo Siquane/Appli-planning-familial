@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { localGrade, sameOrder } from "../../src/lib/cervelle/grading";
 import { computeBadges } from "../../src/lib/cervelle/badges";
-import { cleanQuestion, cleanSlots } from "../../src/services/cervelleAi";
+import { cleanDays, cleanQuestion } from "../../src/services/cervelleAi";
 
 describe("grading, fine cases", () => {
   it("removes an article only when it is a word", () => {
@@ -45,7 +45,19 @@ describe("cleaning what Claude wrote", () => {
   });
 
   it("reads « 8h30 » and « 8h »", () => {
-    expect(cleanSlots([{ jour: 0, debut: "8h", fin: "9h30", matiere: "Maths", salle: "" }])).toEqual([{ weekday: 0, start: "08:00", end: "09:30", title: "Maths", room: "" }]);
+    expect(cleanDays([{ jour: 0, debut: "8h", fin: "9h30" }], "primaire")).toEqual([{ weekday: 0, start: "08:00", end: "09:30", title: "École", room: "" }]);
+  });
+
+  it("keeps one line per school day, from the first lesson to the last", () => {
+    const lessons = [
+      { jour: 1, debut: "8h", fin: "13h30" },
+      { jour: 0, debut: "13h30", fin: "16h30" },
+      { jour: 0, debut: "8h", fin: "12h" },
+    ];
+    expect(cleanDays(lessons, "college").map((d) => [d.weekday, d.start, d.end, d.title])).toEqual([
+      [0, "08:00", "16:30", "Collège"],
+      [1, "08:00", "13:30", "Collège"],
+    ]);
   });
 });
 
