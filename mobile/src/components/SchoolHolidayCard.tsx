@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { router } from "expo-router";
 import { View } from "react-native";
 import { Card } from "./Card";
 import { Chip } from "./Chip";
@@ -87,6 +88,13 @@ export function SchoolHolidayCard({ day, canEdit, part }: { day: string; canEdit
           </Text>
         ) : null}
       </Pressable>
+      {canEdit ? (
+        <Pressable onPress={() => router.push("/holiday-tasks")} accessibilityRole="link" hitSlop={8}>
+          <Text size={13} weight="medium" tone="accent">
+            Régler les tâches pendant les vacances
+          </Text>
+        </Pressable>
+      ) : null}
       {changing ? picker : null}
     </Card>
   );

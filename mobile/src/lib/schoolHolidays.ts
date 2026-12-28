@@ -50,6 +50,8 @@ export interface HolidayNotification {
   date: Date;
   title: string;
   body: string;
+  /** Écran ouvert quand on touche la notification. */
+  url: string;
 }
 
 /** Les prochaines notifications (4 au plus), dans le futur seulement. */
@@ -62,8 +64,8 @@ export function holidayNotifications(holidays: SchoolHoliday[], now: Date = new 
   const out: HolidayNotification[] = [];
   for (const h of holidays) {
     const back = addDays(h.end, 1);
-    out.push({ identifier: `${HOLIDAY_ID_PREFIX}start:${h.start}`, date: at(addDays(h.start, -1)), title: "Vacances demain", body: `Les ${lower(h.name)} commencent demain. Profites-en bien !` });
-    out.push({ identifier: `${HOLIDAY_ID_PREFIX}back:${back}`, date: at(h.end), title: "Rentrée demain", body: `Pense à préparer les cartables pour ${DAY_NAMES[parseDay(back).getDay()]} ${shortDate(back)}` });
+    out.push({ identifier: `${HOLIDAY_ID_PREFIX}start:${h.start}`, date: at(addDays(h.start, -1)), title: "Vacances demain", body: `Les ${lower(h.name)} commencent demain. Touche ici pour régler tes tâches pendant les vacances.`, url: "/holiday-tasks" });
+    out.push({ identifier: `${HOLIDAY_ID_PREFIX}back:${back}`, date: at(h.end), title: "Rentrée demain", body: `Pense à préparer les cartables pour ${DAY_NAMES[parseDay(back).getDay()]} ${shortDate(back)}`, url: "/home" });
   }
   return out.filter((n) => n.date > now).sort((a, b) => a.date.getTime() - b.date.getTime()).slice(0, 4);
 }
@@ -113,4 +115,25 @@ export function applyHolidayModeAhead<T extends HolidayTask & Pick<Task, "weekda
     if (effect === "off") return [];
     return [effect === "shift" ? { ...t, time: t.holidayTime! } : t];
   });
+}
+
+/** « 07:30 » + 2 h → « 09:30 » (jamais après 23:59). */
+export function shiftTime(time: string, minutes: number): string {
+  const [h, m] = time.split(":").map(Number);
+  const total = Math.min(h * 60 + m + minutes, 23 * 60 + 59);
+  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+}
+
+/** Le choix montré dans « Tâches pendant les vacances ». */
+export type HolidayChoice = "keep" | "plus2" | "off" | "other";
+export function holidayChoice(task: HolidayTask): HolidayChoice {
+  const effect = holidayEffect(task);
+  if (effect !== "shift") return effect;
+  return task.holidayTime === shiftTime(task.time, 120) ? "plus2" : "other";
+}
+
+/** Ce qu'il faut enregistrer pour un choix. */
+export function holidayPatch(task: Pick<Task, "time">, choice: Exclude<HolidayChoice, "other">): Pick<Task, "holidayMode" | "holidayTime"> {
+  if (choice === "plus2") return { holidayMode: "shift", holidayTime: shiftTime(task.time, 120) };
+  return { holidayMode: choice, holidayTime: null };
 }
