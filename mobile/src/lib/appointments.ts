@@ -92,6 +92,12 @@ export function lastDay(task: Dated): string {
   return addDays(task.appointmentDate!, Math.max(0, Math.ceil((minutesOf(task.time) + task.duration) / DAY) - 1));
 }
 
+/** « Rendez-vous » ou « Événement ». */
+export const datedKind = (task: Pick<Task, "isEvent">) => (task.isEvent ? "Événement" : "Rendez-vous");
+
+/** Durée d'une journée entière, du premier au dernier jour compris. */
+export const wholeDaysBetween = (first: string, last: string) => minutesBetween({ day: first, time: "00:00" }, { day: last, time: "00:00" }) + DAY;
+
 /** « jour 2/3 » */
 export const spanLabel = (span: DaySpan) => `jour ${span.index + 1}/${span.count}`;
 

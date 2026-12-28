@@ -71,7 +71,7 @@ shareRouter.get("/m/:token", async (req, res) => {
       members: { some: { memberId: member.id } },
       ...touchingDays(week, addDays(week, 6)),
     },
-    select: { id: true, title: true, category: true, weekday: true, time: true, duration: true, appointmentDate: true, location: true, holidayMode: true, holidayTime: true },
+    select: { id: true, title: true, category: true, weekday: true, time: true, duration: true, appointmentDate: true, isEvent: true, allDay: true, location: true, holidayMode: true, holidayTime: true },
   });
   // Jours de vacances scolaires : même planning que dans l'appli (école et sport suspendus…).
   const owner = await prisma.user.findUnique({ where: { id: member.userId }, select: { schoolZone: true } });

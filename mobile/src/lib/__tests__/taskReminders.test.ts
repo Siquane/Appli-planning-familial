@@ -1,4 +1,4 @@
-import { customReminder, datedReminderMoment, durationLabel, isReminderCode, reminderContent, reminderLabel, taskReminders, weeklyReminderMoment } from "../taskReminders";
+import { customReminder, datedReminderMoment, durationLabel, fitsAllDay, isReminderCode, reminderContent, reminderLabel, taskReminders, weeklyReminderMoment } from "../taskReminders";
 
 describe("taskReminders", () => {
   it("reads the labels like a person would say them", () => {
@@ -41,6 +41,16 @@ describe("taskReminders", () => {
     const now = new Date(2026, 10, 18, 15, 0);
     expect(datedReminderMoment("2026-12-03", "14:30", "m2880", now)).toEqual(new Date(2026, 11, 1, 14, 30));
     expect(datedReminderMoment("2026-11-18", "15:30", "m60", now)).toBeNull();
+  });
+
+  it("all-day events: at 8 in the morning, or the eve", () => {
+    const now = new Date(2026, 10, 18, 15, 0);
+    const at = (code: string) => datedReminderMoment("2026-12-03", "00:00", code, now, true);
+    expect(at("morning")).toEqual(new Date(2026, 11, 3, 8));
+    expect(at("eve")).toEqual(new Date(2026, 11, 2, 20));
+    expect(at("m2880")).toEqual(new Date(2026, 11, 1, 8));
+    expect(["morning", "eve", "m2880", "m60"].map(fitsAllDay)).toEqual([true, true, true, false]);
+    expect(reminderContent({ title: "Noël", time: "00:00", location: "", memberIds: [], allDay: true }, "eve").body).toBe("Toute la journée");
   });
 
   it("writes the notification: what and when, then time, place and who", () => {

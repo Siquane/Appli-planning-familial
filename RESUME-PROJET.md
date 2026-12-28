@@ -564,6 +564,13 @@ Programmés d'après les maquettes validées, une demande de fusion par écran :
 - expo-calendar 58 : les fonctions en « …Async » échouent toujours ; utiliser
   les nouvelles (`requestCalendarPermissions`, `getCalendars`…).
 
+## Événements (28/12/2026)
+
+- Troisième choix du « + » et de « Nouvelle tâche » : **Événement** (fête, week-end, vacances). Même table et même formulaire que les rendez-vous (`AppointmentForm` avec `event`), champs `isEvent` et `allDay` sur `Task`.
+- Journée entière (par défaut) : `time` « 00:00 » et `duration` en jours entiers, réglés par le serveur (`eventFields`, `routes/tasks.ts`). Une ancienne appli qui change l'heure en refait un événement avec une heure.
+- Un événement ne se coche pas et ne rapporte pas d'étoiles. Une journée entière ne bloque pas « Replanifier », n'est pas envoyée à l'agenda de Cervelle, et ses rappels partent à 8 h (ou la veille à 20 h).
+- Calendrier du téléphone : copié en « journée entière » (`toPhoneAllDay` / `fromPhoneAllDay` : Android compte en temps universel).
+
 ## Espacements plus aérés partout (28/12/2026)
 
 - Une seule échelle, `space` dans `mobile/src/theme/tokens.ts` (6 / 10 / 14 / 20 /

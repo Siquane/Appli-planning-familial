@@ -309,3 +309,22 @@ describe("appointments", () => {
     expect(res.body.task).toMatchObject({ appointmentDate: null, location: "", remind: null });
   });
 });
+
+describe("events", () => {
+  it("lasts whole days, is not ticked and never blocks the week", async () => {
+    const { accessToken } = await signup(app);
+    const auth = authHeader(accessToken);
+    const send = (body: object) => request(app).post("/tasks").set(auth).send({ ...baseTask, ...body });
+    const res = await send({ title: "Nouvel An", appointmentDate: "2026-12-31", isEvent: true, allDay: true, time: "09:00", duration: 1500 });
+    expect(res.body.task).toMatchObject({ isEvent: true, allDay: true, time: "00:00", duration: 2880, stars: 0 });
+    const id = res.body.task.id;
+    expect((await request(app).put(`/tasks/${id}/done`).set(auth).send({ day: "2026-12-31" })).status).toBe(400);
+
+    // Changer autre chose garde la journée entière ; une heure en fait un événement avec une heure.
+    const patch = async (body: object) => (await request(app).patch(`/tasks/${id}`).set(auth).send(body)).body.task;
+    expect(await patch({ title: "Réveillon" })).toMatchObject({ isEvent: true, allDay: true, duration: 2880 });
+    expect(await patch({ time: "19:00", duration: 300 })).toMatchObject({ isEvent: true, allDay: false, time: "19:00", duration: 300 });
+    // Une tâche de la semaine type n'est jamais un événement.
+    expect((await send({ isEvent: true, allDay: true })).body.task).toMatchObject({ isEvent: false, allDay: false, time: baseTask.time });
+  });
+});

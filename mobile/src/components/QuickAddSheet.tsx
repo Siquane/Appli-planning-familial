@@ -1,9 +1,9 @@
-import { Modal, Pressable, View } from "react-native";
+import { Modal, Pressable, ScrollView, View } from "react-native";
 import { router, type Href } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Text } from "./Text";
 import { useIsChildAccount } from "../state/authStore";
-import { BookIcon, CalendarIcon, ClockIcon, DocumentIcon, MealIcon, NoteIcon, SplitIcon, WalletIcon } from "./icons";
+import { BookIcon, CalendarIcon, ClockIcon, DocumentIcon, MealIcon, NoteIcon, PartyIcon, SplitIcon, WalletIcon } from "./icons";
 import { color, radius, space } from "../theme/tokens";
 
 type Item = { label: string; hint: string; href: Href; Icon: (p: { size: number; color: string }) => React.JSX.Element; tint: () => string };
@@ -13,6 +13,7 @@ type Item = { label: string; hint: string; href: Href; Icon: (p: { size: number;
 export const QUICK_ADD_ITEMS: Item[] = [
   { label: "Tâche", hint: "Planning de la famille", href: "/task/new", Icon: CalendarIcon, tint: () => color.pillar1 },
   { label: "Rendez-vous", hint: "À une date précise", href: "/task/new?kind=appointment", Icon: ClockIcon, tint: () => color.pillar1 },
+  { label: "Événement", hint: "Fête, week-end, vacances…", href: "/task/new?kind=event", Icon: PartyIcon, tint: () => color.pillar1 },
   { label: "Repas", hint: "Menu de la semaine", href: "/repas", Icon: MealIcon, tint: () => color.pillar2 },
   { label: "Recette", hint: "Livre de recettes", href: "/recipe/new", Icon: BookIcon, tint: () => color.pillar2 },
   { label: "Dépense du mois", hint: "Mon budget", href: "/expense/new", Icon: WalletIcon, tint: () => color.pillar3 },
@@ -46,41 +47,44 @@ export function QuickAddSheet({ visible, onClose }: { visible: boolean; onClose:
             borderTopRightRadius: radius.lg,
             padding: space.md,
             paddingBottom: (insets.bottom || 10) + space.md,
-            gap: space.xs,
+            maxHeight: "92%",
           }}
         >
           <Text heading weight="semibold" size={17} style={{ marginBottom: space.sm }}>
             Ajouter
           </Text>
-          {QUICK_ADD_ITEMS.filter((i) => !isChild || !CHILD_HIDDEN.includes(i.label)).map(({ label, hint, href, Icon, tint }) => (
-            <Pressable
-              key={label}
-              onPress={() => go(href)}
-              accessibilityRole="button"
-              accessibilityLabel={`Ajouter : ${label}`}
-              style={({ pressed }) => ({
-                flexDirection: "row",
-                alignItems: "center",
-                gap: space.sm,
-                paddingVertical: space.sm,
-                paddingHorizontal: space.sm,
-                borderRadius: radius.md,
-                backgroundColor: pressed ? color.neutral900 : "transparent",
-              })}
-            >
-              <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: tint() + "24", alignItems: "center", justifyContent: "center" }}>
-                <Icon size={18} color={tint()} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text size={15} weight="medium">
-                  {label}
-                </Text>
-                <Text size={12} tone="faint">
-                  {hint}
-                </Text>
-              </View>
-            </Pressable>
-          ))}
+          {/* Défile sur un petit écran. */}
+          <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ gap: space.xs }} showsVerticalScrollIndicator={false}>
+            {QUICK_ADD_ITEMS.filter((i) => !isChild || !CHILD_HIDDEN.includes(i.label)).map(({ label, hint, href, Icon, tint }) => (
+              <Pressable
+                key={label}
+                onPress={() => go(href)}
+                accessibilityRole="button"
+                accessibilityLabel={`Ajouter : ${label}`}
+                style={({ pressed }) => ({
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: space.sm,
+                  paddingVertical: space.sm,
+                  paddingHorizontal: space.sm,
+                  borderRadius: radius.md,
+                  backgroundColor: pressed ? color.neutral900 : "transparent",
+                })}
+              >
+                <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: tint() + "24", alignItems: "center", justifyContent: "center" }}>
+                  <Icon size={18} color={tint()} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text size={15} weight="medium">
+                    {label}
+                  </Text>
+                  <Text size={12} tone="faint">
+                    {hint}
+                  </Text>
+                </View>
+              </Pressable>
+            ))}
+          </ScrollView>
         </Pressable>
       </Pressable>
     </Modal>

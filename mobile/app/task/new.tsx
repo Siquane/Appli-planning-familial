@@ -39,8 +39,8 @@ const PRIORITIES: { key: Priority; label: string }[] = [
 export default function TaskFormScreen() {
   const { edit, duplicate, title: prefillTitle, category: prefillCategory, recurring: prefillRecurring, duration: prefillDuration, member: prefillMember, kind: prefillKind } =
     useLocalSearchParams<{ edit?: string; duplicate?: string; title?: string; category?: string; recurring?: string; duration?: string; member?: string; kind?: string }>();
-  // Tâche de la semaine type, ou rendez-vous à une date précise.
-  const [kind, setKind] = useState<"task" | "appointment">(prefillKind === "appointment" ? "appointment" : "task");
+  // Tâche de la semaine type, rendez-vous à une date précise, ou événement (journée entière possible).
+  const [kind, setKind] = useState<"task" | "appointment" | "event">(prefillKind === "appointment" || prefillKind === "event" ? prefillKind : "task");
   const { data: tasks = [] } = useTasks();
   const { data: members = [] } = useMembers();
   const createTask = useCreateTask();
@@ -229,12 +229,14 @@ export default function TaskFormScreen() {
       <View style={{ flexDirection: "row", gap: space.xs }}>
         <Chip label="Tâche" selected={kind === "task"} onPress={() => setKind("task")} fill />
         <Chip label="Rendez-vous" selected={kind === "appointment"} onPress={() => setKind("appointment")} fill />
+        <Chip label="Événement" selected={kind === "event"} onPress={() => setKind("event")} fill />
       </View>
     ) : null;
 
-  const appointmentForm = existing ? !!existing.appointmentDate : source ? !!source.appointmentDate : kind === "appointment";
+  const appointmentForm = existing ? !!existing.appointmentDate : source ? !!source.appointmentDate : kind !== "task";
+  const eventForm = existing ? !!existing.isEvent : source ? !!source.isEvent : kind === "event";
   if (appointmentForm) {
-    return <AppointmentForm existing={existing} source={source} prefillTitle={title} prefillMember={memberIds[0]} kindSwitch={kindSwitch} />;
+    return <AppointmentForm event={eventForm} existing={existing} source={source} prefillTitle={title} prefillMember={memberIds[0]} kindSwitch={kindSwitch} />;
   }
 
   return (

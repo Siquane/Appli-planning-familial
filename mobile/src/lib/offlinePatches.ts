@@ -30,6 +30,8 @@ export function taskFromInput(id: string, input: TaskInput, now: Date = new Date
     stars: 1,
     inDigest: true,
     appointmentDate: null,
+    isEvent: false,
+    allDay: false,
     location: "",
     remind: null,
     reminders: [],

@@ -16,6 +16,10 @@ export const MORNING_REMINDER_TIME = "08:00";
 /** Les choix tout prêts, dans l'ordre où ils s'affichent. */
 export const REMINDER_PRESETS: ReminderCode[] = ["m5", "m10", "m15", "m30", "m60", "m120", "eve", "morning"];
 
+/** Pour une journée entière : pas d'heure de début, donc pas de minutes ni d'heures avant. */
+export const ALL_DAY_PRESETS: ReminderCode[] = ["morning", "eve", "m2880", "m10080"];
+export const fitsAllDay = (code: ReminderCode) => code === "eve" || code === "morning" || Number(code.slice(1)) % 1440 === 0;
+
 export type ReminderUnit = "min" | "h" | "j";
 const UNIT_MINUTES: Record<ReminderUnit, number> = { min: 1, h: 60, j: 24 * 60 };
 
@@ -85,9 +89,10 @@ export function weeklyReminderMoment(weekday: Weekday, time: string, code: Remin
 }
 
 /** Moment d'un rappel de rendez-vous (date précise), ou null s'il est passé. */
-export function datedReminderMoment(day: string, time: string, code: ReminderCode, now: Date = new Date()): Date | null {
-  const lead = leadMinutes(code, time);
-  if (lead <= 0) return null;
+export function datedReminderMoment(day: string, time: string, code: ReminderCode, now: Date = new Date(), allDay = false): Date | null {
+  // Journée entière : « le matin » part à 8 h le jour même, « 2 jours avant » à 8 h deux jours avant.
+  const lead = !allDay || code === "eve" ? leadMinutes(code, time) : (code === "morning" ? 0 : Number(code.slice(1))) - minutesOf(MORNING_REMINDER_TIME);
+  if (lead <= 0 && !allDay) return null;
   const start = parseDay(day);
   start.setHours(0, minutesOf(time), 0, 0);
   const at = new Date(start.getTime() - lead * 60_000);
@@ -95,9 +100,9 @@ export function datedReminderMoment(day: string, time: string, code: ReminderCod
 }
 
 /** Texte de la notification : « Piano dans 10 min », puis « À 17:30 · Jules ». */
-export function reminderContent(task: Pick<Task, "title" | "time" | "location" | "memberIds">, code: ReminderCode, members: Member[] = []): { title: string; body: string } {
+export function reminderContent(task: Pick<Task, "title" | "time" | "location" | "memberIds" | "allDay">, code: ReminderCode, members: Member[] = []): { title: string; body: string } {
   const when = code === "eve" ? "demain" : code === "morning" ? "aujourd'hui" : `dans ${durationLabel(Number(code.slice(1)))}`;
   const who = whoLabel(task.memberIds ?? [], members);
   const where = task.location?.trim();
-  return { title: `${task.title} ${when}`, body: [`À ${task.time}`, where, who].filter(Boolean).join(" · ") };
+  return { title: `${task.title} ${when}`, body: [task.allDay ? "Toute la journée" : `À ${task.time}`, where, who].filter(Boolean).join(" · ") };
 }

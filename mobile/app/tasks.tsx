@@ -21,7 +21,7 @@ import { color, gutter, space } from "../src/theme/tokens";
 
 function TaskRow({ task, members, showDate }: { task: Task; members: Member[]; showDate?: boolean }) {
   const names = task.memberIds.map((id) => members.find((m) => m.id === id)?.name).filter((n): n is string => !!n);
-  const when = showDate && task.appointmentDate ? `${shortDate(task.appointmentDate)}${lastDay(task) !== task.appointmentDate ? ` → ${shortDate(lastDay(task))}` : ""} · ${task.time}` : task.time;
+  const when = showDate && task.appointmentDate ? `${shortDate(task.appointmentDate)}${lastDay(task) !== task.appointmentDate ? ` → ${shortDate(lastDay(task))}` : ""} · ${task.allDay ? "Toute la journée" : task.time}` : task.time;
   return (
     <Pressable onPress={() => router.push(`/task/${task.id}`)} accessibilityRole="button" accessibilityLabel={`${task.title}, ${when}${names.length ? `, ${names.join(", ")}` : ""}`}>
       <Card row style={{ alignItems: "center" }}>
@@ -110,7 +110,7 @@ export default function AllTasksScreen() {
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs, marginTop: space.lg }}>
             <CalendarIcon size={14} color={color.accent400} />
             <Text weight="semibold" size={15}>
-              Rendez-vous à venir
+              Rendez-vous et événements à venir
             </Text>
           </View>
         )}
@@ -121,7 +121,7 @@ export default function AllTasksScreen() {
         {past.length > 0 && (
           <Pressable onPress={() => setShowPast((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: showPast }} style={{ paddingVertical: space.sm, marginTop: space.md }}>
             <Text size={13} tone="accent">
-              {showPast ? "Masquer les rendez-vous passés" : `Voir les rendez-vous passés (${past.length})`}
+              {showPast ? "Masquer ce qui est passé" : `Voir ce qui est passé (${past.length})`}
             </Text>
           </Pressable>
         )}

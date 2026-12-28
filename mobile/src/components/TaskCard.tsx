@@ -11,7 +11,7 @@ import { color, space } from "../theme/tokens";
 import { categoryColor, formatDuration } from "../lib/weekdays";
 import { isCheckable, NOT_CHECKABLE } from "../lib/planningFilter";
 import { endTime } from "../lib/planningView";
-import { spanLabel, spanTimes } from "../lib/appointments";
+import { datedKind, spanLabel, spanTimes } from "../lib/appointments";
 import type { Member, Task } from "../api/types";
 
 // Une tâche : l'heure dans une colonne à gauche, le titre et les personnes,
@@ -48,17 +48,17 @@ export function TaskCard({
   // proposée comme action (« Marquer comme faite ») plutôt que cachée dedans.
   const checkable = isCheckable(task);
   const canToggle = !!onToggleDone && checkable;
-  const block = !!onToggleDone && NOT_CHECKABLE.includes(task.category);
-  // Rendez-vous sur plusieurs jours : début, « Jour 2 sur 3 » ou fin à la place de l'heure.
-  const times = task.span ? spanTimes({ ...task, span: task.span }) : null;
+  const block = !!onToggleDone && !task.isEvent && NOT_CHECKABLE.includes(task.category);
+  // Journée entière, ou plusieurs jours (début, « Jour 2 sur 3 », fin) : à la place de l'heure.
+  const times = task.allDay ? { main: "Journée", sub: task.span ? `${task.span.index + 1} sur ${task.span.count}` : "" } : task.span ? spanTimes({ ...task, span: task.span }) : null;
   const tint = categoryColor(task.category);
   const toggleLabel = done ? "Décocher" : "Marquer comme faite";
   const stars = showStars && checkable && task.stars > 0;
   return (
     <Pressable
       onPress={() => router.push(`/task/${task.id}`)}
-      accessibilityLabel={`${task.title}, ${task.span && times ? `${spanLabel(task.span)}${times.sub.startsWith("sur") ? "" : `, ${times.sub} à ${times.main}`}` : task.time}, ${task.category}${done ? ", faite" : ""}${soon ? `, ${soon}` : ""}`}
-      accessibilityHint="Ouvre la tâche"
+      accessibilityLabel={`${task.title}, ${task.allDay ? `toute la journée${task.span ? `, ${spanLabel(task.span)}` : ""}` : task.span && times ? `${spanLabel(task.span)}${times.sub.startsWith("sur") ? "" : `, ${times.sub} à ${times.main}`}` : task.time}, ${task.category}${done ? ", faite" : ""}${soon ? `, ${soon}` : ""}`}
+      accessibilityHint={task.isEvent ? "Ouvre l'événement" : "Ouvre la tâche"}
       accessibilityActions={canToggle ? [{ name: "activate" }, { name: "toggleDone", label: toggleLabel }] : undefined}
       onAccessibilityAction={(e) => {
         if (e.nativeEvent.actionName === "toggleDone") onToggleDone?.();
@@ -92,7 +92,7 @@ export function TaskCard({
         }}
       >
         <View style={{ width: 52, gap: 2 }}>
-          <Text mono size={13} weight="medium" style={soon ? { color: color.accent } : undefined}>
+          <Text mono={!task.allDay} size={task.allDay ? 12 : 13} weight="medium" style={soon ? { color: color.accent } : undefined}>
             {times?.main ?? task.time}
           </Text>
           <Text size={11} tone="faint" mono numberOfLines={1}>
@@ -162,7 +162,7 @@ export function TaskCard({
                 {soon}
               </Text>
             ) : null}
-            {task.appointmentDate && <Tag label="Rendez-vous" variant="outline" />}
+            {task.appointmentDate && <Tag label={datedKind(task)} variant="outline" />}
             {!block && !soon && !stars && assigned.length === 0 && (
               <Text size={11} tone="faint">
                 {task.category}

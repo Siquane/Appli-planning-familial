@@ -52,6 +52,6 @@ export function hidingFilters(
 /** « Piscine » est enregistré, mais ton filtre « Travail » le cache. */
 export const hiddenMessage = (h: { title: string; filters: string[] }) => `«\u00a0${h.title}\u00a0» est enregistré, mais ton filtre «\u00a0${h.filters.join(", ")}\u00a0» le cache.`;
 
-/** École et Travail sont des créneaux, pas des tâches à cocher ; un rendez-vous sur plusieurs jours se coche le dernier. */
+/** École et Travail sont des créneaux, pas des tâches à cocher, un événement non plus ; un rendez-vous sur plusieurs jours se coche le dernier. */
 export const NOT_CHECKABLE: Category[] = ["École", "Travail"];
-export const isCheckable = (task: Pick<Task, "category" | "span">) => !NOT_CHECKABLE.includes(task.category) && (!task.span || task.span.index === task.span.count - 1);
+export const isCheckable = (task: Pick<Task, "category" | "span" | "isEvent">) => !task.isEvent && !NOT_CHECKABLE.includes(task.category) && (!task.span || task.span.index === task.span.count - 1);

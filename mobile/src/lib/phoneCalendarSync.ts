@@ -2,7 +2,7 @@ import * as Calendar from "expo-calendar";
 import { Platform } from "react-native";
 import { usePhoneCalendarStore } from "../state/phoneCalendarStore";
 import { addDays, parseDay } from "./appointments";
-import { allDayRange, diffEvents, type CopiedEvent, type PhoneEvent } from "./phoneCalendar";
+import { allDayRange, diffEvents, fromPhoneAllDay, toPhoneAllDay, type CopiedEvent, type PhoneEvent } from "./phoneCalendar";
 
 // Échanges avec le calendrier du téléphone. Passerelle n'écrit que dans son
 // propre calendrier, « Passerelle » ; les autres sont seulement lus.
@@ -80,17 +80,27 @@ async function stillAllowed(): Promise<boolean> {
 export function copyToPhone(wanted: CopiedEvent[], from: string, to: string): Promise<void> {
   return inTurn(async () => {
     if (!(await stillAllowed())) return;
+    const android = Platform.OS === "android";
     const calendar = await ourCalendar();
     const start = parseDay(from);
     start.setHours(0, 0, 0, 0);
     const existing = (await calendar.listEvents(start, parseDay(to)))
-      .map((event) => ({ event, title: event.title, start: new Date(event.startDate), end: new Date(event.endDate), location: event.location ?? "", notes: event.notes ?? "" }))
+      .map((event) => ({
+        event,
+        title: event.title,
+        ...(event.allDay ? fromPhoneAllDay(new Date(event.startDate), new Date(event.endDate), android) : { start: new Date(event.startDate), end: new Date(event.endDate) }),
+        allDay: !!event.allDay,
+        location: event.location ?? "", notes: event.notes ?? "",
+      }))
       // Commencé avant la période : du passé, on n'y touche plus.
       .filter((e) => e.start >= start);
     const { create, remove } = diffEvents(wanted, existing);
     for (const e of remove) await e.event.delete();
     // Sans alarme : les rappels viennent déjà de Passerelle.
-    for (const e of create) await calendar.createEvent({ title: e.title, startDate: e.start, endDate: e.end, location: e.location, notes: e.notes, alarms: [] });
+    for (const e of create) {
+      const when = e.allDay ? { ...toPhoneAllDay(e.start, e.end, android), allDay: true } : { startDate: e.start, endDate: e.end };
+      await calendar.createEvent({ title: e.title, ...when, location: e.location, notes: e.notes, alarms: [] });
+    }
   });
 }
 

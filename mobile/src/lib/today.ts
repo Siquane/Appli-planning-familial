@@ -37,7 +37,7 @@ export function todaySummary(
 ): TodaySummary {
   // Un rendez-vous ne compte que le jour de sa date (ou chacun de ses jours).
   const todays = tasks.flatMap((t) => splitDays(t)).filter((t) => (t.appointmentDate ? t.appointmentDate === todayDate : t.weekday === today)).sort((a, b) => a.time.localeCompare(b.time));
-  const next = todays.find((t) => t.time >= time) ?? null;
+  const next = todays.find((t) => !t.allDay && t.time >= time) ?? null;
   const meal = meals.find((m) => m.weekday === today && m.type === "dîner");
   const dinner = meal ? (meal.recipeId ? recipes.find((r) => r.id === meal.recipeId)?.title ?? meal.title : meal.title) || null : null;
   // Les plafonds ne comparent que les dépenses des catégories plafonnées

@@ -9,11 +9,13 @@ import { BellIcon } from "./icons";
 import { color, space } from "../theme/tokens";
 import { useSettingsStore } from "../state/settingsStore";
 import { confirmReminderPermission } from "../lib/notifications";
-import { customReminder, MAX_REMINDERS, REMINDER_PRESETS, reminderLabel, type ReminderCode, type ReminderUnit } from "../lib/taskReminders";
+import { ALL_DAY_PRESETS, customReminder, MAX_REMINDERS, REMINDER_PRESETS, reminderLabel, type ReminderCode, type ReminderUnit } from "../lib/taskReminders";
 
 interface Props {
   value: ReminderCode[];
   onChange: (next: ReminderCode[]) => void;
+  /** Journée entière : le matin, la veille ou des jours avant. */
+  allDay?: boolean;
 }
 
 const UNITS: { key: ReminderUnit; label: string }[] = [
@@ -26,13 +28,15 @@ const UNITS: { key: ReminderUnit; label: string }[] = [
 // et « Autre » pour taper un délai. Enregistrés avec la tâche, donc pour
 // toute la famille ; l'interrupteur de l'écran Notifications coupe tout sur
 // ce téléphone.
-export function ReminderPicker({ value, onChange }: Props) {
+export function ReminderPicker({ value, onChange, allDay = false }: Props) {
   const allOff = !useSettingsStore((s) => s.taskReminders);
   const [otherOpen, setOtherOpen] = useState(false);
   const [amount, setAmount] = useState("");
-  const [unit, setUnit] = useState<ReminderUnit>("min");
+  const [chosenUnit, setUnit] = useState<ReminderUnit>("min");
+  const unit = allDay ? "j" : chosenUnit;
+  const presets = allDay ? ALL_DAY_PRESETS : REMINDER_PRESETS;
   const full = value.length >= MAX_REMINDERS;
-  const extra = value.filter((c) => !REMINDER_PRESETS.includes(c));
+  const extra = value.filter((c) => !presets.includes(c));
 
   function toggle(code: ReminderCode) {
     if (value.includes(code)) return onChange(value.filter((c) => c !== code));
@@ -83,7 +87,7 @@ export function ReminderPicker({ value, onChange }: Props) {
       </View>
 
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.xs }} accessibilityLabel="Moments des rappels">
-        {REMINDER_PRESETS.map((code) => (
+        {presets.map((code) => (
           <Chip key={code} label={reminderLabel(code)} selected={value.includes(code)} onPress={() => toggle(code)} size="sm" />
         ))}
         {extra.map((code) => (
@@ -96,14 +100,14 @@ export function ReminderPicker({ value, onChange }: Props) {
         <View style={{ gap: space.sm }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
             <View style={{ width: 80 }}>
-              <TextField value={amount} onChangeText={(t) => setAmount(t.replace(/[^0-9]/g, ""))} keyboardType="number-pad" placeholder="45" accessibilityLabel="Combien de temps avant" maxLength={3} />
+              <TextField value={amount} onChangeText={(t) => setAmount(t.replace(/[^0-9]/g, ""))} keyboardType="number-pad" placeholder={allDay ? "3" : "45"} accessibilityLabel="Combien de temps avant" maxLength={3} />
             </View>
-            {UNITS.map((u) => (
+            {UNITS.filter((u) => !allDay || u.key === "j").map((u) => (
               <Chip key={u.key} label={u.label} selected={unit === u.key} onPress={() => setUnit(u.key)} size="sm" />
             ))}
           </View>
           <Text size={12} tone="faint">
-            {typed ? `Une notification ${reminderLabel(typed).toLowerCase()}.` : amount ? "Choisis un délai entre 1 minute et 30 jours." : "Combien de temps avant la tâche ?"}
+            {typed ? `Une notification ${reminderLabel(typed).toLowerCase()}.` : amount ? allDay ? "Choisis entre 1 et 30 jours." : "Choisis un délai entre 1 minute et 30 jours." : allDay ? "Combien de jours avant ?" : "Combien de temps avant la tâche ?"}
           </Text>
           <Button label="Ajouter ce rappel" onPress={addOther} disabled={!typed} />
         </View>

@@ -41,7 +41,7 @@ jest.mock("expo-calendar", () => {
   };
 });
 
-const ev = (title: string, day: number): CopiedEvent => ({ title, start: new Date(2027, 0, day, 10), end: new Date(2027, 0, day, 11), location: "", notes: "" });
+const ev = (title: string, day: number): CopiedEvent => ({ title, start: new Date(2027, 0, day, 10), end: new Date(2027, 0, day, 11), allDay: false, location: "", notes: "" });
 const copy = (events: CopiedEvent[]) => copyToPhone(events, "2027-01-04", "2028-01-04");
 const titles = () => mockPhone.events.map((e) => e.title).sort();
 
@@ -66,6 +66,16 @@ test("copie sans doublon, puis seulement ce qui change", async () => {
   await copy([ev("Foot", 7)]);
   expect(titles()).toEqual(["Coiffeur", "Foot"]);
   expect(mockPhone.calendars).toHaveLength(2);
+});
+
+test("une journée entière n'est pas recopiée à chaque fois", async () => {
+  await connectPhoneCalendar();
+  const party: CopiedEvent = { ...ev("Fête", 4), start: new Date(2027, 0, 4), end: new Date(2027, 0, 6), allDay: true };
+  await copy([party]);
+  await copy([party]);
+  expect(titles()).toEqual(["Coiffeur", "Fête"]);
+  expect(mockPhone.events.at(-1)).toMatchObject({ allDay: true });
+  expect(mockPhone.deleted).toBe(0);
 });
 
 test("le Planning lit les autres calendriers, jamais la copie", async () => {

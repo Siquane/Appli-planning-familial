@@ -1,0 +1,3 @@
+-- AlterTable
+ALTER TABLE "Task" ADD COLUMN     "allDay" BOOLEAN NOT NULL DEFAULT false,
+ADD COLUMN     "isEvent" BOOLEAN NOT NULL DEFAULT false;
