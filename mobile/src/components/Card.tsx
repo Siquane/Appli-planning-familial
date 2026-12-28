@@ -20,7 +20,7 @@ export function Card({ row, gap = space.sm, padded = true, bracket = false, bg =
         {
           flexDirection: row ? "row" : "column",
           gap,
-          padding: padded ? space.sm : 0,
+          padding: padded ? space.md : 0,
           borderRadius: radius.md,
           backgroundColor: bg,
         },

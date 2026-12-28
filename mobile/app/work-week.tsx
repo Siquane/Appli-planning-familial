@@ -99,7 +99,7 @@ function WeekForm({ week, nav, work, saved, tasks, members }: { week: string; na
   return (
     <Screen scroll={false} padded={false}>
       <TopBar title="Autres heures" onBack={() => goBack("/schedule")} save={{ onPress: onSave, loading: save.isPending, needsNetwork: true }} />
-      <ScrollView contentContainerStyle={{ padding: gutter, gap: space.section }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ padding: gutter, gap: space.lg }} showsVerticalScrollIndicator={false}>
         {nav}
         <Text size={13} tone="muted">
           Change les jours qu'il faut. La semaine suivante, tes horaires habituels reviennent tout seuls ({workSummary(work)}).

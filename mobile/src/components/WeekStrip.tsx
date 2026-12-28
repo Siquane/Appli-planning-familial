@@ -36,10 +36,11 @@ export function WeekStrip({
     if (motionReduced()) pos.setValue(selected);
     else Animated.spring(pos, { toValue: selected, useNativeDriver: false, speed: 16, bounciness: 6 }).start();
   }, [selected]);
-  const GAP = space.sm;
+  // Écart fixe : les 7 jours tiennent sur une ligne, même sur un petit écran.
+  const GAP = 8;
   const itemW = width ? (width - GAP * 6) / 7 : 0;
   return (
-    <View style={{ flexDirection: "row", gap: space.sm }} accessibilityRole="tablist" onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+    <View style={{ flexDirection: "row", gap: GAP }} accessibilityRole="tablist" onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       {itemW > 0 ? (
         <Animated.View
           pointerEvents="none"
