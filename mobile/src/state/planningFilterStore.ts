@@ -1,5 +1,8 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { create } from "zustand";
+import type { Member, Task } from "../api/types";
+import { hiddenMessage, hidingFilters } from "../lib/planningFilter";
+import { useToastStore } from "./toastStore";
 
 // Filtre du Planning par membre de la famille, gardé sur ce téléphone
 // (sur le téléphone d'un enfant, il retrouve directement son planning).
@@ -26,9 +29,15 @@ interface PlanningFilterState {
   setCategories: (categories: string[]) => void;
   hideRecurring: boolean;
   setHideRecurring: (hide: boolean) => void;
+  /** Ce qui vient d'être enregistré mais que le filtre cache : le Planning le dit. */
+  hidden: { title: string; filters: string[] } | null;
+  /** À appeler après un enregistrement. */
+  checkHidden: (saved: Pick<Task, "title" | "category" | "memberIds" | "recurring">, members: Pick<Member, "id" | "name">[]) => Promise<void>;
+  dismissHidden: () => void;
+  showAll: () => void;
 }
 
-export const usePlanningFilterStore = create<PlanningFilterState>((set) => ({
+export const usePlanningFilterStore = create<PlanningFilterState>((set, get) => ({
   memberIds: [],
   categories: [],
   hideRecurring: false,
@@ -41,15 +50,31 @@ export const usePlanningFilterStore = create<PlanningFilterState>((set) => ({
     set({ memberIds: strings(ids) ?? [], categories: strings(cats) ?? [], hideRecurring: hide === "1" });
   },
   setMemberIds: (memberIds) => {
-    set({ memberIds });
+    set({ memberIds, hidden: null });
     AsyncStorage.setItem(KEY, JSON.stringify(memberIds)).catch(() => {});
   },
   setCategories: (categories) => {
-    set({ categories });
+    set({ categories, hidden: null });
     AsyncStorage.setItem(CATEGORY_KEY, JSON.stringify(categories)).catch(() => {});
   },
   setHideRecurring: (hideRecurring) => {
-    set({ hideRecurring });
+    set({ hideRecurring, hidden: null });
     AsyncStorage.setItem(RECURRING_KEY, hideRecurring ? "1" : "0").catch(() => {});
+  },
+  hidden: null,
+  checkHidden: async (saved, members) => {
+    // Écran ouvert depuis un widget : le filtre n'a peut-être pas encore été lu.
+    await get().hydrate();
+    const filters = hidingFilters(saved, get(), members);
+    const hidden = filters.length ? { title: saved.title, filters } : null;
+    set({ hidden });
+    // Aussi en haut de l'écran : le Planning peut être déroulé plus bas que la carte.
+    if (hidden) useToastStore.getState().show(hiddenMessage(hidden));
+  },
+  dismissHidden: () => set({ hidden: null }),
+  showAll: () => {
+    get().setMemberIds([]);
+    get().setCategories([]);
+    get().setHideRecurring(false);
   },
 }));

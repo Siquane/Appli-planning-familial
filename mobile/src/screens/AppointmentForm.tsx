@@ -11,6 +11,7 @@ import { Chip } from "../components/Chip";
 import { Button } from "../components/Button";
 import { TopBar } from "../components/TopBar";
 import { useCreateTask, useMembers, useUpdateTask } from "../hooks/useApi";
+import { usePlanningFilterStore } from "../state/planningFilterStore";
 import { useToastStore } from "../state/toastStore";
 import { ReminderPicker } from "../components/ReminderPicker";
 import { durationLabel, fitsAllDay, taskReminders } from "../lib/taskReminders";
@@ -163,6 +164,7 @@ export function AppointmentForm({ event = false, existing, source, prefillTitle,
       if (existing) await updateTask.mutateAsync({ id: existing.id, data });
       else await createTask.mutateAsync(data);
       useToastStore.getState().show(`${event ? "Événement" : "Rendez-vous"} ${existing ? "modifié" : "ajouté"} : ${appointmentDayLabel(day)}${wholeDay ? "" : ` à ${time}`}.`);
+      void usePlanningFilterStore.getState().checkHidden(data, members);
       goBack();
     } catch (e) {
       useToastStore.getState().show(errorText(e, event ? "enregistrer l'événement" : "enregistrer le rendez-vous"));
@@ -190,7 +192,7 @@ export function AppointmentForm({ event = false, existing, source, prefillTitle,
       <KeyboardScrollView contentContainerStyle={{ padding: gutter, gap: space.section }} showsVerticalScrollIndicator={false}>
         {kindSwitch}
 
-        <TextField label="Titre" value={title} onChangeText={setTitle} placeholder={event ? "Ex. Anniversaire de Léa, week-end à la mer" : "Ex. Dentiste"} />
+        <TextField label="Titre" value={title} onChangeText={setTitle} placeholder={event ? "Ex. Anniversaire, week-end…" : "Ex. Dentiste"} />
 
         {event ? (
           <View style={{ gap: space.md }}>

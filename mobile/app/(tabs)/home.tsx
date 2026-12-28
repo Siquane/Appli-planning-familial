@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { View, RefreshControl, ScrollView } from "react-native";
 import { Chip } from "../../src/components/Chip";
 import { usePlanningFilterStore } from "../../src/state/planningFilterStore";
-import { TASK_CATEGORIES, filterByCategories, filterByMembers, filterRecurring, isCheckable, toggleMember } from "../../src/lib/planningFilter";
+import { TASK_CATEGORIES, filterByCategories, filterByMembers, filterRecurring, hiddenMessage, isCheckable, toggleMember } from "../../src/lib/planningFilter";
 import { router } from "expo-router";
 import { Screen } from "../../src/components/Screen";
 import { Pressable } from "../../src/components/Touchable";
@@ -68,6 +68,10 @@ export default function HomeScreen() {
   const activeCategories = filterCategories.filter((c) => (TASK_CATEGORIES as string[]).includes(c));
   const hideRecurring = usePlanningFilterStore((s) => s.hideRecurring);
   const setHideRecurring = usePlanningFilterStore((s) => s.setHideRecurring);
+  // Ce qui vient d'être enregistré mais que le filtre cache.
+  const hidden = usePlanningFilterStore((s) => s.hidden);
+  const dismissHidden = usePlanningFilterStore((s) => s.dismissHidden);
+  const showAll = usePlanningFilterStore((s) => s.showAll);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filtersShown = filtersOpen || activeCategories.length > 0 || hideRecurring;
   const filterLabel = [...activeCategories, ...(hideRecurring ? ["sans récurrentes"] : [])].join(", ");
@@ -205,6 +209,24 @@ export default function HomeScreen() {
       refreshControl={<RefreshControl {...refresh} tintColor={color.accent} />}
     >
       <TabHeader title="Planning" />
+
+      {hidden && (
+        <Card style={{ gap: space.sm, borderWidth: 1, borderColor: color.accent }}>
+          <Text size={14} accessibilityLiveRegion="polite">
+            {hiddenMessage(hidden)}
+          </Text>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
+            <Button
+              label="Enlever le filtre"
+              onPress={() => {
+                showAll();
+                setFiltersOpen(false);
+              }}
+            />
+            <Button label="Garder le filtre" variant="ghost" onPress={dismissHidden} />
+          </View>
+        </Card>
+      )}
 
       {/* Un seul compteur : le grand anneau est « toute la famille », les bulles centrées sous la carte sont chaque personne. */}
       <View style={{ gap: space.sm }}>

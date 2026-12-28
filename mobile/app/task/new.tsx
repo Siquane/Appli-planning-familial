@@ -19,6 +19,7 @@ import { taskReminders } from "../../src/lib/taskReminders";
 import { Button } from "../../src/components/Button";
 import { TopBar } from "../../src/components/TopBar";
 import { useAutoSlotTask, useCreateTask, useDeleteTask, useMembers, useTasks, useUpdateTask } from "../../src/hooks/useApi";
+import { usePlanningFilterStore } from "../../src/state/planningFilterStore";
 import { useToastStore } from "../../src/state/toastStore";
 import { color, space, gutter } from "../../src/theme/tokens";
 import { formatDuration, WEEKDAYS_SHORT } from "../../src/lib/weekdays";
@@ -178,6 +179,9 @@ export default function TaskFormScreen() {
   const [savingSeries, setSavingSeries] = useState(false);
   const saving = savingSeries || createTask.isPending || updateTask.isPending || autoSlotTask.isPending;
 
+  /** Prévient dans le Planning si son filtre cache la tâche. */
+  const checkHidden = () => void usePlanningFilterStore.getState().checkHidden({ title: title.trim(), category, memberIds, recurring }, members);
+
   async function onSave() {
     const base = { title: title.trim(), category, duration, priority, deadlineWeekday, recurring, reminders, memberIds, notes, stars, inDigest, holidayMode, holidayTime: holidayMode === "shift" ? holidayTime : null };
     try {
@@ -196,6 +200,7 @@ export default function TaskFormScreen() {
         useToastStore.getState().show(several ? "Tâches modifiées." : "Tâche modifiée.");
         // Le jour ouvert a été décoché : sa fiche n'existe plus, on revient à la liste.
         if (plan.deletes.includes(existing.id)) {
+          checkHidden();
           router.dismiss(2);
           return;
         }
@@ -210,6 +215,7 @@ export default function TaskFormScreen() {
         }
         useToastStore.getState().show(weekdays.length > 1 ? "Tâches créées." : "Tâche créée.");
       }
+      checkHidden();
       goBack();
     } catch (e) {
       useToastStore.getState().show(errorText(e, "enregistrer la tâche"));

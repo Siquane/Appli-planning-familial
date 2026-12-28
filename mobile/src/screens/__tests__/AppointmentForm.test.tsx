@@ -14,6 +14,7 @@ jest.mock("../../hooks/useApi", () => ({
   useCreateTask: () => ({ mutateAsync: mockCreate, isPending: false }),
   useUpdateTask: () => ({ mutateAsync: mockUpdate, isPending: false }),
 }));
+jest.mock("../../state/planningFilterStore", () => ({ usePlanningFilterStore: { getState: () => ({ checkHidden: jest.fn() }) } }));
 jest.mock("../../lib/navigation", () => ({ goBack: jest.fn() }));
 jest.mock("../../lib/notifications", () => ({ confirmReminderPermission: jest.fn() }));
 jest.mock("../../components/Screen", () => ({ Screen: ({ children }: { children: unknown }) => children }));

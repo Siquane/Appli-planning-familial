@@ -676,6 +676,8 @@ model Learner {
   holidayAuto  Boolean       @default(true)
   /// Premier jour des vacances déjà annoncées par « C'est les vacances ! » (notification), ou null.
   holidayPushFor String?
+  /// Premier jour des vacances pendant lesquelles l'enfant a enlevé la tenue de vacances, ou null.
+  holidayOutfitOff String?
   // Day on which the daily missions' chest was opened.
   chestDay     String?
   owned        String[]      @default([])
