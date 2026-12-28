@@ -36,6 +36,23 @@ export interface WorkHours {
   days: number[];
   start: string;
   end: string;
+  /** Jours différents cette semaine seulement (voir lib/workWeeks.ts). */
+  changes?: WorkChange[];
+}
+
+/** Un jour qui change ; start et end null = ne travaille pas. */
+export interface WorkChange {
+  day: number;
+  start: string | null;
+  end: string | null;
+}
+
+/** Heures de travail de ce jour, ou null s'il n'est pas travaillé. */
+function workOn(work: WorkHours | null | undefined, weekday: number): { start: string; end: string } | null {
+  if (!work) return null;
+  const change = work.changes?.find((c) => c.day === weekday);
+  if (change) return change.start && change.end ? { start: change.start, end: change.end } : null;
+  return work.days.includes(weekday) ? { start: work.start, end: work.end } : null;
 }
 
 export interface SchedulableTask {
@@ -90,9 +107,8 @@ export function scoreCandidate(
   if (overlaps(from, to, constraints.lunchStart, constraints.lunchEnd)) return null;
   if (overlaps(from, to, constraints.dndStart, constraints.dndEnd)) return null;
   if (overlaps(from, to, constraints.sleepStart, constraints.sleepEnd)) return null;
-  const work = constraints.work;
-  const workDay = !!work && work.days.includes(weekday);
-  if (workDay && overlaps(from, to, work!.start, work!.end)) return null;
+  const work = workOn(constraints.work, weekday);
+  if (work && overlaps(from, to, work.start, work.end)) return null;
   if (task.deadlineWeekday != null && weekday > task.deadlineWeekday) return null;
 
   // Une tâche déjà prévue bloque toute sa durée, pas seulement son heure de début.
@@ -127,7 +143,7 @@ export function scoreCandidate(
   const loadOnDay = allTasks.filter((t) => t.id !== task.id && t.weekday === weekday).length;
   score += Math.max(0, 2 - loadOnDay);
   if (loadOnDay === 0) reasons.push("Journée encore dégagée.");
-  if (workDay) reasons.push("En dehors de tes horaires de travail.");
+  if (work) reasons.push("En dehors de tes horaires de travail.");
   reasons.push("Respecte la pause déjeuner et les plages de repos.");
   reasons.push("Aucun conflit avec le planning existant.");
   return { weekday, time, score, reasons };

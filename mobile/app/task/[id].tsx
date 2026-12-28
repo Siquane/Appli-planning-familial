@@ -7,21 +7,25 @@ import { Tag } from "../../src/components/Tag";
 import { TopBar } from "../../src/components/TopBar";
 import { Avatar } from "../../src/components/Avatar";
 import { CalendarIcon, ClockIcon, DeadlineIcon, PinIcon, StarIcon } from "../../src/components/icons";
-import { shortDate } from "../../src/lib/appointments";
+import { shortDate, weekTitle } from "../../src/lib/appointments";
 import { Button } from "../../src/components/Button";
 import { isChild, starsLabel, weekKey } from "../../src/lib/stars";
 import { errorText } from "../../src/lib/errors";
-import { useClaimStar, useDeleteTask, useMembers, useStars, useTasks, useToggleStar } from "../../src/hooks/useApi";
+import { useClaimStar, useDeleteTask, useMembers, useStars, useTasks, useToggleStar, useWorkWeeks } from "../../src/hooks/useApi";
 import { useToastStore } from "../../src/state/toastStore";
 import { useAuthStore } from "../../src/state/authStore";
 import { color, space, gutter } from "../../src/theme/tokens";
 import { categoryColor, formatDuration, priorityLabel, WEEKDAYS_FULL } from "../../src/lib/weekdays";
+import { changesSummary, realTask } from "../../src/lib/workWeeks";
 import { seriesOf } from "../../src/lib/taskSeries";
 import { reminderLabel, taskReminders } from "../../src/lib/taskReminders";
 import { describeSchedule, type DayTimes } from "../../src/lib/dayTimes";
 
 export default function TaskDetailScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const params = useLocalSearchParams<{ id: string }>();
+  // Un jour de travail ajouté pour une semaine ouvre la vraie tâche.
+  const { id, weekday: addedDay } = realTask(params.id);
+  const { data: workWeeks = [] } = useWorkWeeks();
   const { data: tasks = [] } = useTasks();
   const { data: members = [] } = useMembers();
   const deleteTask = useDeleteTask();
@@ -51,6 +55,14 @@ export default function TaskDetailScreen() {
   const siblings = seriesOf(tasks, task);
   const schedule: DayTimes = {};
   for (const t of siblings) schedule[t.weekday] ??= t.time;
+
+  // Heures de travail différentes, cette semaine ou une prochaine, pour ce jour.
+  const shownDay = addedDay ?? task.weekday;
+  const special = workWeeks
+    .filter((w) => w.week >= week && w.taskIds.includes(task.id))
+    .map((w) => ({ week: w.week, changes: w.changes.filter((c) => c.day === shownDay) }))
+    .filter((w) => w.changes.length > 0);
+  const canChangeWeek = !viewerIsChild && task.category === "Travail" && !task.appointmentDate;
 
   async function remove(ids: string[]) {
     try {
@@ -109,10 +121,17 @@ export default function TaskDetailScreen() {
             </Text>
           )}
           <Row icon={<ClockIcon size={16} color={color.neutral400} />} label={`${task.time} · ${formatDuration(task.duration)}`} />
+          {special.map((w) => (
+            <Text key={w.week} size={13} tone="accent">
+              {weekTitle(w.week)} : {changesSummary(w.changes)}
+            </Text>
+          ))}
           {task.deadlineWeekday !== null && (
             <Row icon={<DeadlineIcon size={16} color={color.neutral400} />} label={`Échéance : ${WEEKDAYS_FULL[task.deadlineWeekday]}`} />
           )}
         </Card>
+
+        {canChangeWeek && <Button label="Changer mes heures une semaine" block onPress={() => router.push("/work-week")} />}
 
         {assigned.length > 0 && (
           <View style={{ gap: space.sm }}>

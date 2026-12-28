@@ -2,6 +2,7 @@ import { api } from "./client";
 import type {
   SchoolHolidays,
   SchoolZone,
+  WorkWeek,
   Birthdays,
   BirthdayContact,
   GiftIdea,
@@ -198,6 +199,9 @@ export const constraintsApi = {
   get: () => api.get<{ constraints: Constraints }>("/constraints"),
   update: (data: Partial<Pick<Constraints, "sleepStart" | "sleepEnd" | "lunchStart" | "lunchEnd" | "dndStart" | "dndEnd"> & { workDays: number[]; workStart: string; workEnd: string }>) =>
     api.patch<{ constraints: Constraints }>("/constraints", data),
+  weeks: () => api.get<{ weeks: WorkWeek[] }>("/constraints/weeks"),
+  saveWeek: (week: string, data: Pick<WorkWeek, "changes" | "taskIds">) => api.put<{ week: WorkWeek }>(`/constraints/weeks/${week}`, data),
+  removeWeek: (week: string) => api.delete<void>(`/constraints/weeks/${week}`),
 };
 
 export const notificationsApi = {

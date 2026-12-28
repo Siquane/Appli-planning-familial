@@ -25,6 +25,8 @@ model User {
   workDays             Int[]                @default([])
   workStart            String               @default("09:00")
   workEnd              String               @default("17:30")
+  // Semaines où ce compte travaille à d'autres heures (lib/workWeeks.ts).
+  workWeeks            WorkWeek[]
   // Family sharing. A family is the data of its creator (the « owner »); other
   // accounts join it with a code (see lib/family.ts). null = this account is
   // its own family's owner. Roles of a joiner: "full" shares everything,
@@ -227,6 +229,24 @@ model Task {
   doneDays        TaskDone[]
 
   @@index([userId, seriesId])
+}
+
+/// Heures de travail différentes pour une seule semaine : seuls les jours qui
+/// changent sont gardés, les autres suivent les horaires habituels du compte.
+model WorkWeek {
+  id        String   @id @default(cuid())
+  accountId String
+  account   User     @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  /// Lundi « AAAA-MM-JJ ».
+  week      String
+  /// [{ day: 0-6, start: "HH:MM", end: "HH:MM" }] ; start et end null = ne travaille pas.
+  changes   Json
+  /// Tâches Travail du planning qui suivent ces heures cette semaine-là.
+  taskIds   String[] @default([])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([accountId, week])
 }
 
 model TaskMember {

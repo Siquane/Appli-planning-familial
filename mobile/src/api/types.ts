@@ -157,6 +157,23 @@ export interface WorkHours {
   end: string;
 }
 
+/** Un jour qui change ; start et end null = pas de travail. */
+export interface WorkChange {
+  day: Weekday;
+  start: string | null;
+  end: string | null;
+}
+
+/** Heures de travail différentes pour une seule semaine (lundi « AAAA-MM-JJ »). */
+export interface WorkWeek {
+  week: string;
+  changes: WorkChange[];
+  /** Tâches Travail du planning qui suivent ces heures. */
+  taskIds: string[];
+  /** Vrai pour les heures du compte connecté. */
+  mine: boolean;
+}
+
 export interface ReplanCandidate {
   weekday: Weekday;
   time: string;
