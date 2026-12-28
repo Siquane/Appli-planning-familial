@@ -11,6 +11,7 @@ import { Button } from "../src/components/Button";
 import { TextField } from "../src/components/TextField";
 import { TopBar } from "../src/components/TopBar";
 import { useCreateTask, useMembers } from "../src/hooks/useApi";
+import { usePlanningFilterStore } from "../src/state/planningFilterStore";
 import { useToastStore } from "../src/state/toastStore";
 import { errorText } from "../src/lib/errors";
 import { color, gutter, radius, space } from "../src/theme/tokens";
@@ -73,6 +74,7 @@ export default function OutingsScreen() {
         onSuccess: () => {
           setAdded((a) => [...a, i.title]);
           useToastStore.getState().show(`« ${i.title} » ajouté au planning.`);
+          void usePlanningFilterStore.getState().checkHidden({ title: i.title, category: "Loisirs", memberIds: members.map((m) => m.id), recurring: false }, members);
         },
         onError: (e) => useToastStore.getState().show(errorText(e, "ajouter au planning")),
       },
