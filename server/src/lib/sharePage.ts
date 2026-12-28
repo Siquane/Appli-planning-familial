@@ -12,6 +12,8 @@ export interface ShareTask {
   time: string;
   duration: number;
   appointmentDate: string | null;
+  isEvent?: boolean;
+  allDay?: boolean;
   location: string;
   /** Rendez-vous sur plusieurs jours : quelle part est montrée. */
   span?: DaySpan;
@@ -57,6 +59,7 @@ function endTime(time: string, duration: number): string {
 
 /** L'heure et, dessous, la fin ; sur plusieurs jours : début, « Jour 2 sur 3 », puis fin. */
 function timeCell(t: ShareTask): string {
+  if (t.allDay) return `Journée${t.span ? `<small>${t.span.index + 1} sur ${t.span.count}</small>` : ""}`;
   if (!t.span) return `${t.time}<small>${endTime(t.time, t.duration)}</small>`;
   const { index, count } = t.span;
   if (index === 0) return `${t.time}<small>début</small>`;
@@ -89,7 +92,7 @@ export function renderSharePage({ memberName, week, today, tasks, selfPath }: Sh
       ? list
           .map((t) => {
             const tint = CATEGORY_COLORS[t.category] ?? "#3FB8FF";
-            const rdv = t.appointmentDate ? `<span class="tag">Rendez-vous</span>` : "";
+            const rdv = t.appointmentDate ? `<span class="tag">${t.isEvent ? "Événement" : "Rendez-vous"}</span>` : "";
             const where = t.appointmentDate && t.location.trim() ? `<div class="where">📍 ${escapeHtml(t.location.trim())}</div>` : "";
             return `<li style="--tint:${tint}"><div class="time">${timeCell(t)}</div><div class="what"><div class="title">${escapeHtml(t.title)}</div><div class="meta">${rdv}<span class="cat">${escapeHtml(t.category)}</span></div>${where}</div></li>`;
           })

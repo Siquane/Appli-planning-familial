@@ -20,9 +20,17 @@ export interface CopiedEvent {
   title: string;
   start: Date;
   end: Date;
+  /** Journée entière : `start` et `end` à minuit, heure du téléphone, `end` non compris. */
+  allDay: boolean;
   location: string;
   notes: string;
 }
+
+const midnight = (day: string) => {
+  const d = parseDay(day);
+  d.setHours(0, 0, 0, 0);
+  return d;
+};
 
 function toEvent(task: Task, day: string, members: Member[]): CopiedEvent {
   const [h, m] = task.time.split(":").map(Number);
@@ -31,8 +39,9 @@ function toEvent(task: Task, day: string, members: Member[]): CopiedEvent {
     d.setHours(h, m + minutes, 0, 0);
     return d;
   };
+  const allDay = !!task.allDay;
   const who = whoLabel(task.memberIds, members);
-  return { title: who ? `${task.title} (${who})` : task.title, start: at(0), end: at(Math.max(0, task.duration)), location: task.location?.trim() ?? "", notes: task.notes?.trim() ?? "" };
+  return { title: who ? `${task.title} (${who})` : task.title, start: at(0), end: allDay ? midnight(addDays(day, Math.round(task.duration / 1440))) : at(Math.max(0, task.duration)), allDay, location: task.location?.trim() ?? "", notes: task.notes?.trim() ?? "" };
 }
 
 /**
@@ -61,7 +70,7 @@ export function eventsToCopy(tasks: Task[], opts: { members: Member[]; workWeeks
   return out;
 }
 
-const signature = (e: CopiedEvent) => JSON.stringify([e.title, e.start.getTime(), e.end.getTime(), e.location, e.notes]);
+const signature = (e: CopiedEvent) => JSON.stringify([e.title, e.start.getTime(), e.end.getTime(), e.allDay, e.location, e.notes]);
 
 /**
  * Compare avec ce que le téléphone contient déjà : à créer, à enlever. Un
@@ -111,6 +120,19 @@ export function allDayRange(start: Date, end: Date, android: boolean): { start: 
   return { start: first, end: last < first ? first : last };
 }
 
+/** Journée entière lue sur le téléphone, ramenée à minuit heure locale (comme `CopiedEvent`). */
+export function fromPhoneAllDay(start: Date, end: Date, android: boolean): { start: Date; end: Date } {
+  const range = allDayRange(start, end, android);
+  return { start: midnight(range.start), end: midnight(addDays(range.end, 1)) };
+}
+
+/** L'inverse, à l'écriture : temps universel pour Android, dernière seconde du dernier jour pour l'iPhone. */
+export function toPhoneAllDay(start: Date, end: Date, android: boolean): { startDate: Date; endDate: Date; timeZone?: string } {
+  if (!android) return { startDate: start, endDate: new Date(end.getTime() - 1000) };
+  const utc = (d: Date) => new Date(`${dayKey(d)}T00:00:00Z`);
+  return { startDate: utc(start), endDate: utc(end), timeZone: "UTC" };
+}
+
 const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
@@ -118,7 +140,7 @@ const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLow
  * Les événements du téléphone ce jour-là, journées entières d'abord. Un
  * événement déjà noté dans Passerelle (même titre, même heure) n'apparaît pas deux fois.
  */
-export function phoneEventsOn(events: PhoneEvent[], day: string, tasks: Pick<Task, "title" | "time">[] = []): PhoneDayEvent[] {
+export function phoneEventsOn(events: PhoneEvent[], day: string, tasks: Pick<Task, "title" | "time" | "allDay">[] = []): PhoneDayEvent[] {
   const midnight = parseDay(day);
   midnight.setHours(0, 0, 0, 0);
   const next = parseDay(addDays(day, 1));
@@ -141,5 +163,5 @@ export function phoneEventsOn(events: PhoneEvent[], day: string, tasks: Pick<Tas
     else if (!startsToday) out.push({ ...e, key, time: "00:00", until: `→ ${hhmm(end)}` });
     else out.push({ ...e, key, time: hhmm(start), until: instant ? "" : endsToday ? `→ ${hhmm(end)}` : "début" });
   }
-  return out.filter((e) => !tasks.some((t) => t.time === e.time && same(t.title, e.title))).sort((a, b) => a.time.localeCompare(b.time));
+  return out.filter((e) => !tasks.some((t) => (t.allDay ? "" : t.time) === e.time && same(t.title, e.title))).sort((a, b) => a.time.localeCompare(b.time));
 }

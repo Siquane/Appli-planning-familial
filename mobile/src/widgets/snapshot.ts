@@ -13,7 +13,7 @@ export type WidgetName = (typeof WIDGET_NAMES)[number];
 export interface WidgetSnapshot {
   savedAt: string;
   /** `who`: first names of the assigned members (« Léa, Tom », « Léa +2 »); absent in older snapshots. */
-  /** `ongoing` : « jour 2/3 », les jours suivants d'un rendez-vous sur plusieurs jours (à la place de l'heure). */
+  /** `ongoing` : « jour 2/3 », les jours suivants d'un rendez-vous sur plusieurs jours, ou « toute la journée » (à la place de l'heure). */
   /** `day` : date d'un rendez-vous (« AAAA-MM-JJ »), absent pour la semaine type. */
   tasks: { title: string; time: string; weekday: Weekday; who?: string; day?: string | null; ongoing?: string }[];
   /** Dinners of the week, recipe titles already resolved. */
@@ -51,7 +51,7 @@ export function buildSnapshot(
         weekday: t.weekday,
         who: whoLabel(t.memberIds ?? [], members),
         day: t.appointmentDate ?? null,
-        ...(t.span?.index ? { ongoing: spanLabel(t.span) } : {}),
+        ...(t.allDay ? { ongoing: t.span ? spanLabel(t.span) : "toute la journée" } : t.span?.index ? { ongoing: spanLabel(t.span) } : {}),
       })),
     dinners: meals
       .filter((m) => m.type === "dîner")

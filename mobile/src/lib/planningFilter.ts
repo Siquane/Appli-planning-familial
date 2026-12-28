@@ -31,6 +31,6 @@ export function filterRecurring<T extends Pick<Task, "recurring">>(tasks: T[], h
   return hide ? tasks.filter((t) => !t.recurring) : tasks;
 }
 
-/** École et Travail sont des créneaux, pas des tâches à cocher ; un rendez-vous sur plusieurs jours se coche le dernier. */
+/** École et Travail sont des créneaux, pas des tâches à cocher, un événement non plus ; un rendez-vous sur plusieurs jours se coche le dernier. */
 export const NOT_CHECKABLE: Category[] = ["École", "Travail"];
-export const isCheckable = (task: Pick<Task, "category" | "span">) => !NOT_CHECKABLE.includes(task.category) && (!task.span || task.span.index === task.span.count - 1);
+export const isCheckable = (task: Pick<Task, "category" | "span" | "isEvent">) => !task.isEvent && !NOT_CHECKABLE.includes(task.category) && (!task.span || task.span.index === task.span.count - 1);

@@ -12,7 +12,7 @@ import type { Task } from "@prisma/client";
 import { familyMemberIds } from "../lib/familyMembers";
 import { patchSchema, realDay } from "../lib/validation";
 import { isMondayKey } from "../lib/stars";
-import { MAX_APPOINTMENT_MINUTES, MAX_TASK_MINUTES, onDays, touchingDays } from "../lib/multiDay";
+import { MAX_APPOINTMENT_MINUTES, MAX_TASK_MINUTES, isWholeDays, onDays, touchingDays, wholeDays } from "../lib/multiDay";
 import { isReminderCode, legacyFromReminders, MAX_REMINDERS, normalizeReminders, remindersFromLegacy } from "../lib/taskReminders";
 
 export const tasksRouter = Router();
@@ -42,6 +42,8 @@ function serializeTask(task: TaskWithMembers) {
     stars: task.stars,
     inDigest: task.inDigest,
     appointmentDate: task.appointmentDate,
+    isEvent: task.isEvent,
+    allDay: task.allDay,
     location: task.location,
     remind: task.remind,
     reminders: task.reminders,
@@ -79,6 +81,9 @@ const taskSchema = z.object({
   appointmentDate: realDay
     .nullable()
     .optional(),
+  // Événement : rendez-vous qui ne se coche pas ; allDay : sans heure, un ou plusieurs jours entiers.
+  isEvent: z.boolean().default(false),
+  allDay: z.boolean().default(false),
   location: z.string().max(200).default(""),
   remind: z.enum(["hour", "eve"]).nullable().optional(),
   reminders: z
@@ -106,6 +111,20 @@ function reminderFields(d: TaskInput, isAppointment: boolean) {
   else if (d.reminder !== undefined || d.remind !== undefined) reminders = remindersFromLegacy(d, isAppointment);
   else return undefined;
   return { reminders, ...legacyFromReminders(reminders, isAppointment) };
+}
+
+/**
+ * Événement et journée entière, toujours d'accord avec l'heure et la durée. Une
+ * appli pas encore à jour qui change l'heure d'une journée entière en refait un
+ * événement avec une heure. Une tâche de la semaine type n'est jamais un événement.
+ */
+function eventFields(d: TaskInput, isAppointment: boolean, existing?: Task) {
+  if (!isAppointment) return { isEvent: false, allDay: false };
+  const time = d.time ?? existing?.time ?? "00:00";
+  const duration = d.duration ?? existing?.duration ?? 0;
+  const isEvent = d.isEvent ?? existing?.isEvent ?? false;
+  if (d.allDay) return { isEvent, allDay: true, time: "00:00", duration: wholeDays(duration) };
+  return { isEvent, allDay: d.allDay === undefined && !!existing?.allDay && isWholeDays(time, duration) };
 }
 
 /** Jour de la semaine (0 = lundi) et date stockée d'un rendez-vous. */
@@ -159,13 +178,14 @@ tasksRouter.post("/", async (req, res) => {
       synced: d.synced,
       notes: d.notes,
       seriesId: d.seriesId ?? null,
-      stars: d.stars,
+      stars: d.appointmentDate && d.isEvent ? 0 : d.stars,
       inDigest: d.inDigest,
       location: d.location,
       holidayMode: d.holidayMode ?? "auto",
       holidayTime: d.holidayTime ?? null,
       ...(reminderFields(d, !!d.appointmentDate) ?? { reminders: [], reminder: false, remind: null }),
       appointmentDate: d.appointmentDate ?? null,
+      ...eventFields(d, !!d.appointmentDate),
       ...(d.appointmentDate ? appointmentFields(d.appointmentDate) : {}),
       members: { create: members.map((memberId) => ({ memberId })) },
     },
@@ -203,6 +223,7 @@ tasksRouter.patch("/:id", async (req, res) => {
     where: { id: existing.id },
     data: {
       ...rest,
+      ...eventFields(d, isAppointment, existing),
       ...(day ? { appointmentDate: day } : {}),
       ...(reminderFields(d, isAppointment) ?? {}),
       date: d.weekday !== undefined ? dateForWeekday(d.weekday as Weekday) : undefined,
@@ -249,6 +270,7 @@ tasksRouter.put("/:id/done", async (req, res) => {
   if (!parsed.success) return res.status(400).json({ error: "Ce jour n'est pas valable. Choisis-en un autre." });
   const task = await loadOwnedTask(req.userId!, req.params.id);
   if (!task) return res.status(404).json({ error: "Introuvable : ça a peut-être été supprimé entre-temps. Actualise l'écran." });
+  if (task.isEvent) return res.status(400).json({ error: "Un événement ne se coche pas." });
   // École et Travail sont des créneaux, pas des tâches à cocher.
   if (task.category === "École" || task.category === "Travail") return res.status(400).json({ error: "Les tâches École et Travail ne se cochent pas." });
   await prisma.taskDone.upsert({
@@ -288,12 +310,12 @@ const autoSlotSchema = z.object({
   duration: z.number().int().min(1).max(24 * 60).optional(),
 });
 
-/** Tâches de la semaine en cours, heures de travail de la semaine et mode vacances appliqués (une tâche suspendue ne bloque pas de créneau). Les rendez-vous d'une autre semaine (heure de Paris) ne gênent pas. */
+/** Tâches de la semaine en cours, heures de travail de la semaine et mode vacances appliqués (une tâche suspendue ne bloque pas de créneau). Les rendez-vous d'une autre semaine (heure de Paris) et les journées entières (un anniversaire) ne gênent pas. */
 async function weekTasks(familyId: string) {
   const week = mondayOf(parisDay());
   const sunday = addDayKey(week, 6);
   const [rows, owner, workWeeks] = await Promise.all([
-    prisma.task.findMany({ where: { userId: familyId, ...touchingDays(week, sunday) }, include }),
+    prisma.task.findMany({ where: { userId: familyId, allDay: false, ...touchingDays(week, sunday) }, include }),
     prisma.user.findUnique({ where: { id: familyId }, select: { schoolZone: true } }),
     familyWorkWeeks(familyId, week),
   ]);

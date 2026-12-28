@@ -60,7 +60,7 @@ outingsRouter.post("/ideas", async (req, res) => {
       prisma.familyMember.findMany({ where: { userId: req.userId }, select: { age: true, birthday: true } }),
       prisma.task.findMany({
         where: { userId: req.userId, ...touchingDays(day, day) },
-        select: { id: true, title: true, time: true, duration: true, category: true, appointmentDate: true, weekday: true, holidayMode: true, holidayTime: true },
+        select: { id: true, title: true, time: true, duration: true, category: true, appointmentDate: true, allDay: true, weekday: true, holidayMode: true, holidayTime: true },
       }),
     ]);
     // Jour de vacances scolaires : l'école et le sport suspendus ne prennent pas de temps.
@@ -69,6 +69,7 @@ outingsRouter.post("/ideas", async (req, res) => {
     const busy = applyHolidayMode(dayTasks, await familyHolidayWeekdays(owner?.schoolZone, mondayOf(day)))
       .sort((a, b) => a.time.localeCompare(b.time))
       .map((t) => {
+        if (t.allDay) return `toute la journée : ${t.title}`;
         const [h, m] = t.time.split(":").map(Number);
         const end = Math.min(h * 60 + m + t.duration, 23 * 60 + 59);
         return `${t.time}-${String(Math.floor(end / 60)).padStart(2, "0")}:${String(end % 60).padStart(2, "0")} ${t.title}`;

@@ -3,7 +3,7 @@ import { router, type Href } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Text } from "./Text";
 import { useIsChildAccount } from "../state/authStore";
-import { BookIcon, CalendarIcon, ClockIcon, DocumentIcon, MealIcon, NoteIcon, SplitIcon, WalletIcon } from "./icons";
+import { BookIcon, CalendarIcon, ClockIcon, DocumentIcon, MealIcon, NoteIcon, PartyIcon, SplitIcon, WalletIcon } from "./icons";
 import { color, radius, space } from "../theme/tokens";
 
 type Item = { label: string; hint: string; href: Href; Icon: (p: { size: number; color: string }) => React.JSX.Element; tint: () => string };
@@ -13,6 +13,7 @@ type Item = { label: string; hint: string; href: Href; Icon: (p: { size: number;
 export const QUICK_ADD_ITEMS: Item[] = [
   { label: "Tâche", hint: "Planning de la famille", href: "/task/new", Icon: CalendarIcon, tint: () => color.pillar1 },
   { label: "Rendez-vous", hint: "À une date précise", href: "/task/new?kind=appointment", Icon: ClockIcon, tint: () => color.pillar1 },
+  { label: "Événement", hint: "Fête, week-end, vacances…", href: "/task/new?kind=event", Icon: PartyIcon, tint: () => color.pillar1 },
   { label: "Repas", hint: "Menu de la semaine", href: "/repas", Icon: MealIcon, tint: () => color.pillar2 },
   { label: "Recette", hint: "Livre de recettes", href: "/recipe/new", Icon: BookIcon, tint: () => color.pillar2 },
   { label: "Dépense du mois", hint: "Mon budget", href: "/expense/new", Icon: WalletIcon, tint: () => color.pillar3 },

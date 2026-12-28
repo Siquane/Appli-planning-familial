@@ -7,7 +7,7 @@ import { Tag } from "../../src/components/Tag";
 import { TopBar } from "../../src/components/TopBar";
 import { Avatar } from "../../src/components/Avatar";
 import { CalendarIcon, ClockIcon, DeadlineIcon, PinIcon, StarIcon } from "../../src/components/icons";
-import { appointmentDayLabel, appointmentEnd, lastDay, shortDate, weekTitle } from "../../src/lib/appointments";
+import { appointmentDayLabel, appointmentEnd, datedKind, lastDay, shortDate, weekTitle } from "../../src/lib/appointments";
 import { Button } from "../../src/components/Button";
 import { isChild, starsLabel, weekKey } from "../../src/lib/stars";
 import { errorText } from "../../src/lib/errors";
@@ -53,7 +53,7 @@ export default function TaskDetailScreen() {
   const assigned = task.memberIds.map((mid) => members.find((m) => m.id === mid)).filter((m): m is NonNullable<typeof m> => !!m);
 
   // Rendez-vous sur plusieurs jours : début et fin à la place de la durée.
-  const end = task.appointmentDate && lastDay(task) !== task.appointmentDate ? appointmentEnd(task.appointmentDate, task.time, task.duration) : null;
+  const end = task.appointmentDate && !task.allDay && lastDay(task) !== task.appointmentDate ? appointmentEnd(task.appointmentDate, task.time, task.duration) : null;
 
   const siblings = seriesOf(tasks, task);
   const schedule: DayTimes = {};
@@ -70,7 +70,7 @@ export default function TaskDetailScreen() {
   async function remove(ids: string[]) {
     try {
       for (const tid of ids) await deleteTask.mutateAsync(tid);
-      useToastStore.getState().show(ids.length > 1 ? "Tâches supprimées." : "Tâche supprimée.");
+      useToastStore.getState().show(ids.length > 1 ? "Tâches supprimées." : task?.isEvent ? "Événement supprimé." : "Tâche supprimée.");
       router.back();
     } catch (e) {
       useToastStore.getState().show(errorText(e, "supprimer la tâche"));
@@ -86,7 +86,7 @@ export default function TaskDetailScreen() {
       ]);
       return;
     }
-    Alert.alert("Supprimer la tâche", `Supprimer « ${task!.title} » ?`, [
+    Alert.alert(task!.isEvent ? "Supprimer l'événement" : "Supprimer la tâche", `Supprimer « ${task!.title} » ?`, [
       { text: "Annuler", style: "cancel" },
       { text: "Supprimer", style: "destructive", onPress: () => remove([task!.id]) },
     ]);
@@ -104,7 +104,7 @@ export default function TaskDetailScreen() {
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
           <Tag label={task.category} tint={categoryColor(task.category)} />
           {task.priority === "high" && <Tag label={priorityLabel(task.priority)} variant="outline" />}
-          {task.appointmentDate && <Tag label="Rendez-vous" variant="outline" />}
+          {task.appointmentDate && <Tag label={datedKind(task)} variant="outline" />}
           {task.recurring && <Tag label="Récurrente" variant="neutral" />}
           {taskReminders(task).map((code) => (
             <Tag key={code} label={`Rappel ${reminderLabel(code).charAt(0).toLowerCase()}${reminderLabel(code).slice(1)}`} variant="neutral" />
@@ -123,7 +123,7 @@ export default function TaskDetailScreen() {
               Tous les jours de cette tâche : {describeSchedule(schedule)}
             </Text>
           )}
-          <Row icon={<ClockIcon size={16} color={color.neutral400} />} label={end ? `De ${task.time} jusqu'au ${appointmentDayLabel(end.day)} à ${end.time}` : `${task.time} · ${formatDuration(task.duration)}`} />
+          <Row icon={<ClockIcon size={16} color={color.neutral400} />} label={task.allDay ? (lastDay(task) !== task.appointmentDate ? `Toute la journée, jusqu'au ${appointmentDayLabel(lastDay(task))}` : "Toute la journée") : end ? `De ${task.time} jusqu'au ${appointmentDayLabel(end.day)} à ${end.time}` : `${task.time} · ${formatDuration(task.duration)}`} />
           {special.map((w) => (
             <Text key={w.week} size={13} tone="accent">
               {weekTitle(w.week)} : {changesSummary(w.changes)}
@@ -139,7 +139,7 @@ export default function TaskDetailScreen() {
         {assigned.length > 0 && (
           <View style={{ gap: space.sm }}>
             <Text weight="medium" size={13} tone="muted">
-              Assignée à
+              {task.isEvent ? "Pour" : "Assignée à"}
             </Text>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.md }}>
               {assigned.map((m) => (
@@ -154,7 +154,7 @@ export default function TaskDetailScreen() {
           </View>
         )}
 
-        {(task.stars ?? 1) > 0 && !viewerIsChild && assigned.some((m) => isChild(m)) && (
+        {!task.isEvent && (task.stars ?? 1) > 0 && !viewerIsChild && assigned.some((m) => isChild(m)) && (
           <View style={{ gap: space.sm }}>
             <Text weight="medium" size={13} tone="muted">
               Étoiles cette semaine · {starsLabel(task.stars ?? 1)} par enfant
@@ -195,7 +195,7 @@ export default function TaskDetailScreen() {
           </View>
         )}
 
-        {(task.stars ?? 1) > 0 && viewerIsChild && assigned.some((m) => m.id === user?.childMemberId && isChild(m)) && (() => {
+        {!task.isEvent && (task.stars ?? 1) > 0 && viewerIsChild && assigned.some((m) => m.id === user?.childMemberId && isChild(m)) && (() => {
           const done = !!starsState?.completions.some((c) => c.taskId === task.id && c.memberId === user?.childMemberId);
           const claim = starsState?.claims?.find((c) => c.taskId === task.id && c.memberId === user?.childMemberId && c.week === week);
           return (

@@ -1,5 +1,5 @@
 import type { Task } from "../../api/types";
-import { allDayRange, diffEvents, eventsToCopy, phoneEventsOn, type CopiedEvent, type PhoneEvent } from "../phoneCalendar";
+import { allDayRange, diffEvents, eventsToCopy, fromPhoneAllDay, phoneEventsOn, toPhoneAllDay, type CopiedEvent, type PhoneEvent } from "../phoneCalendar";
 
 const t = (over: Partial<Task>): Task => ({ ...({ id: "x", title: "Foot", category: "Loisirs", appointmentDate: null, time: "17:00", duration: 60, weekday: 2, memberIds: [], notes: "", location: "", holidayMode: "auto" } as unknown as Task), ...over });
 // Mardi 29 décembre 2026 ; la semaine commence le lundi 28.
@@ -28,12 +28,23 @@ describe("copie vers le téléphone", () => {
     const members = [{ id: "m", name: "Jules Martin" }] as never;
     // Du 27 au 29 mars : le passage à l'heure d'été ne décale pas l'heure de fin.
     expect(eventsToCopy([trip, t({}), t({ appointmentDate: "2026-12-20" })], { ...base, members, copy: "appointments" })).toEqual([
-      { title: "Week-end (Jules)", start: at(3, 27, 9), end: at(3, 29, 10), location: "", notes: "" },
+      { title: "Week-end (Jules)", start: at(3, 27, 9), end: at(3, 29, 10), allDay: false, location: "", notes: "" },
     ]);
   });
 
+  it("journée entière : de minuit à minuit, et la même chose à la relecture", () => {
+    const party = t({ appointmentDate: "2027-03-27", time: "00:00", duration: 2 * 1440, isEvent: true, allDay: true, title: "Fête" });
+    const [e] = eventsToCopy([party], { ...base, copy: "appointments" });
+    expect(e).toMatchObject({ start: at(3, 27, 0), end: at(3, 29, 0), allDay: true });
+    for (const android of [true, false]) {
+      const w = toPhoneAllDay(e.start, e.end, android);
+      expect(fromPhoneAllDay(w.startDate, w.endDate, android)).toEqual({ start: e.start, end: e.end });
+    }
+    expect(toPhoneAllDay(e.start, e.end, true).startDate.toISOString()).toBe("2027-03-27T00:00:00.000Z");
+  });
+
   it("ne touche qu'à ce qui a changé, et enlève les doublons", () => {
-    const e = (title: string, h: number): CopiedEvent => ({ title, start: at(1, 4, h), end: at(1, 4, h + 1), location: "", notes: "" });
+    const e = (title: string, h: number): CopiedEvent => ({ title, start: at(1, 4, h), end: at(1, 4, h + 1), allDay: false, location: "", notes: "" });
     const { create, remove } = diffEvents([e("A", 8), e("B", 10)], [e("A", 8), e("A", 8), e("B", 9)]);
     expect(create).toEqual([e("B", 10)]);
     expect(remove).toEqual(expect.arrayContaining([e("A", 8), e("B", 9)]));

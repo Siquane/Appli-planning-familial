@@ -114,6 +114,10 @@ export interface Task {
   inDigest: boolean;
   /** Rendez-vous : date précise « AAAA-MM-JJ » (null = tâche de la semaine type). */
   appointmentDate: string | null;
+  /** Événement (fête, week-end, vacances) : daté comme un rendez-vous, mais ne se coche pas. */
+  isEvent?: boolean;
+  /** Journée entière, sans heure : `time` vaut « 00:00 » et `duration` des jours entiers. */
+  allDay?: boolean;
   location: string;
   /** Rappel d'un rendez-vous : 1 h avant ou la veille à 20 h. */
   remind: "hour" | "eve" | null;

@@ -26,6 +26,9 @@ describe("QuickAddSheet", () => {
     act(() => byLabel(tree, "Ajouter : Dépense du mois").props.onPress());
     expect(router.push).toHaveBeenLastCalledWith("/expense/new");
 
+    act(() => byLabel(tree, "Ajouter : Événement").props.onPress());
+    expect(router.push).toHaveBeenLastCalledWith("/task/new?kind=event");
+
     act(() => byLabel(tree, "Ajouter : Tâche").props.onPress());
     expect(router.push).toHaveBeenLastCalledWith("/task/new");
   });

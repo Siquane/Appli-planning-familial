@@ -380,13 +380,22 @@ export interface PlannedNotification {
   reminder?: boolean;
 }
 
+/** « Rendez-vous aujourd'hui », « 2 événements aujourd'hui », ou « Aujourd'hui : 3 choses prévues » pour un mélange. */
+function datedDayTitle(tasks: Pick<Task, "isEvent">[]): string {
+  const n = tasks.length;
+  const events = tasks.filter((t) => t.isEvent).length;
+  if (events === 0) return n > 1 ? `${n} rendez-vous aujourd'hui` : "Rendez-vous aujourd'hui";
+  if (events === n) return n > 1 ? `${n} événements aujourd'hui` : "Événement aujourd'hui";
+  return `Aujourd'hui : ${n} choses prévues`;
+}
+
 /** Les notifications des rendez-vous à venir, des plus proches aux plus lointaines. */
 export function appointmentNotifications(tasks: Task[], members: Member[], morning: { enabled: boolean; time: string }, now: Date = new Date(), remindersOn = true): PlannedNotification[] {
   const upcoming = tasks.filter((t) => t.appointmentDate && t.appointmentDate >= dayKey(now));
   const planned: PlannedNotification[] = [];
   for (const t of remindersOn ? upcoming : []) {
     for (const code of taskReminders(t)) {
-      const at = datedReminderMoment(t.appointmentDate!, t.time, code, now);
+      const at = datedReminderMoment(t.appointmentDate!, t.time, code, now, t.allDay);
       if (at) planned.push({ identifier: `${APPOINTMENT_ID_PREFIX}${t.id}:${code}`, date: at, reminder: true, ...reminderContent(t, code, members) });
     }
   }
@@ -398,15 +407,15 @@ export function appointmentNotifications(tasks: Task[], members: Member[], morni
       at.setHours(h, m, 0, 0);
       if (at <= now) continue;
       // Un rendez-vous commencé les jours d'avant est rappelé dans la liste, sans créer de résumé à lui seul.
-      const lines = tasks
+      const listed = tasks
         .flatMap((t) => splitDays(t))
         .filter((t) => t.appointmentDate === day && t.inDigest !== false)
-        .sort((a, b) => a.time.localeCompare(b.time))
-        .map((t) => {
+        .sort((a, b) => a.time.localeCompare(b.time));
+      const lines = listed.map((t) => {
           const who = whoLabel(t.memberIds ?? [], members);
-          return `${t.span?.index ? "" : `${t.time} `}${t.title}${t.span ? ` (${spanLabel(t.span)})` : ""}${t.location?.trim() ? ` · ${t.location.trim()}` : ""}${who ? ` · ${who}` : ""}`;
+          return `${t.span?.index || t.allDay ? "" : `${t.time} `}${t.title}${t.span ? ` (${spanLabel(t.span)})` : ""}${t.location?.trim() ? ` · ${t.location.trim()}` : ""}${who ? ` · ${who}` : ""}`;
         });
-      planned.push({ identifier: `${APPOINTMENT_DAY_ID_PREFIX}${day}`, date: at, title: lines.length > 1 ? `${lines.length} rendez-vous aujourd'hui` : "Rendez-vous aujourd'hui", body: lines.join("\n") });
+      planned.push({ identifier: `${APPOINTMENT_DAY_ID_PREFIX}${day}`, date: at, title: datedDayTitle(listed), body: lines.join("\n") });
     }
   }
   return planned.sort((a, b) => a.date.getTime() - b.date.getTime()).slice(0, APPOINTMENT_MAX_SCHEDULED);

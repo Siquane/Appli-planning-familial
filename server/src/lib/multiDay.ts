@@ -12,6 +12,11 @@ export const MAX_APPOINTMENT_MINUTES = MAX_APPOINTMENT_DAYS * DAY;
 /** Une tâche de la semaine type dure au plus 16 h. */
 export const MAX_TASK_MINUTES = 960;
 
+/** Une journée entière : de minuit à minuit, un ou plusieurs jours. */
+export const isWholeDays = (time: string, duration: number) => time === "00:00" && duration > 0 && duration % DAY === 0;
+/** Arrondi au jour entier du dessus. */
+export const wholeDays = (duration: number) => Math.max(1, Math.ceil(duration / DAY)) * DAY;
+
 /** Place du jour dans le rendez-vous : « jour 2 sur 3 » = { index: 1, count: 3 }. */
 export interface DaySpan {
   index: number;

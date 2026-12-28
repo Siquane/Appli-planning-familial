@@ -79,6 +79,13 @@ describe("appointments", () => {
     ]);
   });
 
+  it("names events, without an hour when they last all day", () => {
+    const party = { ...rdv, id: "e1", title: "Fête", time: "00:00", duration: 1440, isEvent: true, allDay: true, location: "", remind: null };
+    const recap = (tasks: Task[]) => appointmentNotifications(tasks, [], { enabled: true, time: "09:00" }, now).map((n) => [n.title, n.body]);
+    expect(recap([party])).toEqual([["Événement aujourd'hui", "Fête"]]);
+    expect(recap([party, { ...rdv, remind: null }])).toEqual([["Aujourd'hui : 2 choses prévues", "Fête\n14:30 Dentiste · Cabinet Dupont"]]);
+  });
+
   it("plans several reminders, and none when the phone's switch is off", () => {
     const two = { ...rdv, reminders: ["m60", "morning"] };
     expect(appointmentNotifications([two], [], { enabled: false, time: "09:00" }, now).map((n) => [n.identifier, n.date])).toEqual([

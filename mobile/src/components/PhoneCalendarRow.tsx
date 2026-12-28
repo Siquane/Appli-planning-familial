@@ -68,8 +68,8 @@ export function PhoneCalendarRow() {
           />
           <Text size={12} tone="faint">
             {copy === "all"
-              ? `Tes tâches des ${COPY_WEEKS} prochaines semaines et tes rendez-vous vont dans un calendrier « Passerelle », mis à jour quand tu ouvres l'appli.`
-              : "Tes rendez-vous vont dans un calendrier « Passerelle », mis à jour quand tu ouvres l'appli."}{" "}
+              ? `Tes tâches des ${COPY_WEEKS} prochaines semaines et tes rendez-vous et événements vont dans un calendrier « Passerelle », mis à jour quand tu ouvres l'appli.`
+              : "Tes rendez-vous et événements vont dans un calendrier « Passerelle », mis à jour quand tu ouvres l'appli."}{" "}
             Les rendez-vous du téléphone s'affichent dans ton Planning : ils restent sur ce téléphone, ta famille ne les voit pas.
           </Text>
         </>

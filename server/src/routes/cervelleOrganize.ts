@@ -525,7 +525,8 @@ export function mountOrganize(router: Router, d: OrganizeDeps) {
     }
 
     if (direction !== "to_passerelle") {
-      const tasks = await prisma.task.findMany({ where: { userId: familyId, members: { some: { memberId } } } });
+      // Une journée entière (anniversaire, week-end) n'est pas un créneau : elle bloquerait tout l'agenda.
+      const tasks = await prisma.task.findMany({ where: { userId: familyId, allDay: false, members: { some: { memberId } } } });
       const imported = events.filter((e) => e.source === "passerelle");
       // Un rendez-vous sur plusieurs jours donne un créneau par jour.
       const left = [...imported];
