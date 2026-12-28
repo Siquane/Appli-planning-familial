@@ -16,12 +16,16 @@ export async function startOAuthConnect(provider: "google" | "microsoft"): Promi
   return { ok: /[?&]status=connected/.test(result.url) };
 }
 
-// Apple has no OAuth: the app writes directly to the on-device calendar via
-// expo-calendar, and this just records the connection server-side so
-// GET /calendar/status stays consistent across all three providers.
+// The phone's own calendar has no OAuth: this asks for the system permission,
+// then records the connection server-side so GET /calendar/status stays
+// consistent across all three providers. Nothing writes events there yet.
 export async function connectAppleCalendar(): Promise<{ ok: boolean; reason?: string }> {
-  const { status } = await Calendar.requestCalendarPermissionsAsync();
-  if (status !== "granted") return { ok: false, reason: "Autorisation calendrier refusée." };
+  // Without the « Async » suffix: since SDK 58 the old names, still exported
+  // by expo-calendar, always throw.
+  const { status } = await Calendar.requestCalendarPermissions();
+  if (status !== "granted") return { ok: false, reason: PERMISSION_REFUSED };
   await calendarApi.connectApple();
   return { ok: true };
 }
+
+const PERMISSION_REFUSED = "Accès au calendrier refusé. Autorise-le dans les réglages du téléphone (Applications, Passerelle, Autorisations), puis réessaie.";

@@ -97,7 +97,7 @@ export default function ProfileScreen() {
           useToastStore.getState().show("Le calendrier du téléphone n'est disponible que dans l'appli mobile.");
         } else {
           const res = await connectAppleCalendar();
-          useToastStore.getState().show(res.ok ? "Calendrier du téléphone connecté." : (res.reason ?? "Impossible de connecter le calendrier du téléphone. Autorise l'accès au calendrier dans les réglages du téléphone, puis réessaie."));
+          useToastStore.getState().show(res.ok ? "Accès au calendrier du téléphone autorisé." : res.reason!);
           refetch();
         }
       } else {
@@ -107,6 +107,9 @@ export default function ProfileScreen() {
         if (res.ok) useToastStore.getState().show(`${provider === "google" ? "Google Agenda" : "Outlook"} connecté.`);
         refetch();
       }
+    } catch (e) {
+      // Sans message, le bouton semblait ne rien faire.
+      useToastStore.getState().show(errorText(e, "connecter le calendrier"));
     } finally {
       setConnecting(null);
     }
