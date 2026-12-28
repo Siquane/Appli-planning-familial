@@ -241,7 +241,7 @@ async function syncHolidayNotificationsNow(planned: HolidayNotification[]): Prom
       await Notifications.cancelScheduledNotificationAsync(p.identifier).catch(() => {});
       await Notifications.scheduleNotificationAsync({
         identifier: p.identifier,
-        content: { title: p.title, body: p.body, data: { url: "/home" } },
+        content: { title: p.title, body: p.body, data: { url: p.url } },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: p.date },
       });
     })

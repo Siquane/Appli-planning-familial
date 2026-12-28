@@ -1,4 +1,4 @@
-import { applyHolidayMode, applyHolidayModeAhead, holidayBanner, holidayEffect, holidayNotifications, isHoliday } from "../schoolHolidays";
+import { applyHolidayMode, applyHolidayModeAhead, holidayBanner, holidayChoice, holidayPatch, shiftTime, holidayEffect, holidayNotifications, isHoliday } from "../schoolHolidays";
 import type { Task } from "../../api/types";
 
 const HOLIDAYS = [
@@ -28,7 +28,7 @@ describe("holidayNotifications", () => {
     expect(n.map((x) => x.identifier)).toEqual(["holiday:back:2027-01-04", "holiday:start:2027-05-06", "holiday:back:2027-05-10"]);
     expect(n[0].date).toEqual(new Date(2027, 0, 3, 18));
     expect(n[0].body).toBe("Pense à préparer les cartables pour lundi 4 janv.");
-    expect(holidayNotifications(HOLIDAYS, new Date(2026, 11, 1))[0]).toMatchObject({ title: "Vacances demain", body: "Les vacances de Noël commencent demain. Profites-en bien !" });
+    expect(holidayNotifications(HOLIDAYS, new Date(2026, 11, 1))[0]).toMatchObject({ title: "Vacances demain", body: "Les vacances de Noël commencent demain. Touche ici pour régler tes tâches pendant les vacances.", url: "/holiday-tasks" });
   });
 });
 
@@ -59,5 +59,21 @@ describe("applyHolidayModeAhead", () => {
     expect(applyHolidayModeAhead(tasks, HOLIDAYS, new Date(2027, 0, 3, 18)).map((x) => x.id)).toEqual(["mon"]);
     // Mardi 22 décembre : le lundi suivant est encore en vacances.
     expect(applyHolidayModeAhead(tasks, HOLIDAYS, new Date(2026, 11, 22))).toEqual([]);
+  });
+});
+
+describe("holiday choices", () => {
+  const t = (over: Partial<Task>): Task => ({ ...({ id: "x", title: "T", category: "Maison", appointmentDate: null, time: "07:30", weekday: 0, holidayMode: "auto", holidayTime: null } as unknown as Task), ...over });
+  it("moves 2 hours later, never past midnight", () => {
+    expect(shiftTime("07:30", 120)).toBe("09:30");
+    expect(shiftTime("22:45", 120)).toBe("23:59");
+    expect(holidayPatch(t({}), "plus2")).toEqual({ holidayMode: "shift", holidayTime: "09:30" });
+    expect(holidayPatch(t({}), "off")).toEqual({ holidayMode: "off", holidayTime: null });
+  });
+  it("shows the current choice", () => {
+    expect(holidayChoice(t({}))).toBe("keep");
+    expect(holidayChoice(t({ category: "Sport" }))).toBe("off");
+    expect(holidayChoice(t({ holidayMode: "shift", holidayTime: "09:30" }))).toBe("plus2");
+    expect(holidayChoice(t({ holidayMode: "shift", holidayTime: "11:00" }))).toBe("other");
   });
 });
