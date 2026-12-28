@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Platform, View } from "react-native";
 import { Text } from "./Text";
 import { Button } from "./Button";
@@ -12,7 +12,10 @@ import { COPY_WEEKS } from "../lib/phoneCalendar";
 
 /** Mon profil, « Synchronisation calendrier » : la ligne du calendrier de ce téléphone. */
 export function PhoneCalendarRow() {
-  const { on, copy, save } = usePhoneCalendarStore();
+  const { on, copy, save, hydrate } = usePhoneCalendarStore();
+  useEffect(() => {
+    hydrate();
+  }, [hydrate]);
   const [busy, setBusy] = useState(false);
   const show = (message: string) => useToastStore.getState().show(message);
 
