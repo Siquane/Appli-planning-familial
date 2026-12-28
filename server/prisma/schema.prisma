@@ -1485,8 +1485,10 @@ model PrideReply {
   id         String     @id @default(cuid())
   shareId    String
   share      PrideShare @relation(fields: [shareId], references: [id], onDelete: Cascade)
-  /// Le jour de la fierté dans le journal (« AAAA-MM-JJ »).
+  /// Le jour de la phrase dans le journal (« AAAA-MM-JJ »).
   day        String
+  /// Ce à quoi le parent répond : « proud » (fierté) ou « learned » (« j'ai appris… »).
+  kind       String     @default("proud")
   accountId  String
   account    User       @relation(fields: [accountId], references: [id], onDelete: Cascade)
   authorName String
@@ -1497,7 +1499,7 @@ model PrideReply {
   /// L'enfant a lu la réponse (remis à zéro si le parent la change).
   seenAt     DateTime?
 
-  @@unique([shareId, day, accountId])
+  @@unique([shareId, day, kind, accountId])
 }
 
 /// Un ado (compte enfant) dit « J'ai fini » sur une tâche ; un adulte valide

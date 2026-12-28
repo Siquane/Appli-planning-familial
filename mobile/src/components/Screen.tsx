@@ -63,7 +63,8 @@ export function Screen({ children, scroll = true, techGrid, padded = true, style
       <Container
         {...(scroll
           ? { contentContainerStyle: [{ padding: padded ? gutter : 0, gap: gutter }, style], showsVerticalScrollIndicator: false, refreshControl }
-          : { style: [{ flex: 1, padding: padded ? gutter : 0, gap: gutter }, style] })}
+          : // Sans marge, l'écran gère les siennes : pas d'écart en plus sous la barre du titre.
+            { style: [{ flex: 1, padding: padded ? gutter : 0, gap: padded ? gutter : 0 }, style] })}
       >
         {children}
       </Container>

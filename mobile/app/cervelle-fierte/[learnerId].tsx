@@ -1,8 +1,8 @@
-import { useEffect } from "react";
-import { Share, View } from "react-native";
+import { useEffect, type ReactNode } from "react";
+import { ActivityIndicator, Share, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
-import { api, API_URL } from "../../src/api/client";
+import { api, ApiError, API_URL } from "../../src/api/client";
 import { Screen } from "../../src/components/Screen";
 import { Text } from "../../src/components/Text";
 import { Card } from "../../src/components/Card";
@@ -10,12 +10,17 @@ import { Button } from "../../src/components/Button";
 import { KeyboardScrollView } from "../../src/components/KeyboardScrollView";
 import { PrideReplyRow } from "../../src/components/PrideReplyRow";
 import { TopBar } from "../../src/components/TopBar";
-import type { PrideReply } from "../../src/lib/prideReply";
+import { CheckIcon, StarIcon } from "../../src/components/icons";
+import { weekdayOfDay } from "../../src/lib/appointments";
+import { de } from "../../src/lib/elision";
+import { errorText } from "../../src/lib/errors";
+import { weekDots, type PrideReplies } from "../../src/lib/prideReply";
+import { WEEKDAYS_FULL } from "../../src/lib/weekdays";
 import { color, gutter, space } from "../../src/theme/tokens";
 
 // « Journal de fierté » qu'un enfant envoie depuis Cervelle le dimanche : ce
 // qu'il a appris, ce dont il est fier, ses jours de travail. Pas de note.
-// Le parent peut répondre aux fiertés qu'il veut (émoji, petit mot).
+// Le parent peut répondre aux phrases qu'il veut (émoji, petit mot).
 
 type Pride = {
   name: string;
@@ -30,29 +35,51 @@ type Pride = {
   message: string;
   sent: boolean;
   sharePath: string | null;
-  replies?: PrideReply[];
-};
+  /** Les jours travaillés (absent si le serveur n'est pas à jour). */
+  days?: string[];
+} & PrideReplies;
 
 const MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 const dayLabel = (d: string) => `${Number(d.slice(8, 10))} ${MONTHS[Number(d.slice(5, 7)) - 1]}`;
 
-function Stat({ value, label }: { value: number; label: string }) {
+/** Une phrase de l'enfant, avec son jour. */
+function Entry({ day, text, first, children }: { day: string; text: string; first: boolean; children?: ReactNode }) {
   return (
-    <Card style={{ flex: 1, alignItems: "center", gap: 2, paddingVertical: space.md }}>
-      <Text heading size={24} weight="semibold" tone="accent">
-        {value}
-      </Text>
-      <Text size={12} tone="muted" center>
-        {label}
-      </Text>
-    </Card>
+    <View style={[{ gap: space.sm }, !first && { borderTopWidth: 1, borderTopColor: color.divider, paddingTop: space.md }]}>
+      <View style={{ gap: 2 }}>
+        <Text size={13} tone="muted">
+          {WEEKDAYS_FULL[weekdayOfDay(day)]}
+        </Text>
+        <Text size={16}>{text}</Text>
+      </View>
+      {children}
+    </View>
+  );
+}
+
+/** Une pastille par jour, pleine les jours de travail : la régularité avant les minutes. */
+function WeekDots({ week, days }: { week: string; days: string[] }) {
+  const dots = weekDots(week, days);
+  return (
+    <View accessible accessibilityLabel={`Jours de travail : ${dots.filter((d) => d.on).map((d) => d.name).join(", ")}`} style={{ flexDirection: "row", justifyContent: "space-between" }}>
+      {dots.map((d) => (
+        <View key={d.name} style={{ alignItems: "center", gap: 4 }}>
+          <View style={{ width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", borderWidth: 1.5, borderColor: d.on ? color.accent500 : color.divider, backgroundColor: d.on ? color.accent500 : "transparent" }}>
+            {d.on ? <CheckIcon size={16} color={color.bg} /> : null}
+          </View>
+          <Text size={12} tone="muted">
+            {d.name[0]}
+          </Text>
+        </View>
+      ))}
+    </View>
   );
 }
 
 export default function CervellePrideScreen() {
   const { learnerId, week } = useLocalSearchParams<{ learnerId: string; week?: string }>();
   const queryKey = ["cervellePride", learnerId, week ?? ""];
-  const { data, error } = useQuery({
+  const { data, error, isFetching, refetch } = useQuery({
     queryKey,
     queryFn: () => api.get<{ pride: Pride }>(`/cervelle/learners/${learnerId}/pride${week ? `?week=${week}` : ""}`).then((r) => r.pride),
     enabled: !!learnerId,
@@ -62,61 +89,54 @@ export default function CervellePrideScreen() {
     if (data) api.post(`/cervelle/learners/${learnerId}/pride/seen${week ? `?week=${week}` : ""}`, {}).catch(() => undefined);
   }, [data?.week]);
 
-  if (!data) {
+  const p = data;
+  if (!p) {
+    const gone = error instanceof ApiError && error.status === 404;
     return (
       <Screen scroll={false} padded={false}>
-        <TopBar title="Journal de fierté" onBack={() => router.back()} />
-        {error ? (
-          <View style={{ padding: gutter }}>
-            <Text tone="muted">Cette page n'est plus disponible.</Text>
-          </View>
-        ) : null}
+        <TopBar title="Page de la semaine" onBack={() => router.back()} />
+        <View style={{ padding: gutter, gap: space.lg }}>
+          {error ? (
+            <>
+              <Text tone="muted">{gone ? "Cette page n'est plus disponible." : errorText(error, "ouvrir cette page")}</Text>
+              {gone ? null : <Button label="Réessayer" block loading={isFetching} onPress={() => void refetch()} />}
+            </>
+          ) : (
+            <>
+              <ActivityIndicator color={color.accent} />
+              <Text tone="muted" center>
+                Je cherche sa page… Cela peut prendre une minute.
+              </Text>
+            </>
+          )}
+        </View>
       </Screen>
     );
   }
-  const p = data;
+  const reply = { learnerId, childName: p.name, queryKey };
 
   return (
     <Screen scroll={false} padded={false}>
-      <TopBar title={`La semaine de ${p.name}`} onBack={() => router.back()} />
+      <TopBar title={`La semaine ${de(p.name)}`} onBack={() => router.back()} />
       <KeyboardScrollView contentContainerStyle={{ padding: gutter, gap: space.md }}>
         <Text tone="muted" size={14}>
-          Du {dayLabel(p.week)} au {dayLabel(p.to)}. {p.name} t'envoie sa page de la semaine.
+          Du {dayLabel(p.week)} au {dayLabel(p.to)}
         </Text>
-        <View style={{ flexDirection: "row", gap: space.sm }}>
-          <Stat value={p.activeDays} label={p.activeDays > 1 ? "jours de travail" : "jour de travail"} />
-          <Stat value={p.notions.length} label={p.notions.length > 1 ? "notions apprises" : "notion apprise"} />
-          <Stat value={p.minutes} label="minutes" />
-        </View>
+        {/* Ses mots d'abord ; les chiffres et les badges viennent après. */}
         {p.message ? (
-          <Card style={{ borderLeftWidth: 3, borderLeftColor: color.accent500 }}>
-            <Text size={15}>« {p.message} »</Text>
-          </Card>
-        ) : null}
-        {p.notions.length ? (
-          <Card style={{ gap: space.xs }}>
-            <Text weight="medium">Ce que {p.name} a appris</Text>
-            {p.notions.map((n) => (
-              <Text key={n} size={14}>
-                ✓ {n}
-              </Text>
-            ))}
-          </Card>
-        ) : null}
-        {p.learned.length ? (
-          <Card style={{ gap: space.xs }}>
-            <Text weight="medium">Dans son journal : « j'ai appris… »</Text>
-            {p.learned.map((x) => (
-              <Text key={x.day} size={14}>
-                • {x.text}
-              </Text>
-            ))}
+          <Card style={{ gap: space.xs, backgroundColor: color.accent900 }}>
+            <Text size={13} tone="muted">
+              Son mot pour toi
+            </Text>
+            <Text heading size={20} weight="semibold">
+              « {p.message} »
+            </Text>
           </Card>
         ) : null}
         {p.proud.length ? (
           <Card style={{ gap: space.md }}>
             <View style={{ gap: 2 }}>
-              <Text weight="medium">Ses fiertés de la semaine</Text>
+              <Text weight="medium">Ses fiertés</Text>
               {p.sent ? (
                 <Text size={13} tone="muted">
                   Réponds à celles que tu veux.
@@ -124,23 +144,67 @@ export default function CervellePrideScreen() {
               ) : null}
             </View>
             {p.proud.map((x, i) => (
-              <View key={x.day} style={[{ gap: space.sm }, i > 0 && { borderTopWidth: 1, borderTopColor: color.divider, paddingTop: space.md }]}>
-                <Text size={15}>{x.text}</Text>
-                {p.sent ? <PrideReplyRow learnerId={learnerId} childName={p.name} day={x.day} pride={x.text} replies={p.replies} queryKey={queryKey} /> : null}
+              <Entry key={x.day} day={x.day} text={x.text} first={i === 0}>
+                {p.sent ? <PrideReplyRow {...reply} kind="proud" day={x.day} pride={x.text} replies={p.replies} /> : null}
+              </Entry>
+            ))}
+          </Card>
+        ) : null}
+        {p.learned.length ? (
+          <Card style={{ gap: space.md }}>
+            <Text weight="medium">Dans son journal : « j'ai appris… »</Text>
+            {p.learned.map((x, i) => (
+              <Entry key={x.day} day={x.day} text={x.text} first={i === 0}>
+                {/* Champ absent : serveur pas encore à jour. */}
+                {p.sent && p.journalReplies ? <PrideReplyRow {...reply} kind="learned" day={x.day} pride={x.text} replies={p.journalReplies} /> : null}
+              </Entry>
+            ))}
+          </Card>
+        ) : null}
+        {p.notions.length ? (
+          <Card style={{ gap: space.xs }}>
+            <Text weight="medium">{p.notions.length > 1 ? `${p.notions.length} notions apprises` : "1 notion apprise"}</Text>
+            {p.notions.map((n) => (
+              <Text key={n} size={14}>
+                ✓ {n}
+              </Text>
+            ))}
+          </Card>
+        ) : null}
+        {p.activeDays ? (
+          <Card style={{ gap: space.md }}>
+            <Text weight="medium">{p.activeDays > 1 ? `${p.activeDays} jours de travail` : "1 jour de travail"}</Text>
+            {p.days ? <WeekDots week={p.week} days={p.days} /> : null}
+            {p.minutes ? (
+              <Text size={13} tone="muted">
+                {p.minutes > 1 ? `${p.minutes} minutes` : "1 minute"} de révision en tout
+              </Text>
+            ) : null}
+          </Card>
+        ) : null}
+        {p.badges.length ? (
+          <Card style={{ gap: space.md }}>
+            <Text weight="medium">{p.badges.length > 1 ? `${p.badges.length} badges gagnés` : "1 badge gagné"}</Text>
+            {p.badges.map((b) => (
+              <View key={b} style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
+                <View style={{ width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: color.accent900, borderWidth: 1.5, borderColor: color.pillar3 }}>
+                  <StarIcon size={18} color={color.pillar3} />
+                </View>
+                <Text size={15} style={{ flex: 1 }}>
+                  {b}
+                </Text>
               </View>
             ))}
           </Card>
         ) : null}
-        {p.badges.length ? (
-          <Card style={{ gap: space.xs }}>
-            <Text weight="medium">Badges gagnés</Text>
-            <Text size={14}>{p.badges.join(", ")}</Text>
-          </Card>
-        ) : null}
         {p.sharePath ? (
-          <Button label="Partager avec la famille (lien)" variant="secondary" block onPress={() => Share.share({ message: `Le journal de fierté de ${p.name} : ${API_URL.replace(/\/$/, "")}${p.sharePath}` }).catch(() => undefined)} />
+          <View style={{ gap: space.sm }}>
+            <Button label="Partager la page" variant="secondary" block onPress={() => Share.share({ message: `Le journal de fierté ${de(p.name)} : ${API_URL.replace(/\/$/, "")}${p.sharePath}` }).catch(() => undefined)} />
+            <Text size={13} tone="muted" center>
+              Toute personne qui a le lien peut la lire. Tes réponses n'y sont pas.
+            </Text>
+          </View>
         ) : null}
-        <Button label="Fermer" block onPress={() => router.back()} />
       </KeyboardScrollView>
     </Screen>
   );

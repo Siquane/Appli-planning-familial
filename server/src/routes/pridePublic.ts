@@ -1,6 +1,7 @@
 import { Router } from "express";
 import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import { prisma } from "../db";
+import { de } from "../lib/elision";
 import { prideOf } from "./cervelleLearn";
 
 // Page publique du « journal de fierté » d'une semaine (GET /f/:token) : le
@@ -44,13 +45,13 @@ h2{font-size:18px;margin:0 0 8px}ul{margin:0;padding-left:20px}li{margin:4px 0}.
   if (!p) return `${head("Lien expiré")}<div class="card"><p>Ce lien n'est plus valable.</p></div></main></body></html>`;
   const first = esc(p.name.trim().split(/\s+/)[0] || p.name);
   const list = (items: { day: string; text: string }[]) => `<ul>${items.map((i) => `<li>${esc(i.text)} <span class="day">· ${dayLabel(i.day)}</span></li>`).join("")}</ul>`;
-  return `${head(`Le journal de fierté de ${p.name}`)}
-<div class="hero"><div style="font-size:40px">🌟</div><h1>Le journal de fierté de ${first}</h1><p>Semaine du ${dayLabel(p.week)} au ${dayLabel(p.to)}</p></div>
-<div class="stats"><div class="stat"><b>${p.activeDays}</b>jour${p.activeDays > 1 ? "s" : ""} de travail</div><div class="stat"><b>${p.notions.length}</b>notion${p.notions.length > 1 ? "s" : ""} apprise${p.notions.length > 1 ? "s" : ""}</div><div class="stat"><b>${p.minutes}</b>minutes</div></div>
+  return `${head(`Le journal de fierté ${de(p.name)}`)}
+<div class="hero"><div style="font-size:40px">🌟</div><h1>Le journal de fierté ${de(first)}</h1><p>Semaine du ${dayLabel(p.week)} au ${dayLabel(p.to)}</p></div>
+<div class="stats"><div class="stat"><b>${p.activeDays}</b>jour${p.activeDays > 1 ? "s" : ""} de travail</div>${p.notions.length ? `<div class="stat"><b>${p.notions.length}</b>notion${p.notions.length > 1 ? "s" : ""} apprise${p.notions.length > 1 ? "s" : ""}</div>` : ""}${p.minutes ? `<div class="stat"><b>${p.minutes}</b>minute${p.minutes > 1 ? "s" : ""} de révision</div>` : ""}</div>
 ${p.message ? `<div class="card msg">« ${esc(p.message)} »</div>` : ""}
 ${p.notions.length ? `<div class="card"><h2>Ce que ${first} a appris</h2><ul>${p.notions.map((n) => `<li>${esc(n)}</li>`).join("")}</ul></div>` : ""}
 ${p.learned.length ? `<div class="card"><h2>Dans son journal : « j'ai appris… »</h2>${list(p.learned)}</div>` : ""}
-${p.proud.length ? `<div class="card"><h2>Les fiertés de ${first}</h2>${list(p.proud)}</div>` : ""}
+${p.proud.length ? `<div class="card"><h2>Les fiertés ${de(first)}</h2>${list(p.proud)}</div>` : ""}
 ${p.badges.length ? `<div class="card"><h2>Badges gagnés</h2><ul>${p.badges.map((b) => `<li>${esc(b)}</li>`).join("")}</ul></div>` : ""}
 <p class="foot">Fait avec Cervelle, l'appli de révision.</p>
 </main></body></html>`;

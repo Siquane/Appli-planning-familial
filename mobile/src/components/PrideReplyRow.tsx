@@ -3,7 +3,7 @@ import { View } from "react-native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api/client";
 import { errorText } from "../lib/errors";
-import { PRIDE_EMOJIS, PRIDE_REPLY_MAX, repliesFor, toggleEmoji, type PrideReply, type ReplyDraft } from "../lib/prideReply";
+import { PRIDE_EMOJIS, PRIDE_REPLY_MAX, repliesFor, toggleEmoji, type PrideReplies, type PrideReply, type ReplyDraft, type ReplyKind } from "../lib/prideReply";
 import { useToastStore } from "../state/toastStore";
 import { color, radius, space } from "../theme/tokens";
 import { Button } from "./Button";
@@ -12,27 +12,29 @@ import { TextField } from "./TextField";
 import { Pressable } from "./Touchable";
 
 // Sous une fierté : un émoji part dès qu'on le touche, le petit mot est
-// facultatif. Rien n'oblige à répondre à toutes les fiertés.
+// facultatif. Rien n'oblige à répondre à toutes les fiertés. Sous « j'ai
+// appris… », seulement le petit mot.
 
 interface Props {
   learnerId: string;
   childName: string;
   day: string;
-  /** La fierté, lue avec chaque bouton par un lecteur d'écran. */
+  kind: ReplyKind;
+  /** La phrase, lue avec chaque bouton par un lecteur d'écran. */
   pride: string;
   replies: PrideReply[] | undefined;
   queryKey: unknown[];
 }
 
-export function PrideReplyRow({ learnerId, childName, day, pride, replies, queryKey }: Props) {
+export function PrideReplyRow({ learnerId, childName, day, kind, pride, replies, queryKey }: Props) {
   const qc = useQueryClient();
   const { mine, others } = repliesFor(replies, day);
   const saved: ReplyDraft = { emoji: mine?.emoji ?? "", text: mine?.text ?? "" };
   const [draft, setDraft] = useState<string | null>(null);
 
   const send = useMutation({
-    mutationFn: (body: ReplyDraft) => api.put<{ replies: PrideReply[] }>(`/cervelle/learners/${learnerId}/pride/replies/${day}`, body),
-    onSuccess: (r) => qc.setQueryData<{ replies?: PrideReply[] }>(queryKey, (old) => (old ? { ...old, replies: r.replies } : old)),
+    mutationFn: (body: ReplyDraft) => api.put<PrideReplies>(`/cervelle/learners/${learnerId}/pride/replies/${day}`, { ...body, kind }),
+    onSuccess: (r) => qc.setQueryData<PrideReplies>(queryKey, (old) => (old ? { ...old, ...r } : old)),
     onError: (e) => useToastStore.getState().show(errorText(e, "envoyer ta réponse")),
   });
   // L'émoji touché s'allume tout de suite, sans attendre le serveur.
@@ -45,6 +47,7 @@ export function PrideReplyRow({ learnerId, childName, day, pride, replies, query
           {r.name} : {[r.emoji, r.text].filter(Boolean).join(" ")}
         </Text>
       ))}
+      {kind === "proud" ? (
       <View style={{ flexDirection: "row", gap: 6 }}>
         {PRIDE_EMOJIS.map(({ emoji, label }) => {
           const on = shown === emoji;
@@ -63,6 +66,7 @@ export function PrideReplyRow({ learnerId, childName, day, pride, replies, query
           );
         })}
       </View>
+      ) : null}
       {draft !== null ? (
         <View style={{ gap: space.sm }}>
           <TextField autoFocus multiline maxLength={PRIDE_REPLY_MAX} value={draft} onChangeText={setDraft} placeholder={`Un petit mot pour ${childName}`} accessibilityLabel={`Ton petit mot pour « ${pride} »`} />
@@ -82,7 +86,10 @@ export function PrideReplyRow({ learnerId, childName, day, pride, replies, query
           </View>
         </View>
       ) : (
-        <Pressable accessibilityRole="button" onPress={() => setDraft(saved.text)} style={{ minHeight: 44, justifyContent: "center" }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={saved.text ? `Ton mot : ${saved.text}. Modifier` : `Écrire un petit mot, pour « ${pride} »`}
+          onPress={() => setDraft(saved.text)} style={{ minHeight: 44, justifyContent: "center" }}>
           {saved.text ? (
             <Text size={14}>
               Ton mot : « {saved.text} » <Text size={14} tone="accent">Modifier</Text>

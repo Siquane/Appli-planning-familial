@@ -96,6 +96,12 @@ describe("Cervelle — journal de fierté", () => {
     const revision = await prisma.revision.create({ data: { learnerId, title: "R", status: "ready" } });
     await prisma.notion.create({ data: { revisionId: revision.id, title: "Le pluriel des noms", mastery: "mastered", masteredAt: new Date() } });
 
+    // Dimanche soir à Paris (23 h 30) : dans sa semaine, pas dans la suivante.
+    await prisma.notion.create({ data: { revisionId: revision.id, title: "Dimanche soir", mastery: "mastered", masteredAt: new Date("2026-12-13T22:30:00Z") } });
+    const notionsOf = async (week: string) => (await request(app).get(`/cervelle/learners/${learnerId}/pride?week=${week}`).set(auth)).body.pride.notions;
+    expect(await notionsOf("2026-12-07")).toEqual(["Dimanche soir"]);
+    expect(await notionsOf("2026-12-14")).toEqual([]);
+
     const pride = (await request(app).get(`/cervelle/learners/${learnerId}/pride`).set(auth)).body.pride;
     expect(pride).toMatchObject({ week: mondayOf(today), notions: ["Le pluriel des noms"], sent: false });
     expect(pride.proud[0].text).toContain("exposé");
@@ -154,6 +160,14 @@ describe("Cervelle — journal de fierté", () => {
     expect(toChild()).toHaveLength(1);
     expect(toChild()[0].data.url).toBe(`/fierte?week=${week}`);
 
+    // On répond aussi à « j'ai appris… » : à part des fiertés du même jour, pour les anciennes versions de l'appli.
+    await prisma.journalEntry.update({ where: { learnerId_day: { learnerId, day: mon } }, data: { learned: "Les volcans" } });
+    const note = await reply(mon, { kind: "learned", text: "Tu me racontes ?" });
+    expect(note.body.journalReplies).toMatchObject([{ day: mon, emoji: "", text: "Tu me racontes ?", mine: true }]);
+    expect(note.body.replies).toHaveLength(2);
+    expect((await reply(wed, { kind: "learned", text: "Et ça ?" })).status).toBe(404);
+    expect((await read()).journalReplies).toMatchObject([{ text: "Tu me racontes ?", seen: false }]);
+
     // Le parent qui regarde ne marque pas les réponses comme lues ; l'enfant, si.
     await request(app).post(`${url}/replies/seen?week=${week}`).set(auth);
     expect((await request(app).get("/cervelle/learners/me/pride/replies/unseen").set(child)).body.unseen).toMatchObject({ week });
@@ -169,6 +183,10 @@ describe("Cervelle — journal de fierté", () => {
     const pub = await request(app).get(page.sharePath);
     expect(pub.text).toContain("Coucou");
     expect(pub.text).not.toContain("Quel travail !");
+    expect(pub.text).not.toContain("Tu me racontes ?");
+    // Rien à montrer : pas de « 0 notion apprise » ni de « 0 minutes ».
+    expect(pub.text).not.toContain("<b>0</b>notion");
+    expect(pub.text).not.toContain("<b>0</b>minute");
 
     // Une autre famille n'y a pas accès.
     expect((await request(app).put(`${url}/replies/${mon}`).set(authHeader((await signup(app)).accessToken)).send({ emoji: "👏" })).status).toBe(404);

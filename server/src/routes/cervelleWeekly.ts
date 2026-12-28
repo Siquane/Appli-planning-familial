@@ -50,13 +50,16 @@ export async function weeklyReport(learner: Learner, monday: string) {
     return { day, minutes: Math.round(sessions.filter((s) => s.day === day).reduce((n, s) => n + s.seconds, 0) / 60) };
   });
 
+  const days = perDay.filter((d) => sessions.some((s) => s.day === d.day)).map((d) => d.day);
+
   return {
     name: learner.name,
     from: monday,
     to: sunday,
     minutes: Math.round(sessions.reduce((n, s) => n + s.seconds, 0) / 60),
     minutesBefore: Math.round((prev._sum.seconds ?? 0) / 60),
-    activeDays: perDay.filter((d) => d.minutes > 0 || sessions.some((s) => s.day === d.day)).length,
+    activeDays: days.length,
+    days,
     perDay,
     quizzes: scored.length,
     quizAverage: scored.length ? Math.round((scored.reduce((n, s) => n + s.correct / s.total, 0) / scored.length) * 100) : null,

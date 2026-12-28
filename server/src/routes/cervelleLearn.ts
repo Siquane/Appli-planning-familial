@@ -101,10 +101,9 @@ export async function prideOf(learner: Learner, monday: string) {
     weeklyReport(learner, monday),
     prisma.journalEntry.findMany({ where: { learnerId: learner.id, day: { gte: monday, lte: sunday } }, orderBy: { day: "asc" } }),
     prisma.notion.findMany({
-      where: { revision: { learnerId: learner.id }, children: { none: {} }, masteredAt: { gte: beforeParisDay(monday), lt: beforeParisDay(addDays(sunday, 1)) } },
+      where: { revision: { learnerId: learner.id }, children: { none: {} }, masteredAt: { gte: beforeParisDay(monday), lt: beforeParisDay(addDays(sunday, 2)) } },
       orderBy: { masteredAt: "asc" },
-      take: 12,
-      select: { title: true },
+      select: { title: true, masteredAt: true },
     }),
     prisma.prideShare.findUnique({ where: { learnerId_week: { learnerId: learner.id, week: monday } } }),
   ]);
@@ -114,8 +113,17 @@ export async function prideOf(learner: Learner, monday: string) {
     to: sunday,
     learned: journal.filter((j) => j.learned.trim()).map((j) => ({ day: j.day, text: j.learned.trim() })),
     proud: journal.filter((j) => j.proud.trim()).map((j) => ({ day: j.day, text: j.proud.trim() })),
-    notions: mastered.map((n) => n.title),
+    // Bornes larges ci-dessus, puis le vrai jour à Paris : le dimanche soir compte dans sa semaine.
+    notions: mastered
+      .filter((n) => {
+        const day = parisDay(n.masteredAt!);
+        return day >= monday && day <= sunday;
+      })
+      .slice(0, 12)
+      .map((n) => n.title),
     activeDays: report.activeDays,
+    /** Les jours travaillés, « AAAA-MM-JJ ». */
+    days: report.days,
     minutes: report.minutes,
     badges: report.badges.map((b) => b.label),
     message: share?.message ?? "",
@@ -131,10 +139,12 @@ export const PRIDE_REPLY_MAX = 300;
 /** Un parent qui répond à plusieurs fiertés à la suite ne fait sonner le téléphone qu'une fois. */
 const PRIDE_PUSH_QUIET_MS = 60 * 60 * 1000;
 
-/** Les réponses des parents. À part de prideOf : la page publique (/f/:token) ne doit pas les montrer. */
+/** Les réponses des parents, aux fiertés (`replies`) et à « j'ai appris… » (`journalReplies`). À part de prideOf : la page publique (/f/:token) ne doit pas les montrer. */
 async function repliesOf(learnerId: string, week: string, accountId?: string) {
   const list = await prisma.prideReply.findMany({ where: { share: { learnerId, week } }, orderBy: { createdAt: "asc" } });
-  return list.map((r) => ({ id: r.id, day: r.day, name: r.authorName, emoji: r.emoji, text: r.text, mine: r.accountId === accountId, seen: !!r.seenAt }));
+  const of = (kind: string) =>
+    list.filter((r) => r.kind === kind).map((r) => ({ id: r.id, day: r.day, name: r.authorName, emoji: r.emoji, text: r.text, mine: r.accountId === accountId, seen: !!r.seenAt }));
+  return { replies: of("proud"), journalReplies: of("learned") };
 }
 
 const accountOf = (req: Request) => (req.cervelle?.kind === "parent" ? req.cervelle.accountId : undefined);
@@ -297,7 +307,7 @@ export function mountLearn(router: Router, d: Deps) {
     if (!learner) return;
     const week = weekOf(req);
     const [pride, replies] = await Promise.all([prideOf(learner, week), repliesOf(learner.id, week, accountOf(req))]);
-    res.json({ pride: { ...pride, replies }, stars: PRIDE_STARS });
+    res.json({ pride: { ...pride, ...replies }, stars: PRIDE_STARS });
   });
 
   /** L'enfant envoie sa page aux parents (et obtient le lien à partager). */
@@ -322,7 +332,7 @@ export function mountLearn(router: Router, d: Deps) {
       ).catch((e) => console.error("Pride push failed:", e));
     }
     const stars = await bonus(learner.id, `fierte:${week}`, PRIDE_STARS);
-    res.json({ pride: { ...(await prideOf(learner, week)), replies: await repliesOf(learner.id, week, accountOf(req)) }, stars });
+    res.json({ pride: { ...(await prideOf(learner, week)), ...(await repliesOf(learner.id, week, accountOf(req))) }, stars });
   });
 
   /** Le parent a lu la page (Passerelle). */
@@ -334,17 +344,17 @@ export function mountLearn(router: Router, d: Deps) {
   });
 
   /**
-   * Un parent répond à une fierté (Passerelle) : un émoji, un petit mot ou les
+   * Un parent répond à une fierté, ou à « j'ai appris… » (Passerelle) : un émoji, un petit mot ou les
    * deux. Il choisit celles auxquelles il répond ; une réponse vide la retire.
    */
   router.put("/learners/:learnerId/pride/replies/:day", d.parentOnly, async (req, res) => {
     const learner = await d.loadLearner(req, res);
     if (!learner) return;
     const parsed = z
-      .object({ emoji: z.enum(["", ...PRIDE_EMOJIS]).default(""), text: z.string().trim().max(PRIDE_REPLY_MAX, `Ton mot est trop long : ${PRIDE_REPLY_MAX} caractères au plus.`).default("") })
+      .object({ kind: z.enum(["proud", "learned"]).default("proud"), emoji: z.enum(["", ...PRIDE_EMOJIS]).default(""), text: z.string().trim().max(PRIDE_REPLY_MAX, `Ton mot est trop long : ${PRIDE_REPLY_MAX} caractères au plus.`).default("") })
       .safeParse(req.body ?? {});
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.path[0] === "text" ? parsed.error.issues[0].message : "Choisis un émoji dans la liste." });
-    const { emoji, text } = parsed.data;
+    const { kind, emoji, text } = parsed.data;
     const accountId = accountOf(req);
     const account = accountId ? await prisma.user.findUnique({ where: { id: accountId }, select: { id: true, name: true, familyRole: true } }) : null;
     if (!account || account.familyRole === "child") return res.status(403).json({ error: "Seul un parent peut répondre." });
@@ -352,22 +362,22 @@ export function mountLearn(router: Router, d: Deps) {
     const week = DAY.test(day) ? mondayOf(day) : "";
     const share = week ? await prisma.prideShare.findUnique({ where: { learnerId_week: { learnerId: learner.id, week } } }) : null;
     if (!share) return res.status(404).json({ error: `${learner.name} n'a pas envoyé sa page cette semaine-là.` });
-    const key = { shareId_day_accountId: { shareId: share.id, day, accountId: account.id } };
+    const key = { shareId_day_kind_accountId: { shareId: share.id, day, kind, accountId: account.id } };
 
     if (!emoji && !text) {
-      await prisma.prideReply.deleteMany({ where: { shareId: share.id, day, accountId: account.id } });
-      return res.json({ replies: await repliesOf(learner.id, week, account.id) });
+      await prisma.prideReply.deleteMany({ where: { shareId: share.id, day, kind, accountId: account.id } });
+      return res.json(await repliesOf(learner.id, week, account.id));
     }
 
-    const entry = await prisma.journalEntry.findFirst({ where: { learnerId: learner.id, day }, select: { proud: true } });
-    if (!entry?.proud.trim()) return res.status(404).json({ error: "Cette fierté n'est plus dans son journal." });
+    const entry = await prisma.journalEntry.findFirst({ where: { learnerId: learner.id, day }, select: { proud: true, learned: true } });
+    if (!entry?.[kind].trim()) return res.status(404).json({ error: "Cette phrase n'est plus dans son journal." });
     const authorName = account.name.trim().split(/\s+/)[0] || "Ton parent";
     const before = await prisma.prideReply.findUnique({ where: key });
     const recent = await prisma.prideReply.count({ where: { shareId: share.id, accountId: account.id, createdAt: { gte: new Date(Date.now() - PRIDE_PUSH_QUIET_MS) } } });
     if (!before || before.emoji !== emoji || before.text !== text) {
       await prisma.prideReply.upsert({
         where: key,
-        create: { shareId: share.id, day, accountId: account.id, authorName, emoji, text },
+        create: { shareId: share.id, day, kind, accountId: account.id, authorName, emoji, text },
         update: { authorName, emoji, text, seenAt: null },
       });
     }
@@ -385,7 +395,7 @@ export function mountLearn(router: Router, d: Deps) {
         })),
       ).catch((e) => console.error("Pride reply push failed:", e));
     }
-    res.json({ replies: await repliesOf(learner.id, week, account.id) });
+    res.json(await repliesOf(learner.id, week, account.id));
   });
 
   /** Y a-t-il une réponse pas encore lue ? (accueil de l'enfant ; la plus récente d'abord) */
