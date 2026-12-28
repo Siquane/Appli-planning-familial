@@ -137,6 +137,13 @@ describe("tasks CRUD", () => {
     expect(ok.status).toBe(201);
     expect(ok.body.task.duration).toBe(520);
     const tooLong = await request(app).post("/tasks").set(authHeader(accessToken)).send({ ...baseTask, duration: 961 });
+    const patched = await request(app).patch(`/tasks/${ok.body.task.id}`).set(authHeader(accessToken)).send({ duration: 3000 });
+    expect(patched.status).toBe(400);
+    const trip = await request(app).post("/tasks").set(authHeader(accessToken)).send({ ...baseTask, appointmentDate: "2026-12-31", time: "09:00", duration: 3420 });
+    expect(trip.status).toBe(201);
+    expect(trip.body.task).toMatchObject({ duration: 3420, appointmentDate: "2026-12-31" });
+    const forever = await request(app).post("/tasks").set(authHeader(accessToken)).send({ ...baseTask, appointmentDate: "2026-12-31", duration: 63 * 1440 });
+    expect(forever.status).toBe(400);
     expect(tooLong.status).toBe(400);
   });
 

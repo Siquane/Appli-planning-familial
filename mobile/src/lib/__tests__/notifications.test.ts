@@ -69,6 +69,16 @@ describe("appointments", () => {
     ]);
   });
 
+  it("recalls a stay already started only next to another appointment of the day", () => {
+    // Du 2 au 4 déc. : un résumé le 2, une ligne en plus le 3, rien le 4.
+    const stay = { ...rdv, id: "r2", title: "Séminaire", weekday: 2 as const, time: "09:00", appointmentDate: "2026-12-02", duration: 2 * 1440 + 540, location: "", remind: null };
+    const planned = appointmentNotifications([{ ...rdv, remind: null }, stay], [], { enabled: true, time: "09:00" }, now);
+    expect(planned.map((n) => [n.identifier, n.body])).toEqual([
+      ["rdvday:2026-12-02", "09:00 Séminaire (jour 1/3)"],
+      ["rdvday:2026-12-03", "Séminaire (jour 2/3)\n14:30 Dentiste · Cabinet Dupont"],
+    ]);
+  });
+
   it("plans several reminders, and none when the phone's switch is off", () => {
     const two = { ...rdv, reminders: ["m60", "morning"] };
     expect(appointmentNotifications([two], [], { enabled: false, time: "09:00" }, now).map((n) => [n.identifier, n.date])).toEqual([

@@ -12,17 +12,16 @@ import { TopBar } from "../components/TopBar";
 import { useCreateTask, useMembers, useUpdateTask } from "../hooks/useApi";
 import { useToastStore } from "../state/toastStore";
 import { ReminderPicker } from "../components/ReminderPicker";
-import { taskReminders } from "../lib/taskReminders";
-import { appointmentDayLabel, dayKey, parseDay, weekdayOfDay } from "../lib/appointments";
+import { durationLabel, taskReminders } from "../lib/taskReminders";
+import { addDays, appointmentDayLabel, appointmentEnd, dayKey, MAX_APPOINTMENT_MINUTES, minutesBetween, parseDay, weekdayOfDay } from "../lib/appointments";
+import { DURATIONS, MIN_DURATION } from "../lib/duration";
+import { formatDuration } from "../lib/weekdays";
 import { errorText } from "../lib/errors";
 import { goBack } from "../lib/navigation";
 import { space, gutter } from "../theme/tokens";
 import type { Category, Task } from "../api/types";
 
 const CATEGORIES: Category[] = ["École", "Travail", "Maison", "Santé", "Loisirs", "Sport"];
-const DURATIONS = [15, 30, 45, 60, 90, 120];
-
-const durationLabel = (d: number) => (d < 60 ? `${d} min` : d % 60 ? `${Math.floor(d / 60)}h${d % 60}` : `${d / 60}h`);
 
 interface Props {
   /** Rendez-vous modifié, ou recopié (« Dupliquer »). */
@@ -35,7 +34,7 @@ interface Props {
 }
 
 // Rendez-vous : une date précise (il n'apparaît que dans sa semaine), une
-// heure, un lieu et un rappel au choix. Pas de priorité ni de « flexible ».
+// heure, une durée ou une fin (même plusieurs jours après), un lieu et un rappel au choix. Pas de priorité ni de « flexible ».
 export function AppointmentForm({ existing, source, prefillTitle, prefillMember, kindSwitch }: Props) {
   const { data: members = [] } = useMembers();
   const createTask = useCreateTask();
@@ -44,7 +43,11 @@ export function AppointmentForm({ existing, source, prefillTitle, prefillMember,
   const [title, setTitle] = useState(prefillTitle ?? "");
   const [date, setDate] = useState<Date | null>(null);
   const [time, setTime] = useState("09:00");
-  const [duration, setDuration] = useState(30);
+  const [preset, setPreset] = useState(30);
+  // « Personnaliser » : date et heure de fin, le même jour ou plusieurs jours après.
+  const [custom, setCustom] = useState(false);
+  const [endDate, setEndDate] = useState<Date | null>(null);
+  const [endTime, setEndTime] = useState("10:00");
   const [location, setLocation] = useState("");
   const [category, setCategory] = useState<Category>("Santé");
   const [memberIds, setMemberIds] = useState<string[]>(prefillMember ? [prefillMember] : []);
@@ -60,7 +63,15 @@ export function AppointmentForm({ existing, source, prefillTitle, prefillMember,
     setTitle(from.title);
     setDate(from.appointmentDate ? parseDay(from.appointmentDate) : null);
     setTime(from.time);
-    setDuration(from.duration);
+    if (DURATIONS.includes(from.duration)) setPreset(from.duration);
+    else {
+      setCustom(true);
+      if (from.appointmentDate) {
+        const end = appointmentEnd(from.appointmentDate, from.time, from.duration);
+        setEndDate(parseDay(end.day));
+        setEndTime(end.time);
+      }
+    }
     setLocation(from.location ?? "");
     setCategory(from.category);
     setMemberIds(from.memberIds);
@@ -68,10 +79,38 @@ export function AppointmentForm({ existing, source, prefillTitle, prefillMember,
     setNotes(from.notes);
   }, [from]);
 
+  /** La date de fin suit la date de début : décaler un séjour garde sa longueur. */
+  function changeDate(next: Date) {
+    if (custom && date && endDate) {
+      const shift = minutesBetween({ day: dayKey(date), time: "00:00" }, { day: dayKey(next), time: "00:00" }) / 1440;
+      setEndDate(parseDay(addDays(dayKey(endDate), shift)));
+    } else if (custom && (!endDate || dayKey(endDate) < dayKey(next))) {
+      setEndDate(next);
+    }
+    setDate(next);
+  }
+
+  /** Part de la durée déjà choisie, qu'il n'y a plus qu'à ajuster. */
+  function openCustom() {
+    if (custom) return;
+    const end = appointmentEnd(dayKey(date ?? new Date()), time, preset);
+    setEndDate(date ? parseDay(end.day) : null);
+    setEndTime(end.time);
+    setCustom(true);
+  }
+
+  const customMinutes = date && endDate ? minutesBetween({ day: dayKey(date), time }, { day: dayKey(endDate), time: endTime }) : null;
+  const duration = custom ? customMinutes : preset;
+  const tooShort = custom && customMinutes !== null && customMinutes < MIN_DURATION;
+  const tooLong = custom && customMinutes !== null && customMinutes > MAX_APPOINTMENT_MINUTES;
+
   const missing: string[] = [];
   if (!title.trim()) missing.push("un titre");
   if (!date) missing.push("une date");
   if (!/^\d{2}:\d{2}$/.test(time)) missing.push("une heure");
+  if (custom && !endDate) missing.push("une date de fin");
+  if (tooShort) missing.push("une fin après le début");
+  if (tooLong) missing.push("une fin plus proche");
   const isValid = missing.length === 0;
   const saving = createTask.isPending || updateTask.isPending;
 
@@ -80,7 +119,7 @@ export function AppointmentForm({ existing, source, prefillTitle, prefillMember,
   }
 
   async function onSave() {
-    if (!isValid || !date) return;
+    if (!isValid || !date || duration === null) return;
     const day = dayKey(date);
     const data = {
       title: title.trim(),
@@ -116,11 +155,11 @@ export function AppointmentForm({ existing, source, prefillTitle, prefillMember,
       <KeyboardScrollView contentContainerStyle={{ padding: gutter, gap: space.section }} showsVerticalScrollIndicator={false}>
         {kindSwitch}
 
-        <TextField label="Titre" value={title} onChangeText={setTitle} placeholder="Ex. Dentiste de Jules" />
+        <TextField label="Titre" value={title} onChangeText={setTitle} placeholder="Ex. Dentiste, week-end à la mer" />
 
         <View style={{ flexDirection: "row", gap: space.md, alignItems: "flex-end" }}>
           <View style={{ flex: 1 }}>
-            <DateField label="Date" value={date} onChange={setDate} future />
+            <DateField label="Date" value={date} onChange={changeDate} future />
           </View>
           <View style={{ flex: 1 }}>
             <TimeField label="Heure" value={time} onChange={setTime} />
@@ -133,9 +172,41 @@ export function AppointmentForm({ existing, source, prefillTitle, prefillMember,
           </Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.xs }}>
             {DURATIONS.map((d) => (
-              <Chip key={d} label={durationLabel(d)} selected={duration === d} onPress={() => setDuration(d)} size="sm" mono />
+              <Chip
+                key={d}
+                label={formatDuration(d)}
+                selected={!custom && preset === d}
+                onPress={() => {
+                  setPreset(d);
+                  setCustom(false);
+                }}
+                size="sm"
+                mono
+              />
             ))}
+            <Chip label="Personnaliser" selected={custom} onPress={openCustom} size="sm" />
           </View>
+          {custom && (
+            <>
+              <View style={{ flexDirection: "row", gap: space.md, alignItems: "flex-end", marginTop: space.sm }}>
+                <View style={{ flex: 1 }}>
+                  <DateField label="Date de fin" value={endDate} onChange={setEndDate} future min={date ?? undefined} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <TimeField label="Heure de fin" value={endTime} onChange={setEndTime} />
+                </View>
+              </View>
+              {tooShort || tooLong ? (
+                <Text size={12} tone="danger" accessibilityLiveRegion="polite">
+                  {tooShort ? "La fin doit être après le début." : "62 jours au plus : choisis une fin plus proche."}
+                </Text>
+              ) : (
+                <Text size={12} tone="faint">
+                  {customMinutes !== null ? `Dure ${durationLabel(customMinutes)}. ` : ""}Sur plusieurs jours, il s'affiche chaque jour du planning.
+                </Text>
+              )}
+            </>
+          )}
         </View>
 
         <TextField label="Lieu (facultatif)" value={location} onChangeText={setLocation} placeholder="Ex. Cabinet du Dr Martin" maxLength={200} />

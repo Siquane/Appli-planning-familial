@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { onDays, touchingDays } from "../lib/multiDay";
 import { applyWorkWeeks, familyWorkWeeks } from "../lib/workWeeks";
 import { applyHolidayMode, familyHolidayWeekdays } from "../lib/schoolHolidays";
 import { z } from "zod";
@@ -58,19 +59,19 @@ outingsRouter.post("/ideas", async (req, res) => {
     const [members, tasks] = await Promise.all([
       prisma.familyMember.findMany({ where: { userId: req.userId }, select: { age: true, birthday: true } }),
       prisma.task.findMany({
-        where: { userId: req.userId, OR: [{ appointmentDate: day }, { appointmentDate: null }] },
+        where: { userId: req.userId, ...touchingDays(day, day) },
         select: { id: true, title: true, time: true, duration: true, category: true, appointmentDate: true, weekday: true, holidayMode: true, holidayTime: true },
       }),
     ]);
     // Jour de vacances scolaires : l'école et le sport suspendus ne prennent pas de temps.
     const owner = await prisma.user.findUnique({ where: { id: req.userId }, select: { schoolZone: true } });
-    const dayTasks = applyWorkWeeks(tasks, await familyWorkWeeks(req.userId!, mondayOf(day))).filter((t) => t.weekday === wd);
+    const dayTasks = applyWorkWeeks(onDays(tasks, day, day), await familyWorkWeeks(req.userId!, mondayOf(day))).filter((t) => t.weekday === wd);
     const busy = applyHolidayMode(dayTasks, await familyHolidayWeekdays(owner?.schoolZone, mondayOf(day)))
       .sort((a, b) => a.time.localeCompare(b.time))
       .map((t) => {
         const [h, m] = t.time.split(":").map(Number);
-        const end = h * 60 + m + t.duration;
-        return `${t.time}-${String(Math.floor(end / 60) % 24).padStart(2, "0")}:${String(end % 60).padStart(2, "0")} ${t.title}`;
+        const end = Math.min(h * 60 + m + t.duration, 23 * 60 + 59);
+        return `${t.time}-${String(Math.floor(end / 60)).padStart(2, "0")}:${String(end % 60).padStart(2, "0")} ${t.title}`;
       })
       .slice(0, 20);
     const dayLabel = day === today ? "aujourd'hui" : day === addDays(today, 1) ? "demain" : `${DAYS[wd]} ${Number(day.slice(8))}`;

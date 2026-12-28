@@ -3,6 +3,7 @@
 
 import { addDays } from "./cervelle/days";
 import { de } from "./elision";
+import type { DaySpan } from "./multiDay";
 
 export interface ShareTask {
   title: string;
@@ -12,6 +13,8 @@ export interface ShareTask {
   duration: number;
   appointmentDate: string | null;
   location: string;
+  /** Rendez-vous sur plusieurs jours : quelle part est montrée. */
+  span?: DaySpan;
 }
 
 export interface SharePageInput {
@@ -52,6 +55,15 @@ function endTime(time: string, duration: number): string {
   return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
 }
 
+/** L'heure et, dessous, la fin ; sur plusieurs jours : début, « Jour 2 sur 3 », puis fin. */
+function timeCell(t: ShareTask): string {
+  if (!t.span) return `${t.time}<small>${endTime(t.time, t.duration)}</small>`;
+  const { index, count } = t.span;
+  if (index === 0) return `${t.time}<small>début</small>`;
+  if (index === count - 1) return `${endTime(t.time, t.duration)}<small>fin</small>`;
+  return `Jour ${index + 1}<small>sur ${count}</small>`;
+}
+
 /** Ce qui a lieu ce jour-là de la semaine : la semaine type, plus les rendez-vous datés de ce jour. */
 export function tasksOfDay(tasks: ShareTask[], week: string, weekday: number): ShareTask[] {
   const day = addDays(week, weekday);
@@ -79,7 +91,7 @@ export function renderSharePage({ memberName, week, today, tasks, selfPath }: Sh
             const tint = CATEGORY_COLORS[t.category] ?? "#3FB8FF";
             const rdv = t.appointmentDate ? `<span class="tag">Rendez-vous</span>` : "";
             const where = t.appointmentDate && t.location.trim() ? `<div class="where">📍 ${escapeHtml(t.location.trim())}</div>` : "";
-            return `<li style="--tint:${tint}"><div class="time">${t.time}<small>${endTime(t.time, t.duration)}</small></div><div class="what"><div class="title">${escapeHtml(t.title)}</div><div class="meta">${rdv}<span class="cat">${escapeHtml(t.category)}</span></div>${where}</div></li>`;
+            return `<li style="--tint:${tint}"><div class="time">${timeCell(t)}</div><div class="what"><div class="title">${escapeHtml(t.title)}</div><div class="meta">${rdv}<span class="cat">${escapeHtml(t.category)}</span></div>${where}</div></li>`;
           })
           .join("")
       : `<li class="empty">Rien de prévu</li>`;

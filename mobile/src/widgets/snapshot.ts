@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { Meal, Member, MonthlyBudget, Note, Recipe, ShoppingItem, Task, Weekday } from "../api/types";
+import { spanLabel, splitDays } from "../lib/appointments";
 import { noteHeading, notePreview, sortNotes } from "../lib/notes";
 
 // What the home-screen widgets show. The app saves it on the phone each time
@@ -12,8 +13,9 @@ export type WidgetName = (typeof WIDGET_NAMES)[number];
 export interface WidgetSnapshot {
   savedAt: string;
   /** `who`: first names of the assigned members (« Léa, Tom », « Léa +2 »); absent in older snapshots. */
+  /** `ongoing` : « jour 2/3 », les jours suivants d'un rendez-vous sur plusieurs jours (à la place de l'heure). */
   /** `day` : date d'un rendez-vous (« AAAA-MM-JJ »), absent pour la semaine type. */
-  tasks: { title: string; time: string; weekday: Weekday; who?: string; day?: string | null }[];
+  tasks: { title: string; time: string; weekday: Weekday; who?: string; day?: string | null; ongoing?: string }[];
   /** Dinners of the week, recipe titles already resolved. */
   dinners: { weekday: Weekday; title: string }[];
   budget: { month: string; spentCents: number; capCents: number | null } | null;
@@ -41,7 +43,16 @@ export function buildSnapshot(
   const caps = budget?.byCategory.filter((c) => c.limitCents !== null) ?? [];
   return {
     savedAt: now.toISOString(),
-    tasks: tasks.map((t) => ({ title: t.title, time: t.time, weekday: t.weekday, who: whoLabel(t.memberIds ?? [], members), day: t.appointmentDate ?? null })),
+    tasks: tasks
+      .flatMap((t) => splitDays(t))
+      .map((t) => ({
+        title: t.title,
+        time: t.time,
+        weekday: t.weekday,
+        who: whoLabel(t.memberIds ?? [], members),
+        day: t.appointmentDate ?? null,
+        ...(t.span?.index ? { ongoing: spanLabel(t.span) } : {}),
+      })),
     dinners: meals
       .filter((m) => m.type === "dîner")
       .map((m) => ({ weekday: m.weekday, title: (m.recipeId ? recipes.find((r) => r.id === m.recipeId)?.title : null) ?? m.title }))

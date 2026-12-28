@@ -38,12 +38,13 @@ export function summaryContent(s: WidgetSnapshot, now: Date): WidgetContent {
   const today = jsDayToWeekday(now.getDay());
   const time = nowTime(now);
   const todays = todayTasks(s, now);
-  const next = todays.find((t) => t.time >= time);
+  const next = todays.find((t) => !t.ongoing && t.time >= time);
+  const ongoing = todays.find((t) => t.ongoing);
   const n = `${todays.length} tâche${todays.length > 1 ? "s" : ""}`;
-  const taskLine = todays.length === 0 ? "Rien de prévu aujourd'hui" : next ? `${next.time} ${next.title}` : `${n} · journée terminée`;
+  const taskLine = todays.length === 0 ? "Rien de prévu aujourd'hui" : next ? `${next.time} ${next.title}` : ongoing ? `${ongoing.title} · ${ongoing.ongoing}` : `${n} · journée terminée`;
   const dinner = s.dinners.find((d) => d.weekday === today);
   const rows: WidgetRow[] = [
-    { text: taskLine, tone: next ? "strong" : undefined, aside: next?.who || undefined },
+    { text: taskLine, tone: next || ongoing ? "strong" : undefined, aside: (next ?? ongoing)?.who || undefined },
     { text: dinner ? `Ce soir : ${dinner.title}` : "Dîner pas encore prévu" },
   ];
   const b = s.budget && s.budget.month === monthOf(now) ? s.budget : null;
@@ -71,12 +72,12 @@ export function tasksContent(s: WidgetSnapshot, now: Date, max = 6): WidgetConte
   const firstUpcoming = Math.max(0, todays.findIndex((t) => t.time >= time));
   const start = todays.every((t) => t.time < time) ? Math.max(0, todays.length - max) : Math.min(firstUpcoming, Math.max(0, todays.length - max));
   const shown = todays.slice(start, start + max);
-  const nextTask = todays.find((t) => t.time >= time);
+  const nextTask = todays.find((t) => !t.ongoing && t.time >= time);
   return {
     title: `${WEEKDAYS_FULL[today]} · ${todays.length} tâche${todays.length > 1 ? "s" : ""}`,
     rows: shown.map((t) => ({
-      text: `${t.time}  ${t.title}`,
-      tone: t === nextTask ? "strong" : t.time < time ? "faint" : undefined,
+      text: t.ongoing ? `${t.title} · ${t.ongoing}` : `${t.time}  ${t.title}`,
+      tone: t === nextTask ? "strong" : !t.ongoing && t.time < time ? "faint" : undefined,
       aside: t.who || undefined,
     })),
     empty: "Rien de prévu aujourd'hui",

@@ -12,6 +12,7 @@ import type { Task } from "@prisma/client";
 import { familyMemberIds } from "../lib/familyMembers";
 import { patchSchema, realDay } from "../lib/validation";
 import { isMondayKey } from "../lib/stars";
+import { MAX_APPOINTMENT_MINUTES, MAX_TASK_MINUTES, onDays, touchingDays } from "../lib/multiDay";
 import { isReminderCode, legacyFromReminders, MAX_REMINDERS, normalizeReminders, remindersFromLegacy } from "../lib/taskReminders";
 
 export const tasksRouter = Router();
@@ -61,7 +62,7 @@ const taskSchema = z.object({
   category: z.enum(["École", "Travail", "Maison", "Santé", "Loisirs", "Sport"]),
   weekday: z.number().int().min(0).max(6),
   time: z.string().regex(/^\d{2}:\d{2}$/),
-  duration: z.number().int().min(5).max(960).default(30),
+  duration: z.number().int().min(5, "La fin doit être au moins 5 min après le début.").max(MAX_APPOINTMENT_MINUTES, "Un rendez-vous dure au plus 62 jours. Choisis une fin plus proche.").default(30),
   priority: z.enum(["high", "medium", "low"]).default("medium"),
   deadlineWeekday: z.number().int().min(0).max(6).nullable().optional(),
   recurring: z.boolean().default(false),
@@ -88,6 +89,10 @@ const taskSchema = z.object({
   holidayMode: z.enum(["auto", "keep", "off", "shift"]).optional(),
   holidayTime: z.string().regex(/^\d{2}:\d{2}$/, "Choisis une heure valide pour les vacances.").nullable().optional(),
 });
+
+/** Seul un rendez-vous peut durer plusieurs jours. */
+const TOO_LONG = { error: "Une tâche dure au plus 16 h. Pour plusieurs jours, crée un rendez-vous." };
+const tooLong = (isAppointment: boolean, duration: number) => !isAppointment && duration > MAX_TASK_MINUTES;
 
 type TaskInput = Partial<z.infer<typeof taskSchema>>;
 
@@ -135,6 +140,7 @@ tasksRouter.post("/", async (req, res) => {
   const parsed = taskSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message });
   const d = parsed.data;
+  if (tooLong(!!d.appointmentDate, d.duration)) return res.status(400).json(TOO_LONG);
   const members = await familyMemberIds(req.userId!, d.memberIds);
 
   const task = await prisma.task.create({
@@ -185,6 +191,7 @@ tasksRouter.patch("/:id", async (req, res) => {
 
   const { memberIds, reminders: _r, reminder: _a, remind: _b, ...rest } = d;
   const isAppointment = d.appointmentDate !== undefined ? !!d.appointmentDate : !!existing.appointmentDate;
+  if (tooLong(isAppointment, d.duration ?? existing.duration)) return res.status(400).json(TOO_LONG);
   // Un rendez-vous dont on ne change que le jour de la semaine : sa date suit,
   // dans la même semaine.
   const day =
@@ -281,21 +288,16 @@ const autoSlotSchema = z.object({
   duration: z.number().int().min(1).max(24 * 60).optional(),
 });
 
-/** Les rendez-vous d'une autre semaine (heure de Paris) ne gênent pas le placement de cette semaine. */
-/** Tâches de la semaine en cours, heures de travail de la semaine et mode vacances appliqués (une tâche suspendue ne bloque pas de créneau). */
+/** Tâches de la semaine en cours, heures de travail de la semaine et mode vacances appliqués (une tâche suspendue ne bloque pas de créneau). Les rendez-vous d'une autre semaine (heure de Paris) ne gênent pas. */
 async function weekTasks(familyId: string) {
   const week = mondayOf(parisDay());
-  const [tasks, owner, workWeeks] = await Promise.all([
-    prisma.task.findMany({ where: { userId: familyId, ...notOtherWeeks() }, include }),
+  const sunday = addDayKey(week, 6);
+  const [rows, owner, workWeeks] = await Promise.all([
+    prisma.task.findMany({ where: { userId: familyId, ...touchingDays(week, sunday) }, include }),
     prisma.user.findUnique({ where: { id: familyId }, select: { schoolZone: true } }),
     familyWorkWeeks(familyId, week),
   ]);
-  return applyHolidayMode(applyWorkWeeks(tasks, workWeeks), await familyHolidayWeekdays(owner?.schoolZone, week));
-}
-
-function notOtherWeeks() {
-  const monday = mondayOf(parisDay());
-  return { OR: [{ appointmentDate: null }, { appointmentDate: { gte: monday, lte: addDayKey(monday, 6) } }] };
+  return applyHolidayMode(applyWorkWeeks(onDays(rows, week, sunday), workWeeks), await familyHolidayWeekdays(owner?.schoolZone, week));
 }
 
 /** Plages de la famille + horaires de travail du compte qui demande. */

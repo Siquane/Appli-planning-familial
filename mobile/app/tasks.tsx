@@ -10,7 +10,7 @@ import { Button } from "../src/components/Button";
 import { TopBar } from "../src/components/TopBar";
 import { CalendarIcon, ChevronRightIcon, PlusIcon, RecurringIcon } from "../src/components/icons";
 import { useMembers, useTasks } from "../src/hooks/useApi";
-import { dayKey, shortDate } from "../src/lib/appointments";
+import { dayKey, lastDay, shortDate } from "../src/lib/appointments";
 import { categoryColor, WEEKDAYS_FULL } from "../src/lib/weekdays";
 import type { Member, Task } from "../src/api/types";
 import { color, gutter, space } from "../src/theme/tokens";
@@ -21,7 +21,7 @@ import { color, gutter, space } from "../src/theme/tokens";
 
 function TaskRow({ task, members, showDate }: { task: Task; members: Member[]; showDate?: boolean }) {
   const names = task.memberIds.map((id) => members.find((m) => m.id === id)?.name).filter((n): n is string => !!n);
-  const when = showDate && task.appointmentDate ? `${shortDate(task.appointmentDate)} · ${task.time}` : task.time;
+  const when = showDate && task.appointmentDate ? `${shortDate(task.appointmentDate)}${lastDay(task) !== task.appointmentDate ? ` → ${shortDate(lastDay(task))}` : ""} · ${task.time}` : task.time;
   return (
     <Pressable onPress={() => router.push(`/task/${task.id}`)} accessibilityRole="button" accessibilityLabel={`${task.title}, ${when}${names.length ? `, ${names.join(", ")}` : ""}`}>
       <Card row style={{ alignItems: "center" }}>
@@ -54,8 +54,8 @@ export default function AllTasksScreen() {
     const dated = mine.filter((t) => !!t.appointmentDate).sort((a, b) => a.appointmentDate!.localeCompare(b.appointmentDate!) || a.time.localeCompare(b.time));
     return {
       byWeekday: WEEKDAYS_FULL.map((_, wd) => weekly.filter((t) => t.weekday === wd).sort((a, b) => a.time.localeCompare(b.time))),
-      upcoming: dated.filter((t) => t.appointmentDate! >= today),
-      past: dated.filter((t) => t.appointmentDate! < today).reverse(),
+      upcoming: dated.filter((t) => lastDay(t) >= today),
+      past: dated.filter((t) => lastDay(t) < today).reverse(),
     };
   }, [tasks, memberId, today]);
 

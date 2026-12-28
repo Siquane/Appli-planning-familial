@@ -122,6 +122,13 @@ export interface Task {
   /** Vacances scolaires : « auto » (suspendue si École ou Sport), « keep », « off » (suspendue) ou « shift » (à holidayTime). */
   holidayMode?: HolidayMode;
   holidayTime?: string | null;
+  /** Calculé à l'affichage : part d'un rendez-vous sur plusieurs jours (« jour 2 sur 3 » = { index: 1, count: 3 }). */
+  span?: DaySpan;
+}
+
+export interface DaySpan {
+  index: number;
+  count: number;
 }
 
 export type HolidayMode = "auto" | "keep" | "off" | "shift";
@@ -132,7 +139,7 @@ export interface TaskDoneMark {
   day: string;
 }
 
-export type TaskInput = Partial<Omit<Task, "id" | "date" | "externalProvider">> & {
+export type TaskInput = Partial<Omit<Task, "id" | "date" | "externalProvider" | "span">> & {
   title: string;
   category: Category;
   weekday: Weekday;
