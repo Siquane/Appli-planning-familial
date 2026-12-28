@@ -7,6 +7,7 @@ import { prisma } from "../db";
 import { shelteredFor } from "./cervelleHolidays";
 import { dateForWeekday } from "../lib/dates";
 import { addDays, mondayOf, parisDay, weekdayOf } from "../lib/cervelle/days";
+import type { Level } from "../lib/cervelle/icons";
 import { worn } from "../lib/cervelle/shop";
 import {
   CHALLENGE_COINS,
@@ -415,7 +416,7 @@ export function mountOrganize(router: Router, d: OrganizeDeps) {
     res.status(201).json({ event: serializeEvent(event) });
   });
 
-  /** Saves the slots read from a timetable photo (after the child checked them). */
+  /** Saves the days read from a timetable photo (after the child checked them). */
   router.post("/learners/:learnerId/agenda/events/bulk", async (req, res) => {
     const learner = await loadLearner(req, res);
     if (!learner) return;
@@ -466,7 +467,7 @@ export function mountOrganize(router: Router, d: OrganizeDeps) {
     if (!(await d.underDailyLimit(learner.userId, "timetable", res))) return;
     const usage = await d.recordUsage(learner.userId, "timetable", learner.id);
     try {
-      res.json({ slots: await d.withUsage(usage.id, () => ai.readTimetable({ files })) });
+      res.json({ slots: await d.withUsage(usage.id, () => ai.readTimetable({ files, level: learner.level as Level })) });
     } catch (e) {
       if (e instanceof ai.CervelleAiError) return res.status(422).json({ error: e.message });
       throw e;
@@ -503,7 +504,8 @@ export function mountOrganize(router: Router, d: OrganizeDeps) {
           weekday,
           date: e.day ? new Date(`${e.day}T12:00:00Z`) : dateForWeekday(weekday as 0),
           time: e.start,
-          duration: Math.min(480, Math.max(5, minutesOf(e.end) - minutesOf(e.start))),
+          // Same ceiling as a Passerelle task: a school day (8 h → 16 h 30) goes past 8 hours.
+          duration: Math.min(960, Math.max(5, minutesOf(e.end) - minutesOf(e.start))),
           recurring: e.weekday !== null,
           // Without it, Passerelle would show a one-day slot every week.
           appointmentDate: e.day,

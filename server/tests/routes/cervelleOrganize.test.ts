@@ -146,8 +146,8 @@ describe("Cervelle — agenda", () => {
     expect((await request(app).post("/cervelle/learners/me/agenda/events").set(child).send({ title: "X", weekday: 1, start: "11:00", end: "10:00" })).status).toBe(400);
 
     vi.spyOn(ai, "readTimetable").mockResolvedValue([
-      { weekday: 0, start: "08:00", end: "08:55", title: "Français", room: "2-004" },
-      { weekday: 0, start: "09:00", end: "09:55", title: "Mathématiques", room: "" },
+      { weekday: 0, start: "08:00", end: "16:30", title: "Collège", room: "" },
+      { weekday: 1, start: "08:00", end: "13:30", title: "Collège", room: "" },
     ]);
     const read = await request(app).post("/cervelle/learners/me/agenda/timetable").set(child).send({ files: [{ data: JPEG, mimeType: "image/jpeg" }] });
     expect(read.status).toBe(200);
@@ -176,7 +176,7 @@ describe("Cervelle — agenda", () => {
     const member = await request(app).post("/members").set(auth).send({ name: "Léa", tint: "accent" });
     const memberId = member.body.member.id;
     await request(app).patch(`${url}`).set(auth).send({ memberId });
-    await request(app).post(`${url}/agenda/events`).set(auth).send({ title: "Français", weekday: 0, start: "08:00", end: "08:55", room: "2-004" });
+    await request(app).post(`${url}/agenda/events`).set(auth).send({ title: "Collège", weekday: 0, start: "08:00", end: "16:30" });
     await request(app).post(`${url}/agenda/events`).set(auth).send({ title: "Ranger ma chambre", kind: "maison", weekday: 5, start: "10:00", end: "10:30" });
     const task = await request(app)
       .post("/tasks")
@@ -188,7 +188,7 @@ describe("Cervelle — agenda", () => {
     expect(sync.body).toEqual({ pushed: 2, pulled: 1, removed: 0 });
     const tasks = await prisma.task.findMany({ where: { members: { some: { memberId } } }, orderBy: { title: "asc" } });
     expect(tasks.map((t) => [t.title, t.category, t.time, t.duration, t.recurring])).toEqual([
-      ["Français", "École", "08:00", 55, true],
+      ["Collège", "École", "08:00", 510, true],
       ["Piscine", "Loisirs", "17:00", 60, true],
       ["Ranger ma chambre", "Maison", "10:00", 30, true],
     ]);

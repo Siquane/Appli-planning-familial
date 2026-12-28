@@ -3,7 +3,7 @@ import { applyAnswer, combinedMastery, displayedMastery, revisionProgress } from
 import { localGrade, normalizeAnswer, sameOrder } from "../../src/lib/cervelle/grading";
 import { challengeWinner, currentStreak, equip, focusReward, levelOf, makeFriendCode, missions, nextStreak, timerDefaults } from "../../src/lib/cervelle/game";
 import { beforeParisDay, daysBetween, mondayOf, parisDay, weekdayOf } from "../../src/lib/cervelle/days";
-import { cleanQuestion, cleanSlots } from "../../src/services/cervelleAi";
+import { cleanDays, cleanQuestion } from "../../src/services/cervelleAi";
 
 const DAY = 86_400_000;
 const fresh = { mastery: "new", streak: 0, nextReviewAt: null, lastAnsweredAt: null };
@@ -109,8 +109,8 @@ describe("game", () => {
     expect(makeFriendCode(() => 0)).toBe("AAAAAA");
     expect(mondayOf("2026-11-22")).toBe("2026-11-16");
     expect(weekdayOf("2026-11-16")).toBe(0);
-    expect(cleanSlots([{ jour: 0, debut: "8:00", fin: "08:55", matiere: " Français ", salle: "" }, { jour: 7, debut: "09:00", fin: "10:00", matiere: "X", salle: "" }, { jour: 1, debut: "10:00", fin: "09:00", matiere: "Y", salle: "" }])).toEqual([
-      { weekday: 0, start: "08:00", end: "08:55", title: "Français", room: "" },
+    expect(cleanDays([{ jour: 0, debut: "8:00", fin: "16:30" }, { jour: 7, debut: "09:00", fin: "10:00" }, { jour: 1, debut: "10:00", fin: "09:00" }], "college")).toEqual([
+      { weekday: 0, start: "08:00", end: "16:30", title: "Collège", room: "" },
     ]);
   });
 });
