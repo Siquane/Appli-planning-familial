@@ -348,8 +348,8 @@ export default function TaskFormScreen() {
           <Text size={13} tone="muted">
             Échéance (facultatif)
           </Text>
-          <View style={{ flexDirection: "row", gap: space.xs }}>
-            <Chip label="Aucune" selected={deadlineWeekday === null} onPress={() => setDeadlineWeekday(null)} size="sm" fill />
+          <View style={{ flexDirection: "row", gap: 4 }}>
+            <Chip label="Aucune" selected={deadlineWeekday === null} onPress={() => setDeadlineWeekday(null)} size="sm" fill style={{ flex: 1.6 }} />
             {WEEKDAYS_SHORT.map((label, i) => (
               <Chip key={label} label={label} selected={deadlineWeekday === i} onPress={() => setDeadlineWeekday(i as Weekday)} size="sm" fill />
             ))}

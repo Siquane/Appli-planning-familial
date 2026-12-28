@@ -184,7 +184,7 @@ export function PlanningHero({
         borderColor: (tint ?? color.accent) + "40",
       }}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", gap: space.lg }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
         {onRingPress ? (
           <Pressable onPress={onRingPress} accessibilityRole="button" accessibilityLabel="Revenir à toute la famille">
             {ring}

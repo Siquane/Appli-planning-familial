@@ -86,8 +86,8 @@ export function CustomTabBar({ state, navigateToTab }: BottomTabBarProps) {
         style={{
           flexDirection: "row",
           alignItems: "center",
-          paddingBottom: (insets.bottom || 10) + space.md,
-          paddingTop: space.md,
+          paddingBottom: (insets.bottom || 10) + 12,
+          paddingTop: 12,
           paddingHorizontal: gutter,
           borderTopWidth: 1,
           borderTopColor: color.divider,

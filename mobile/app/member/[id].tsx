@@ -111,7 +111,7 @@ export default function MemberScreen() {
   return (
     <Screen scroll={false} padded={false}>
       <TopBar title={member.name} onBack={() => router.back()} save={{ onPress: onSave, disabled: !name.trim() || ageInvalid, loading: update.isPending }} />
-      <KeyboardScrollView contentContainerStyle={{ padding: gutter, gap: space.section }} showsVerticalScrollIndicator={false}>
+      <KeyboardScrollView contentContainerStyle={{ padding: gutter, gap: space.lg }} showsVerticalScrollIndicator={false}>
         <Card style={{ gap: space.md }}>
           <TextField label="Prénom" value={name} onChangeText={setName} />
           {member.birthday ? (

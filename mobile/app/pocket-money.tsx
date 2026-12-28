@@ -98,7 +98,7 @@ export default function PocketMoneyScreen() {
   return (
     <Screen scroll={false} padded={false}>
       <TopBar title={title} onBack={() => goBack("/(tabs)/budget")} />
-      <KeyboardScrollView contentContainerStyle={{ padding: gutter, gap: space.section }} showsVerticalScrollIndicator={false}>
+      <KeyboardScrollView contentContainerStyle={{ padding: gutter, gap: space.lg }} showsVerticalScrollIndicator={false}>
         <ChildSpaceBanner />
 
         {data && (

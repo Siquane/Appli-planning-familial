@@ -1,4 +1,4 @@
-import { Modal, Pressable, View } from "react-native";
+import { Modal, Pressable, ScrollView, View } from "react-native";
 import { router, type Href } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Text } from "./Text";
@@ -47,41 +47,44 @@ export function QuickAddSheet({ visible, onClose }: { visible: boolean; onClose:
             borderTopRightRadius: radius.lg,
             padding: space.md,
             paddingBottom: (insets.bottom || 10) + space.md,
-            gap: space.xs,
+            maxHeight: "92%",
           }}
         >
           <Text heading weight="semibold" size={17} style={{ marginBottom: space.sm }}>
             Ajouter
           </Text>
-          {QUICK_ADD_ITEMS.filter((i) => !isChild || !CHILD_HIDDEN.includes(i.label)).map(({ label, hint, href, Icon, tint }) => (
-            <Pressable
-              key={label}
-              onPress={() => go(href)}
-              accessibilityRole="button"
-              accessibilityLabel={`Ajouter : ${label}`}
-              style={({ pressed }) => ({
-                flexDirection: "row",
-                alignItems: "center",
-                gap: space.sm,
-                paddingVertical: space.sm,
-                paddingHorizontal: space.sm,
-                borderRadius: radius.md,
-                backgroundColor: pressed ? color.neutral900 : "transparent",
-              })}
-            >
-              <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: tint() + "24", alignItems: "center", justifyContent: "center" }}>
-                <Icon size={18} color={tint()} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text size={15} weight="medium">
-                  {label}
-                </Text>
-                <Text size={12} tone="faint">
-                  {hint}
-                </Text>
-              </View>
-            </Pressable>
-          ))}
+          {/* Défile sur un petit écran. */}
+          <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ gap: space.xs }} showsVerticalScrollIndicator={false}>
+            {QUICK_ADD_ITEMS.filter((i) => !isChild || !CHILD_HIDDEN.includes(i.label)).map(({ label, hint, href, Icon, tint }) => (
+              <Pressable
+                key={label}
+                onPress={() => go(href)}
+                accessibilityRole="button"
+                accessibilityLabel={`Ajouter : ${label}`}
+                style={({ pressed }) => ({
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: space.sm,
+                  paddingVertical: space.sm,
+                  paddingHorizontal: space.sm,
+                  borderRadius: radius.md,
+                  backgroundColor: pressed ? color.neutral900 : "transparent",
+                })}
+              >
+                <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: tint() + "24", alignItems: "center", justifyContent: "center" }}>
+                  <Icon size={18} color={tint()} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text size={15} weight="medium">
+                    {label}
+                  </Text>
+                  <Text size={12} tone="faint">
+                    {hint}
+                  </Text>
+                </View>
+              </Pressable>
+            ))}
+          </ScrollView>
         </Pressable>
       </Pressable>
     </Modal>

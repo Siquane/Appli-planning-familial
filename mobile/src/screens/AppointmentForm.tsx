@@ -218,11 +218,11 @@ export function AppointmentForm({ event = false, existing, source, prefillTitle,
             </Pressable>
             <View style={{ flexDirection: "row", gap: space.md, alignItems: "flex-end" }}>
               <View style={{ flex: 1 }}>
-                <DateField label={wholeDay ? "Du" : "Début"} value={date} onChange={changeDate} future />
+                <DateField label={wholeDay ? "Du" : "Début"} placeholder="Choisir" value={date} onChange={changeDate} future />
               </View>
               <View style={{ flex: 1 }}>
                 {wholeDay ? (
-                  <DateField label="Au" value={last} onChange={setEndDate} future min={date ?? undefined} />
+                  <DateField label="Au" placeholder="Choisir" value={last} onChange={setEndDate} future min={date ?? undefined} />
                 ) : (
                   <TimeField label="Heure de début" value={time} onChange={setTime} />
                 )}
@@ -231,7 +231,7 @@ export function AppointmentForm({ event = false, existing, source, prefillTitle,
             {!wholeDay && (
               <View style={{ flexDirection: "row", gap: space.md, alignItems: "flex-end" }}>
                 <View style={{ flex: 1 }}>
-                  <DateField label="Fin" value={last} onChange={setEndDate} future min={date ?? undefined} />
+                  <DateField label="Fin" placeholder="Choisir" value={last} onChange={setEndDate} future min={date ?? undefined} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <TimeField label="Heure de fin" value={endTime} onChange={setEndTime} />

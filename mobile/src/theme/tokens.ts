@@ -133,7 +133,9 @@ export const radius = { sm: 6, md: 14, lg: 18 } as const;
 
 // Spacing scale, in steps of 4. `gutter` is the side margin of every screen.
 // `section` : écart entre les rubriques d'un formulaire (Titre, Durée, Priorité…).
-export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, section: 36 } as const;
+// Espacements de toute l'appli : les cartes, listes et titres s'appuient tous dessus,
+// pour garder le même air d'un écran à l'autre. Éviter les nombres écrits à la main.
+export const space = { xs: 6, sm: 10, md: 14, lg: 20, xl: 28, section: 36 } as const;
 export const gutter = 22;
 
 // React Native has no box-shadow; these translate the token *intent*

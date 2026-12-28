@@ -219,7 +219,7 @@ export default function ProfileScreen() {
       <Pressable onPress={() => router.push("/premium")}>
         <Card row style={{ alignItems: "center" }}>
           <SparkleIcon size={20} color={color.accent400} />
-          <Text size={15} style={{ flex: 1, marginLeft: space.sm }}>
+          <Text size={15} style={{ flex: 1 }}>
             {packLabel}
           </Text>
           <ChevronRightIcon size={14} color={color.neutral500} />
@@ -229,10 +229,10 @@ export default function ProfileScreen() {
       <Pressable onPress={() => router.push("/schedule")}>
         <Card row style={{ alignItems: "center" }}>
           <ClockIcon size={16} color={color.neutral400} />
-          <Text size={15} style={{ flex: 1, marginLeft: space.sm }}>
+          <Text size={15} numberOfLines={1} style={{ flexGrow: 1, flexShrink: 0 }}>
             Mes horaires
           </Text>
-          <Text size={12} tone="faint" style={{ marginRight: space.sm }}>
+          <Text size={12} tone="faint" numberOfLines={1} style={{ flexShrink: 1 }}>
             {workSummary(constraints?.work) ?? "Travail, sommeil, déjeuner"}
           </Text>
           <ChevronRightIcon size={14} color={color.neutral500} />

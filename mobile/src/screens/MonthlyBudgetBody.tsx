@@ -287,7 +287,7 @@ export function MonthlyBudgetBody({ onOpenShared }: { onOpenShared?: () => void 
         )}
 
         {/* Les outils tiennent sur une rangée d'icônes : visibles d'un coup d'œil sans prendre la moitié de l'écran. */}
-        <View style={{ flexDirection: "row", gap: space.xs }} accessibilityRole="toolbar">
+        <View style={{ flexDirection: "row", gap: 4 }} accessibilityRole="toolbar">
           <ToolTile label="Bilan" Icon={ChartIcon} paid={!premium} onPress={() => router.push("/budget-report")} />
           <ToolTile label="Épargne" Icon={TargetIcon} paid={!premium} onPress={() => router.push("/savings")} />
           <ToolTile label="Calendrier" a11y="Calendrier des prélèvements" Icon={CalendarIcon} paid={!premium} onPress={() => router.push(`/debits?month=${month}`)} />
