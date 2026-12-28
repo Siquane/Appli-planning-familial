@@ -35,7 +35,7 @@ export default function DocumentsScreen() {
   return (
     <Screen scroll={false} padded={false}>
       <TopBar title="Documents" onBack={() => router.back()} />
-      <ScrollView contentContainerStyle={{ padding: gutter, gap: space.sm }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ padding: gutter, gap: space.md }} showsVerticalScrollIndicator={false}>
         <ChildSpaceBanner />
         <PrivateNote what="documents" />
         <Button

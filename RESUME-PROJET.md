@@ -563,3 +563,11 @@ Programmés d'après les maquettes validées, une demande de fusion par écran :
   ces rendez-vous ne quittent pas le téléphone.
 - expo-calendar 58 : les fonctions en « …Async » échouent toujours ; utiliser
   les nouvelles (`requestCalendarPermissions`, `getCalendars`…).
+
+## Espacements plus aérés partout (28/12/2026)
+
+- Une seule échelle, `space` dans `mobile/src/theme/tokens.ts` (6 / 10 / 14 / 20 /
+  28, et 36 entre les champs des formulaires) : la changer aère ou resserre
+  toute l'appli. Marge intérieure de `Card` : `space.md` par défaut.
+- Écarts fixes à garder petits, sinon les textes sont coupés sur un écran
+  étroit : les 7 jours (`WeekStrip`), les outils du Budget, « Échéance ».

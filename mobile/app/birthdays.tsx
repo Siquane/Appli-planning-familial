@@ -173,7 +173,7 @@ export default function BirthdaysScreen() {
   return (
     <Screen scroll={false} padded={false}>
       <TopBar title="Anniversaires" onBack={() => router.back()} />
-      <ScrollView contentContainerStyle={{ padding: gutter, gap: space.sm, paddingBottom: 100 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ padding: gutter, gap: space.md, paddingBottom: 100 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         {!isChild && (
           <Card style={{ gap: space.sm }}>
             <Text weight="medium" size={15}>

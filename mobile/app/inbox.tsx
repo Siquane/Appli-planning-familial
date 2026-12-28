@@ -90,7 +90,7 @@ export default function NotificationsScreen() {
       )}
 
       <Card style={{ gap: space.sm }}>
-        <Pressable onPress={() => toggleMorning(!morningDigest)} accessibilityRole="switch" accessibilityState={{ checked: morningDigest }} style={{ flexDirection: "row", alignItems: "center" }}>
+        <Pressable onPress={() => toggleMorning(!morningDigest)} accessibilityRole="switch" accessibilityState={{ checked: morningDigest }} style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
           <View style={{ flex: 1 }}>
             <Text size={15} weight="medium">
               Récap du matin

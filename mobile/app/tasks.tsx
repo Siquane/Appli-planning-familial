@@ -64,7 +64,7 @@ export default function AllTasksScreen() {
   return (
     <Screen scroll={false} padded={false}>
       <TopBar title="Toutes les tâches" onBack={() => router.back()} />
-      <ScrollView contentContainerStyle={{ padding: gutter, paddingBottom: 80, gap: space.sm }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ padding: gutter, paddingBottom: 80, gap: space.md }} showsVerticalScrollIndicator={false}>
         {/* Boutons « nouveau » : contour + « + » partout ; le dégradé reste pour l'action principale d'un écran. */}
         <Button label="Nouvelle tâche" icon={<PlusIcon size={18} color={color.text} />} variant="secondary" block onPress={() => router.push("/task/new")} />
 
