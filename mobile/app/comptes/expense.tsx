@@ -95,6 +95,8 @@ function SplitExpenseScreen() {
   // Fill in once: the expense being edited, or the group's remembered split, or everyone equally.
   useEffect(() => {
     if (!g || ready) return;
+    // Modification : attendre la dépense, sinon elle serait enregistrée en double.
+    if (edit && !existing) return;
     const me = findMe(g.participants, user ? { name: user.name, memberId: user.childMemberId } : null);
     if (existing) {
       setTitle(existing.title);
@@ -126,7 +128,7 @@ function SplitExpenseScreen() {
   const save = useSplitMutation((body: SplitExpenseInput) => (existing ? splitsApi.updateExpense(groupId!, existing.id, body) : splitsApi.addExpense(groupId!, body)));
   const remove = useSplitMutation((eid: string) => splitsApi.removeExpense(groupId!, eid));
 
-  const valid = !!g && title.trim().length > 0 && amountCents > 0 && !!paidById && ordered.length > 0 && !preview.problem;
+  const valid = !!g && ready && title.trim().length > 0 && amountCents > 0 && !!paidById && ordered.length > 0 && !preview.problem;
 
   async function onSave() {
     if (!valid || !paidById) return;

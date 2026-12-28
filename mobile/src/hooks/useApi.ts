@@ -37,7 +37,12 @@ export function useUpdateMember() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, data }: { id: string; data: MemberInput }) => membersApi.update(id, data),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["members"] }),
+    // Rename or birthday: the stars and the child's account show it too.
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["members"] });
+      qc.invalidateQueries({ queryKey: ["stars"] });
+      qc.invalidateQueries({ queryKey: ["family"] });
+    },
   });
 }
 
@@ -64,7 +69,13 @@ export function useDeleteMember() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => membersApi.remove(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["members"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["members"] });
+      qc.invalidateQueries({ queryKey: ["tasks"] });
+      qc.invalidateQueries({ queryKey: ["stars"] });
+      qc.invalidateQueries({ queryKey: ["family"] });
+      qc.invalidateQueries({ queryKey: ["birthdays"] });
+    },
   });
 }
 
@@ -227,7 +238,10 @@ export function useDeleteDocument() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => documentsApi.remove(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["documents"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["documents"] });
+      qc.invalidateQueries({ queryKey: ["plan"] });
+    },
   });
 }
 
@@ -242,7 +256,7 @@ export function useCreateExpense() {
     mutationFn: (data: ExpenseInput) => offlineExpenses.create(data),
     onSuccess: (res) => {
       qc.invalidateQueries({ queryKey: ["expenses"] });
-      if (res.alert) qc.invalidateQueries({ queryKey: ["notifications"] });
+      if (res.alert || res.drift) qc.invalidateQueries({ queryKey: ["notifications"] });
     },
   });
 }
@@ -253,7 +267,7 @@ export function useUpdateExpense() {
     mutationFn: ({ id, data }: { id: string; data: Partial<ExpenseInput> }) => expensesApi.update(id, data),
     onSuccess: (res) => {
       qc.invalidateQueries({ queryKey: ["expenses"] });
-      if (res.alert) qc.invalidateQueries({ queryKey: ["notifications"] });
+      if (res.alert || res.drift) qc.invalidateQueries({ queryKey: ["notifications"] });
     },
   });
 }
@@ -424,7 +438,10 @@ export function useUpdateTask() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, data }: { id: string; data: Partial<TaskInput> }) => offlineTasks.update(id, data),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["tasks"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["tasks"] });
+      qc.invalidateQueries({ queryKey: ["stars"] });
+    },
   });
 }
 
@@ -432,7 +449,10 @@ export function useDeleteTask() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => offlineTasks.remove(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["tasks"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["tasks"] });
+      qc.invalidateQueries({ queryKey: ["stars"] });
+    },
   });
 }
 
@@ -578,7 +598,7 @@ export function useParseStatement() {
 
 export function useImportStatement() {
   const invalidate = useInvalidateBudget();
-  return useMutation({ mutationFn: (rows: StatementImportRow[]) => statementsApi.import(rows), onSuccess: () => invalidate("recurring-expenses") });
+  return useMutation({ mutationFn: (rows: StatementImportRow[]) => statementsApi.import(rows), onSuccess: () => invalidate("recurring-expenses", "notifications") });
 }
 
 

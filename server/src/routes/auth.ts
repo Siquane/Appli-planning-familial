@@ -20,7 +20,7 @@ function initialsFor(name: string): string {
 }
 
 const signupSchema = z.object({
-  email: z.string().email(),
+  email: z.string().trim().email("Adresse e-mail invalide"),
   password: z.string().min(8, "Le mot de passe doit contenir au moins 8 caractères"),
   name: z.string().trim().min(1),
   /** Joining an existing family with the code a parent gave. */
@@ -34,7 +34,7 @@ authRouter.post("/signup", accountLimiter, async (req, res) => {
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Requête invalide" });
   const { email, password, name, familyCode, age15 } = parsed.data;
 
-  const existing = await prisma.user.findUnique({ where: { email } });
+  const existing = await findUserByEmail(email);
   if (existing) return res.status(409).json({ error: "Cette adresse a déjà un compte. Connecte-toi, ou touche « Mot de passe oublié »." });
 
   if (age15 !== true) return res.status(400).json({ error: "Pour créer un compte, il faut avoir 15 ans ou plus." });
@@ -68,14 +68,14 @@ function createAccount(a: { email: string; passwordHash: string; name: string; j
   });
 }
 
-const loginSchema = z.object({ email: z.string().email(), password: z.string() });
+const loginSchema = z.object({ email: z.string().trim().email(), password: z.string() });
 
 authRouter.post("/login", loginLimiter, async (req, res) => {
   const parsed = loginSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Une information n'est pas valable. Vérifie ce que tu as saisi et réessaie." });
   const { email, password } = parsed.data;
 
-  const user = await prisma.user.findUnique({ where: { email } });
+  const user = await findUserByEmail(email);
   if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
     return res.status(401).json({ error: "E-mail ou mot de passe incorrect. Vérifie-les, ou touche « Mot de passe oublié »." });
   }
@@ -104,9 +104,14 @@ const RESET_RESEND_COOLDOWN_MS = 60_000;
 
 const hashResetCode = (code: string) => crypto.createHash("sha256").update(code).digest("hex");
 
-// Emails were stored as typed at signup, so match case-insensitively.
-function findUserByEmail(email: string) {
-  return prisma.user.findFirst({ where: { email: { equals: email.trim(), mode: "insensitive" } } });
+// Emails were stored as typed at signup, so match case-insensitively. The
+// database compares with ILIKE, where « _ » stands for any character: the
+// address is compared again here, or jean_a@… could open jeanxa@…'s account.
+async function findUserByEmail(input: string) {
+  const email = input.trim();
+  const found = await prisma.user.findMany({ where: { email: { equals: email, mode: "insensitive" } }, orderBy: { createdAt: "asc" } });
+  const same = found.filter((u) => u.email.toLowerCase() === email.toLowerCase());
+  return same.find((u) => u.email === email) ?? same[0] ?? null;
 }
 
 const appSchema = z.enum(["passerelle", "cervelle"]).default("passerelle");
@@ -250,14 +255,13 @@ authRouter.post("/email-code/verify", loginLimiter, async (req, res) => {
   res.status(created ? 201 : 200).json({ user: publicUser(user), created, ...tokens });
 });
 
-/** Vérifie un code reçu par e-mail (essai compté d'abord) ; le consomme s'il est bon. */
+/** Vérifie un code reçu par e-mail (essai compté d'abord). L'appelant l'efface une fois l'action faite. */
 async function checkEmailCode(email: string, code: string): Promise<boolean> {
   const stored = await prisma.emailLoginCode.findFirst({ where: { email }, orderBy: { createdAt: "desc" } });
   if (!stored || stored.expiresAt < new Date()) return false;
   const counted = await prisma.emailLoginCode.updateMany({ where: { id: stored.id, attempts: { lt: LOGIN_MAX_ATTEMPTS } }, data: { attempts: { increment: 1 } } });
   if (counted.count === 0) return false;
   if (!crypto.timingSafeEqual(Buffer.from(hashResetCode(code)), Buffer.from(stored.codeHash))) return false;
-  await prisma.emailLoginCode.deleteMany({ where: { email } });
   return true;
 }
 
@@ -359,12 +363,14 @@ authRouter.delete("/me", requireAuth, loginLimiter, async (req, res) => {
   // Cervelle: the children's profiles go with the account (cascade), so their
   // course and test photos must leave storage too.
   const learnerIds = (await prisma.learner.findMany({ where: { userId: user.id }, select: { id: true } })).map((l) => l.id);
-  const [revisions, exams] = await Promise.all([
+  const [revisions, exams, receipts] = await Promise.all([
     prisma.revision.findMany({ where: { learnerId: { in: learnerIds } }, select: { photoKeys: true } }),
     prisma.examReview.findMany({ where: { learnerId: { in: learnerIds } }, select: { photoKeys: true } }),
+    prisma.splitExpense.findMany({ where: { group: { userId: user.id }, photoKey: { not: null } }, select: { photoKey: true } }),
   ]);
-  await removeObjects([...files.map((f) => f.fileKey), ...[...revisions, ...exams].flatMap((r) => r.photoKeys)]);
+  await removeObjects([...files.map((f) => f.fileKey), ...[...revisions, ...exams].flatMap((r) => r.photoKeys), ...receipts.map((r) => r.photoKey!)]);
   await prisma.user.delete({ where: { id: user.id } });
+  await prisma.emailLoginCode.deleteMany({ where: { email: user.email.toLowerCase() } });
   res.status(204).end();
 });
 

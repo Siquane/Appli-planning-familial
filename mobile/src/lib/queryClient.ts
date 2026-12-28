@@ -1,9 +1,11 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { AppState } from "react-native";
-import { QueryClient, focusManager } from "@tanstack/react-query";
+import { MutationCache, QueryClient, focusManager } from "@tanstack/react-query";
 import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister";
 import type { PersistQueryClientOptions } from "@tanstack/react-query-persist-client";
 import { useOutboxStore } from "../state/outboxStore";
+import { useToastStore } from "../state/toastStore";
+import { errorText } from "./errors";
 import { PRIVATE_QUERY_KEYS, useChildSpaceStore } from "../state/childSpaceStore";
 
 // Cached data must outlive the persisted copy, or restored entries would be
@@ -11,6 +13,16 @@ import { PRIVATE_QUERY_KEYS, useChildSpaceStore } from "../state/childSpaceStore
 const ONE_WEEK = 7 * 24 * 60 * 60 * 1000;
 
 export const queryClient = new QueryClient({
+  // Whatever fails is said, even on a screen that forgot to: this runs before
+  // the screen's own handler, whose message (more precise) then replaces it.
+  // Refusals that lead to the Premium page have their own way of saying it.
+  mutationCache: new MutationCache({
+    onError: (e, _variables, _context, mutation) => {
+      const code = (e as { code?: unknown }).code;
+      if (mutation.meta?.quiet || code === "premium_required" || code === "quota_exceeded") return;
+      useToastStore.getState().show(errorText(e, "enregistrer"));
+    },
+  }),
   defaultOptions: {
     queries: { retry: 1, staleTime: 30_000, gcTime: ONE_WEEK },
   },

@@ -3,6 +3,8 @@ import { applyHolidayMode, familyHolidayWeekdays } from "../lib/schoolHolidays";
 import { z } from "zod";
 import { prisma } from "../db";
 import { requireAuth } from "../middleware/auth";
+import { memberAge } from "../lib/stars";
+import { realDay } from "../lib/validation";
 import { isMealAiConfigured } from "../env";
 import { addDays, mondayOf, parisDay, weekdayOf } from "../lib/cervelle/days";
 import { OutingsError, geocode, proposeIdeas, weatherOn } from "../services/outings";
@@ -20,7 +22,7 @@ export const OUTINGS_DAILY_LIMIT = 15;
 const DAYS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
 
 const ideasSchema = z.object({
-  day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  day: realDay,
   moment: z.enum(["soir", "journee"]),
   city: z.string().trim().max(80).optional(),
   exclude: z.array(z.string().max(80)).max(20).default([]),
@@ -53,7 +55,7 @@ outingsRouter.post("/ideas", async (req, res) => {
     const weather = place ? await weatherOn(place, day) : null;
     const wd = weekdayOf(day);
     const [members, tasks] = await Promise.all([
-      prisma.familyMember.findMany({ where: { userId: req.userId }, select: { age: true } }),
+      prisma.familyMember.findMany({ where: { userId: req.userId }, select: { age: true, birthday: true } }),
       prisma.task.findMany({
         where: { userId: req.userId, OR: [{ appointmentDate: day }, { appointmentDate: null, weekday: wd }] },
         select: { title: true, time: true, duration: true, category: true, appointmentDate: true, weekday: true, holidayMode: true, holidayTime: true },
@@ -70,7 +72,7 @@ outingsRouter.post("/ideas", async (req, res) => {
       })
       .slice(0, 20);
     const dayLabel = day === today ? "aujourd'hui" : day === addDays(today, 1) ? "demain" : `${DAYS[wd]} ${Number(day.slice(8))}`;
-    const ideas = await proposeIdeas({ dayLabel, moment, city: place?.name ?? null, weather, ages: members.map((m) => m.age), busy, exclude });
+    const ideas = await proposeIdeas({ dayLabel, moment, city: place?.name ?? null, weather, ages: members.map((m) => memberAge(m)), busy, exclude });
     await prisma.aiUsage.create({ data: { userId: req.userId!, kind: "sorties" } });
     res.json({ day, moment, city: place?.name ?? null, weather, ideas, weekday: wd });
   } catch (e) {

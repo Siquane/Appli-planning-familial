@@ -19,6 +19,7 @@ import { useOnboardingStore } from "../src/state/onboardingStore";
 import { Toast } from "../src/components/Toast";
 import { applyPendingUpdate } from "../src/lib/updates";
 import { initSentry, Sentry, sentryEnabled } from "../src/lib/sentry";
+import { cancelAllReminders } from "../src/lib/notifications";
 import { resetBilling } from "../src/lib/billing";
 import { activeScheme, applyTheme, color } from "../src/theme/tokens";
 import { useThemeStore } from "../src/state/themeStore";
@@ -69,6 +70,7 @@ function RootLayout() {
       hadUser.current = false;
       queryClient.clear();
       resetBilling();
+      void cancelAllReminders();
       router.replace("/(auth)/login");
     }
   }, [ready, user]);

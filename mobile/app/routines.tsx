@@ -54,13 +54,25 @@ export default function RoutinesScreen() {
     setSteps(current?.steps ?? []);
   }, [current, kind, lid]);
   const save = useMutation({
-    mutationFn: (next: Step[]) => api.put<Routines>(`/cervelle/learners/${lid}/routines/${kind}`, { steps: next }),
-    onSuccess: (r) => qc.setQueryData(["routines", lid], r),
-    onError: (e) => useToastStore.getState().show(errorText(e, "enregistrer la routine")),
+    mutationFn: (d: { lid: string; kind: Kind; steps: Step[] }) => api.put<Routines>(`/cervelle/learners/${d.lid}/routines/${d.kind}`, { steps: d.steps }),
+    onSuccess: (r, d) => {
+      // Un autre changement attend encore : sa réponse arrive, ne pas revenir en arrière à l'écran.
+      if (qc.isMutating({ mutationKey: ["routines-save"] }) <= 1) qc.setQueryData(["routines", d.lid], r);
+    },
+    mutationKey: ["routines-save"],
+    onError: (e, d) => {
+      useToastStore.getState().show(errorText(e, "enregistrer la routine"));
+      // Remettre à l'écran ce qui est vraiment enregistré.
+      setSteps(current?.steps ?? []);
+      void qc.invalidateQueries({ queryKey: ["routines", d.lid] });
+    },
+    // Les changements rapprochés partent l'un après l'autre : le dernier gagne.
+    scope: { id: "routines" },
   });
   const update = (next: Step[]) => {
+    if (!lid) return;
     setSteps(next);
-    save.mutate(next);
+    save.mutate({ lid, kind, steps: next });
   };
   const move = (i: number, by: number) => {
     const j = i + by;

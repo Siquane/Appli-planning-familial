@@ -5,6 +5,8 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../db";
 import { requireAuth } from "../middleware/auth";
 import { getStorage, MAX_FILE_SIZE, removeObjects } from "../lib/storage";
+import { parisDay } from "../lib/cervelle/days";
+import { realDay } from "../lib/validation";
 import { balances, computeShares, settleUp, SPLIT_MODES, SplitError } from "../lib/splits";
 
 // Comptes partagés (onglet « Comptes ») : des groupes de personnes qui
@@ -212,6 +214,9 @@ splitsRouter.delete("/:id/participants/:pid", async (req, res) => {
   if (used) return res.status(409).json({ error: `${p.name} apparaît dans des dépenses : retire-le d'abord de ces dépenses.` });
   if (g.participants.length <= 2) return res.status(400).json({ error: "Il faut au moins deux personnes." });
   await prisma.splitParticipant.delete({ where: { id: p.id } });
+  // Le partage retenu parlait de cette personne : il ne marcherait plus.
+  const remembered = g.defaultSplit as { values?: Record<string, number> } | null;
+  if (remembered?.values && p.id in remembered.values) await prisma.splitGroup.update({ where: { id: g.id }, data: { defaultSplit: Prisma.DbNull } });
   res.json({ group: await serializeGroup((await loadGroup(req.familyId!, g.id))!, true) });
 });
 
@@ -240,7 +245,7 @@ export const expenseSchema = z.object({
   title: z.string().trim().min(1, "Indique ce qui a été payé").max(80),
   amountCents: z.number().int().min(1, "Indique un montant").max(100_000_000),
   paidById: z.string(),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  date: realDay,
   mode: z.enum(SPLIT_MODES).default("equal"),
   shares: z.array(z.object({ participantId: z.string(), value: z.number().int().min(0) })).min(1, "Choisis au moins une personne"),
   /** Remember this split for the next expenses of the group. */
@@ -354,7 +359,7 @@ splitsRouter.delete("/:id/expenses/:eid", async (req, res) => {
 
 // ── Rembourser ──
 
-const settleSchema = z.object({ fromId: z.string(), toId: z.string(), amountCents: z.number().int().min(1).max(100_000_000), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() });
+const settleSchema = z.object({ fromId: z.string(), toId: z.string(), amountCents: z.number().int().min(1).max(100_000_000), date: realDay.optional() });
 
 /** « Marc a remboursé 40 € à Anaïs » : enregistré comme un virement de Marc, entièrement pour Anaïs. */
 splitsRouter.post("/:id/settle", async (req, res) => {
@@ -372,7 +377,7 @@ splitsRouter.post("/:id/settle", async (req, res) => {
       title: `${from.name} → ${to.name}`,
       amountCents,
       paidById: fromId,
-      date: new Date(`${parsed.data.date ?? new Date().toISOString().slice(0, 10)}T00:00:00Z`),
+      date: new Date(`${parsed.data.date ?? parisDay()}T00:00:00Z`),
       mode: "amount",
       kind: "transfer",
       shares: { create: [{ participantId: toId, value: amountCents, amountCents }] },

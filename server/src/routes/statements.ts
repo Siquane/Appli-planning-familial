@@ -10,7 +10,9 @@ import { labelKey, parseStatement } from "../lib/statementParser";
 import { MAX_STATEMENT_BYTES, StatementReadError, readPdfItems } from "../lib/statementPdf";
 import { categorize, looksRecurring } from "../lib/statementCategories";
 import { amountCents, currentMonth } from "./expenses";
+import { checkCapAlert } from "../lib/capAlerts";
 import { checkDriftAlert } from "../lib/drifts";
+import { realDay } from "../lib/validation";
 
 // Import of a bank statement (PDF) into the budget — a Budget+ feature.
 //   POST /statements/parse   the PDF goes in the request body, is read in
@@ -106,7 +108,7 @@ statementsRouter.use((err: unknown, _req: Request, res: Response, next: NextFunc
   next(err);
 });
 
-const dayString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date attendue au format AAAA-MM-JJ");
+const dayString = realDay;
 
 const importSchema = z.object({
   rows: z
@@ -169,9 +171,10 @@ statementsRouter.post("/import", budgetGate, async (req, res) => {
     return { recurringCreated, rulesLearned };
   });
 
-  // Dérives (Budget+) : seulement pour le mois en cours, les mois passés sont de l'historique.
+  // Plafonds et dérives (Budget+) : seulement pour le mois en cours, les mois passés sont de l'historique.
   const month = currentMonth();
   for (const category of new Set(rows.filter((r) => r.date.startsWith(month)).map((r) => r.category))) {
+    await checkCapAlert(userId, category, month);
     await checkDriftAlert(userId, category, month, req.accountId!);
   }
   res.status(201).json({ imported: rows.length, ...result });

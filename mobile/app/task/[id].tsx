@@ -1,4 +1,4 @@
-import { Alert, View } from "react-native";
+import { Alert, ScrollView, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { Screen } from "../../src/components/Screen";
 import { Text } from "../../src/components/Text";
@@ -57,8 +57,8 @@ export default function TaskDetailScreen() {
       for (const tid of ids) await deleteTask.mutateAsync(tid);
       useToastStore.getState().show(ids.length > 1 ? "Tâches supprimées." : "Tâche supprimée.");
       router.back();
-    } catch {
-      useToastStore.getState().show("Impossible de supprimer la tâche.");
+    } catch (e) {
+      useToastStore.getState().show(errorText(e, "supprimer la tâche"));
     }
   }
 
@@ -85,7 +85,7 @@ export default function TaskDetailScreen() {
         onDuplicate={() => router.push(`/task/new?duplicate=${task.id}`)}
         {...(canEdit ? { onEdit: () => router.push(`/task/new?edit=${task.id}`), onDelete } : {})}
       />
-      <View style={{ padding: gutter, gap: space.md }}>
+      <ScrollView contentContainerStyle={{ padding: gutter, gap: space.md }} showsVerticalScrollIndicator={false}>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
           <Tag label={task.category} tint={categoryColor(task.category)} />
           {task.priority === "high" && <Tag label={priorityLabel(task.priority)} variant="outline" />}
@@ -231,7 +231,7 @@ export default function TaskDetailScreen() {
             Synchronisée avec {task.externalProvider === "outlook" ? "Outlook" : task.externalProvider === "apple" ? "le calendrier du téléphone" : "Google Agenda"}
           </Text>
         )}
-      </View>
+      </ScrollView>
     </Screen>
   );
 }

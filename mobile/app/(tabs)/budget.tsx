@@ -13,6 +13,7 @@ import { ChildSpaceBanner } from "../../src/components/ChildSpaceBanner";
 import { PocketMoneyCard } from "../../src/components/PocketMoneyCard";
 import { EmptyState } from "../../src/components/Playful";
 import { ChevronRightIcon, PlusIcon } from "../../src/components/icons";
+import { useRefresh } from "../../src/hooks/useRefresh";
 import { useFamilyAdvances, useSplitGroups } from "../../src/hooks/useApi";
 import { useIsChildAccount } from "../../src/state/authStore";
 import { formatEuros } from "../../src/lib/money";
@@ -32,15 +33,19 @@ export default function BudgetScreen() {
   const { tab } = useLocalSearchParams<{ tab?: string }>();
   const [part, setPart] = useState<Part>(tab === "partages" ? "partages" : "budget");
   useEffect(() => {
-    if (tab === "partages" || tab === "budget") setPart(tab);
+    if (tab !== "partages" && tab !== "budget") return;
+    setPart(tab);
+    // Oublié une fois appliqué : le même lien doit marcher encore la fois suivante.
+    router.setParams({ tab: undefined });
   }, [tab]);
-  const { data: groups = [], isLoading, refetch, isRefetching } = useSplitGroups();
+  const { data: groups = [], isLoading } = useSplitGroups();
+  const refresh = useRefresh();
   const { data: kids = [] } = useFamilyAdvances();
   const active = groups.filter((g) => !g.archived);
   const archived = groups.filter((g) => g.archived);
 
   return (
-    <Screen techGrid edges={["top"]} style={{ gap: space.lg }} refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} tintColor={color.accent} />}>
+    <Screen techGrid edges={["top"]} style={{ gap: space.lg }} refreshControl={<RefreshControl {...refresh} tintColor={color.accent} />}>
       <TabHeader title="Budget" />
       <ChildSpaceBanner />
       <PocketMoneyCard />

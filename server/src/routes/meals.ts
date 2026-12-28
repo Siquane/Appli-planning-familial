@@ -8,7 +8,7 @@ import { isMealAiConfigured } from "../env";
 import { COOK_TIMES, DIETS, MealPlannerError, RECIPE_USAGE, anonymizeMembers, proposeMeals } from "../services/mealPlanner";
 import { getMealQuota, quotaProblem } from "../lib/plan";
 import { addDays, mondayOf, parisDay } from "../lib/cervelle/days";
-import { isMondayKey } from "../lib/stars";
+import { isMondayKey, memberAge } from "../lib/stars";
 
 export const mealsRouter = Router();
 mealsRouter.use(requireAuth);
@@ -131,7 +131,7 @@ mealsRouter.post("/generate", async (req, res) => {
     // No name selected: members reach Claude as « Adulte 1 », « Enfant 2 »…
     prisma.familyMember.findMany({
       where: { userId: req.userId },
-      select: { age: true, favoriteFoods: true, dislikedFoods: true, appetite: true, canteenDays: true, foodNotes: true, diets: true, allergies: true, foodsToLimit: true },
+      select: { age: true, birthday: true, favoriteFoods: true, dislikedFoods: true, appetite: true, canteenDays: true, foodNotes: true, diets: true, allergies: true, foodsToLimit: true },
       orderBy: { order: "asc" },
     }),
     prisma.user.findUnique({ where: { id: req.userId }, select: { foodHealthConsentAt: true, schoolZone: true } }),
@@ -151,7 +151,7 @@ mealsRouter.post("/generate", async (req, res) => {
     const zone = zoneOf(user?.schoolZone);
     const offDays = zone ? holidayWeekdays(await allHolidays(), zone, week) : new Set<number>();
     const members = anonymizeMembers(
-      storedMembers.map((m) => ({ ...m, canteenDays: m.canteenDays.filter((d) => !offDays.has(d)) })),
+      storedMembers.map((m) => ({ ...m, age: memberAge(m), canteenDays: m.canteenDays.filter((d) => !offDays.has(d)) })),
       !!user?.foodHealthConsentAt,
     );
     // Pas les mêmes plats d'une semaine à l'autre : ceux des semaines voisines sont à éviter.

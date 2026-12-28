@@ -10,6 +10,7 @@ import { TopBar } from "../src/components/TopBar";
 import { TextField } from "../src/components/TextField";
 import { Avatar } from "../src/components/Avatar";
 import { useMembers, useTasks, useUpdateMember } from "../src/hooks/useApi";
+import { memberAge } from "../src/lib/stars";
 import { AGE_BRACKETS, bracketForAge, transversalTasksForAge } from "../src/lib/ageTasks";
 import { color, space, gutter } from "../src/theme/tokens";
 import type { Member } from "../src/api/types";
@@ -53,8 +54,11 @@ export default function SuggestionsScreen() {
   const { data: tasks = [] } = useTasks();
   const goHome = () => router.replace("/(tabs)/home");
 
-  const withAge = members.filter((m): m is Member & { age: number } => m.age != null);
-  const withoutAge = members.filter((m) => m.age == null);
+  const withAge = members.flatMap((m) => {
+    const age = memberAge(m);
+    return age === null ? [] : [{ ...m, age }];
+  });
+  const withoutAge = members.filter((m) => memberAge(m) === null);
 
   function goCreate(memberId: string, title: string, category: string, duration: number) {
     router.push({

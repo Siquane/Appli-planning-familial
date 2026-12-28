@@ -1,4 +1,6 @@
 import type { Expense, ExpenseInput, Meal, MealInput, MonthlyBudget, ShoppingItem, Task, TaskInput, Weekday } from "../api/types";
+import { weekOfDay } from "./appointments";
+import { dayOfWeek } from "./weekdays";
 
 // What the screens show right away for a change made without a connection:
 // the cached lists, edited as the server would edit them. They are replaced by
@@ -40,7 +42,10 @@ export function taskFromInput(id: string, input: TaskInput, now: Date = new Date
 
 export function patchTask(task: Task, data: Partial<TaskInput>, now: Date = new Date()): Task {
   const next = { ...task, ...data } as Task;
-  return data.weekday !== undefined ? { ...next, date: dateForWeekday(data.weekday, now) } : next;
+  if (data.weekday === undefined) return next;
+  // An appointment moved to another day stays in its own week, like on the server.
+  if (next.appointmentDate && data.appointmentDate === undefined) next.appointmentDate = dayOfWeek(weekOfDay(next.appointmentDate), data.weekday);
+  return { ...next, date: dateForWeekday(data.weekday, now) };
 }
 
 export const shoppingItemFor = (id: string, label: string, now: Date = new Date()): ShoppingItem => ({

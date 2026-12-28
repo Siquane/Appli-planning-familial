@@ -206,10 +206,13 @@ starsRouter.post("/rewards/:id/redeem", async (req, res) => {
 
 // Effacer une ligne de l'historique (récompense échangée par erreur, par exemple).
 starsRouter.delete("/history/:id", async (req, res) => {
+  const completion = await prisma.starCompletion.findFirst({ where: { id: req.params.id, userId: req.userId }, include: { task: true } });
   await prisma.$transaction([
     prisma.starCompletion.deleteMany({ where: { id: req.params.id, userId: req.userId } }),
     prisma.rewardRedemption.deleteMany({ where: { id: req.params.id, userId: req.userId } }),
   ]);
+  // Une tâche retirée peut casser une série : son bonus est recalculé.
+  if (completion?.task) await syncSeriesBonus(req.userId!, completion.task, completion.memberId, completion.week);
   res.status(204).end();
 });
 

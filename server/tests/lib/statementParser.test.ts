@@ -31,7 +31,7 @@ describe("labelKey", () => {
 describe("findReferenceDate", () => {
   it("reads « Date d'arrêté » and falls back to the latest full date", () => {
     expect(findReferenceDate(["Date d'arrêté : 02 Novembre 2026"], new Date(0)).toISOString().slice(0, 10)).toBe("2026-11-02");
-    expect(findReferenceDate(["solde au 15.03.2026 puis au 02.04.2026"], new Date(0)).toISOString().slice(0, 10)).toBe("2026-04-02");
+    expect(findReferenceDate(["solde au 15.03.2026 puis au 02.04.2026, contrat valable jusqu'au 31.12.2029"], new Date("2026-05-05")).toISOString().slice(0, 10)).toBe("2026-04-02");
     expect(findReferenceDate(["rien"], new Date("2026-05-05")).toISOString().slice(0, 10)).toBe("2026-05-05");
   });
 });
@@ -92,6 +92,17 @@ describe("categorize", () => {
     expect(categorize("Web Jean Martin", "Loyer Charges 3 rue", none).category).toBe("logement");
     expect(categorize("Pacifica", "Assurance Habitation", none).category).toBe("assurances");
     expect(categorize("Quelque chose d'inconnu", "", none)).toEqual({ category: "divers", source: "default" });
+  });
+
+  it("doesn't take a word inside another for a merchant", () => {
+    const cat = (label: string) => categorize(label, "", new Map()).category;
+    expect(cat("FRAIS TRANSACTION")).not.toBe("shopping");
+    expect(cat("ACTION 1234")).toBe("shopping");
+    expect(cat("KINEPOLIS LOMME")).toBe("loisirs");
+    expect(cat("KINESITHERAPEUTE")).toBe("santé");
+    expect(cat("DISNEYLAND PARIS")).toBe("loisirs");
+    expect(cat("DISNEY PLUS")).toBe("abonnements");
+    expect(cat("DECORA MAISON")).not.toBe("courses");
   });
 
   it("prefers what the family decided before", () => {

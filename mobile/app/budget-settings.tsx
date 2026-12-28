@@ -1,5 +1,5 @@
 import { errorText } from "../src/lib/errors";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Pressable, hitSlopFor } from "../src/components/Touchable";
 import { Alert, TextInput, View } from "react-native";
 import { router } from "expo-router";
@@ -108,13 +108,23 @@ function Section({ title, hint, children }: { title: string; hint: string; child
   );
 }
 
+/** Appelle `save` aussi quand on quitte l'écran sans fermer le clavier (sinon la saisie serait perdue). */
+function useSaveOnLeave(save: () => void) {
+  const latest = useRef(save);
+  latest.current = save;
+  useEffect(() => () => latest.current(), []);
+}
+
 function CapRow({ category, label, limitCents }: { category: string; label: string; limitCents: number | null }) {
   const setBudget = useSetCategoryBudget();
   const initial = limitCents === null ? "" : centsToInput(limitCents);
   const [text, setText] = useState(initial);
+  const sent = useRef<string | null>(null);
+  useSaveOnLeave(save);
 
   function save() {
-    if (text.trim() === initial) return;
+    if (text.trim() === initial || text === sent.current) return;
+    sent.current = text;
     const value = text.trim() === "" ? null : parseAmount(text);
     if (text.trim() !== "" && value === null) {
       toast("Montant invalide (ex. 600 ou 600,50).");
@@ -127,6 +137,7 @@ function CapRow({ category, label, limitCents }: { category: string; label: stri
         onSuccess: () => toast(value === null ? `Plafond « ${label} » retiré.` : `Plafond « ${label} » : ${formatEuros(value)}.`),
         onError: (e) => {
           toast(errorMessage(e));
+          sent.current = null;
           setText(initial);
         },
       },
@@ -159,11 +170,15 @@ function CustomCategoryRow({ id, name }: { id: string; name: string }) {
   const rename = useRenameExpenseCategory();
   const remove = useDeleteExpenseCategory();
   const [text, setText] = useState(name);
+  const sent = useRef<string | null>(null);
+  useSaveOnLeave(save);
 
   function save() {
     const next = text.trim();
     if (!next || next === name) return setText(name);
-    rename.mutate({ id, name: next }, { onError: (e) => (toast(errorMessage(e)), setText(name)) });
+    if (next === sent.current) return;
+    sent.current = next;
+    rename.mutate({ id, name: next }, { onError: (e) => (toast(errorMessage(e)), (sent.current = null), setText(name)) });
   }
 
   function onDelete() {

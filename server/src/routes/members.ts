@@ -105,7 +105,13 @@ membersRouter.patch("/:id", async (req, res) => {
   if (writesSensitive(parsed.data) && !(await hasFoodConsent(req.userId!))) return res.status(403).json({ error: CONSENT_REQUIRED });
   const existing = await prisma.familyMember.findFirst({ where: { id: req.params.id, userId: req.userId } });
   if (!existing) return res.status(404).json({ error: "Introuvable : ça a peut-être été supprimé entre-temps. Actualise l'écran." });
-  const member = await prisma.familyMember.update({ where: { id: existing.id }, data: parsed.data });
+  const member = await prisma.familyMember.update({
+    where: { id: existing.id },
+    // Un prénom changé sans initiales : elles suivent.
+    data: { ...parsed.data, ...(parsed.data.name && !parsed.data.initials ? { initials: parsed.data.name.slice(0, 2).toUpperCase() } : {}) },
+  });
+  // Son accès enfant porte le même prénom.
+  if (member.name !== existing.name) await prisma.user.updateMany({ where: { childMemberId: member.id }, data: { name: member.name, initials: member.initials } });
   res.json({ member });
 });
 

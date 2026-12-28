@@ -11,7 +11,8 @@ import { WeekNav } from "../components/WeekNav";
 import { AvatarStack } from "../components/Avatar";
 import { useMeals, useMembers, useRecipes, useSchoolHolidays, useShoppingList } from "../hooks/useApi";
 import { isHoliday } from "../lib/schoolHolidays";
-import { todayWeekday, WEEKDAYS_FULL } from "../lib/weekdays";
+import { useSelectedDay } from "../hooks/useSelectedDay";
+import { WEEKDAYS_FULL } from "../lib/weekdays";
 import { weekKey } from "../lib/stars";
 import { dayOfWeek } from "../lib/weekdays";
 import { shortDate } from "../lib/appointments";
@@ -35,9 +36,8 @@ const tint = () => color.pillar2;
  * carte en double ici.
  */
 export function MealsBody({ onOpenShopping }: { onOpenShopping?: () => void }) {
-  const today = todayWeekday();
-  const [selected, setSelected] = useState<Weekday>(today);
   const offset = useMenuWeekStore((s) => s.offset);
+  const { today, selected, setSelected } = useSelectedDay(offset === 0);
   const setOffset = useMenuWeekStore((s) => s.setOffset);
   const week = useMenuWeek();
   const current = weekKey();

@@ -37,6 +37,11 @@ describe("parseRecipeFromHtml", () => {
     expect(parseRecipeFromHtml(html)?.steps).toEqual(["Mélanger.", "Laisser reposer.", "Cuire."]);
   });
 
+  it("reads French accents written as entities, and survives a broken one", () => {
+    const html = page({ "@type": "Recipe", name: "Cr&ecirc;pes &Eacute;pic&eacute;es", recipeIngredient: ["250 g &agrave; tamiser", "&frac12; citron", "x &#99999999999; y"] });
+    expect(parseRecipeFromHtml(html)).toMatchObject({ title: "Crêpes Épicées", ingredients: ["250 g à tamiser", "½ citron", "x &#99999999999; y"] });
+  });
+
   it("returns null when the page has no recipe, or broken JSON", () => {
     expect(parseRecipeFromHtml("<html><body>Pas de recette</body></html>")).toBeNull();
     expect(parseRecipeFromHtml('<script type="application/ld+json">{oops</script>')).toBeNull();
@@ -65,7 +70,21 @@ describe("importRecipeFromUrl", () => {
     const fetchSpy = vi.fn(async () => new Response(page({ "@type": "Recipe", name: "Tarte", recipeIngredient: ["3 pommes"] }), { status: 200 }));
     const recipe = await importRecipeFromUrl("https://93.184.216.34/tarte", fetchSpy as never);
     expect(recipe).toMatchObject({ title: "Tarte", ingredients: ["3 pommes"] });
-    expect(fetchSpy.mock.calls[0][1]).toMatchObject({ redirect: "error" });
+    expect(fetchSpy.mock.calls[0][1]).toMatchObject({ redirect: "manual" });
+  });
+
+  it("follows a redirect to a public address, never to an internal one", async () => {
+    const good = vi.fn(async (url: URL) =>
+      url.protocol === "http:"
+        ? new Response(null, { status: 301, headers: { location: "https://93.184.216.34/tarte" } })
+        : new Response(page({ "@type": "Recipe", name: "Tarte", recipeIngredient: ["3 pommes"] }), { status: 200 }),
+    );
+    expect(await importRecipeFromUrl("http://93.184.216.34/tarte", good as never)).toMatchObject({ title: "Tarte" });
+    const bad = vi.fn(async () => new Response(null, { status: 302, headers: { location: "http://169.254.169.254/latest" } }));
+    await expect(importRecipeFromUrl("https://93.184.216.34/x", bad as never)).rejects.toThrow(/non autorisée/);
+    expect(bad).toHaveBeenCalledTimes(1);
+    const loop = vi.fn(async () => new Response(null, { status: 302, headers: { location: "/encore" } }));
+    await expect(importRecipeFromUrl("https://93.184.216.34/x", loop as never)).rejects.toThrow(/chargée/);
   });
 });
 

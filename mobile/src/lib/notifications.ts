@@ -137,7 +137,7 @@ export function weeklyReminders(tasks: Task[], members: Member[] = []): WeeklyRe
 // without permission or on web. `enabled` is the phone's master switch
 // (Notifications screen): off clears every task reminder here without touching
 // each task's own setting.
-export async function syncTaskReminders(tasks: Task[], enabled = true, members: Member[] = []): Promise<void> {
+async function syncTaskRemindersNow(tasks: Task[], enabled = true, members: Member[] = []): Promise<void> {
   if (Platform.OS === "web") return;
   if (!(await hasNotificationPermission())) return;
 
@@ -193,7 +193,7 @@ export function advanceReminderText(person: BirthdayPerson, days: number): strin
 // Reconciles scheduled birthday reminders (the day itself, and `remindDays`
 // before) against everyone with a birthday. Identifiers start with
 // « birthday: » so they never collide with task reminder ids.
-export async function syncBirthdayReminders(people: BirthdayPerson[], remindDays = 0): Promise<void> {
+async function syncBirthdayRemindersNow(people: BirthdayPerson[], remindDays = 0): Promise<void> {
   if (Platform.OS === "web") return;
   if (!(await hasNotificationPermission())) return;
 
@@ -226,7 +226,7 @@ export async function syncBirthdayReminders(people: BirthdayPerson[], remindDays
 
 // Vacances scolaires : la veille des vacances et la veille de la rentrée
 // (calcul dans lib/schoolHolidays.ts). Liste vide = tout est annulé.
-export async function syncHolidayNotifications(planned: HolidayNotification[]): Promise<void> {
+async function syncHolidayNotificationsNow(planned: HolidayNotification[]): Promise<void> {
   if (Platform.OS === "web") return;
   if (!(await hasNotificationPermission())) return;
   const desiredIds = new Set(planned.map((p) => p.identifier));
@@ -266,7 +266,7 @@ export function digestBody(tasks: Task[], weekday: Weekday): string | null {
   return `${day.length} tâche${day.length > 1 ? "s" : ""} : ${listed.join(", ")}${more > 0 ? ` et ${more} autre${more > 1 ? "s" : ""}` : ""}.`;
 }
 
-export async function syncEveningDigest(tasks: Task[], enabled: boolean): Promise<void> {
+async function syncEveningDigestNow(tasks: Task[], enabled: boolean): Promise<void> {
   if (Platform.OS === "web") return;
   if (!(await hasNotificationPermission())) return;
 
@@ -285,7 +285,7 @@ export async function syncEveningDigest(tasks: Task[], enabled: boolean): Promis
       if (!body) return;
       await Notifications.scheduleNotificationAsync({
         identifier: `${DIGEST_ID_PREFIX}${evening}`,
-        content: { title: "Demain", body },
+        content: { title: "Demain", body, data: { url: "/home" } },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.WEEKLY, weekday: toExpoWeekday(evening), hour: DIGEST_HOUR, minute: 0 },
       });
     })
@@ -328,7 +328,7 @@ export function morningTitle(tasks: Task[], weekday: Weekday): string {
   return `Aujourd'hui : ${n} tâche${n > 1 ? "s" : ""}`;
 }
 
-export async function syncMorningDigest(tasks: Task[], members: Member[], enabled: boolean, time: string): Promise<void> {
+async function syncMorningDigestNow(tasks: Task[], members: Member[], enabled: boolean, time: string): Promise<void> {
   if (Platform.OS === "web") return;
   if (!(await hasNotificationPermission())) return;
 
@@ -410,7 +410,7 @@ export function appointmentNotifications(tasks: Task[], members: Member[], morni
   return planned.sort((a, b) => a.date.getTime() - b.date.getTime()).slice(0, APPOINTMENT_MAX_SCHEDULED);
 }
 
-export async function syncAppointmentNotifications(tasks: Task[], members: Member[], morning: { enabled: boolean; time: string }, remindersOn = true): Promise<void> {
+async function syncAppointmentNotificationsNow(tasks: Task[], members: Member[], morning: { enabled: boolean; time: string }, remindersOn = true): Promise<void> {
   if (Platform.OS === "web") return;
   if (!(await hasNotificationPermission())) return;
 
@@ -455,7 +455,7 @@ export function pocketMoneyMoments(rule: Pick<PocketMoneyRule, "frequency" | "da
   return out;
 }
 
-export async function syncPocketMoneyNotifications(rule: PocketMoneyRule | null): Promise<void> {
+async function syncPocketMoneyNotificationsNow(rule: PocketMoneyRule | null): Promise<void> {
   if (Platform.OS === "web") return;
   if (!(await hasNotificationPermission())) return;
   const scheduled = await Notifications.getAllScheduledNotificationsAsync();
@@ -482,7 +482,7 @@ export async function syncPocketMoneyNotifications(rule: PocketMoneyRule | null)
 const TRIAL_REMINDER_ID = "trial:budget";
 
 /** Schedules (or cancels, when `endsAt` is null or the moment has passed) the « trial ends soon » reminder. */
-export async function syncTrialReminder(endsAt: string | null | undefined): Promise<void> {
+async function syncTrialReminderNow(endsAt: string | null | undefined): Promise<void> {
   if (Platform.OS === "web") return;
   await Notifications.cancelScheduledNotificationAsync(TRIAL_REMINDER_ID).catch(() => {});
   const date = trialReminderDate(endsAt);
@@ -492,7 +492,38 @@ export async function syncTrialReminder(endsAt: string | null | undefined): Prom
     content: {
       title: "Budget+",
       body: `Plus que ${TRIAL_REMINDER_DAYS} jours d'essai gratuit. Pour garder l'import de relevés, l'épargne et le bilan, passe à Budget+.`,
+      data: { url: "/budget" },
     },
     trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date },
   });
 }
+
+// ---------------------------------------------------------------------------
+// One at a time: each sync reads what is scheduled, cancels, then schedules
+// again. Two at once (the task list refreshed twice in a row) could leave an
+// old reminder behind, or cancel a new one.
+
+let queue: Promise<unknown> = Promise.resolve();
+
+function oneAtATime<A extends unknown[]>(sync: (...args: A) => Promise<void>) {
+  return (...args: A): Promise<void> => {
+    const run = queue.then(() => sync(...args));
+    queue = run.catch(() => {});
+    return run;
+  };
+}
+
+export const syncTaskReminders = oneAtATime(syncTaskRemindersNow);
+export const syncBirthdayReminders = oneAtATime(syncBirthdayRemindersNow);
+export const syncHolidayNotifications = oneAtATime(syncHolidayNotificationsNow);
+export const syncEveningDigest = oneAtATime(syncEveningDigestNow);
+export const syncMorningDigest = oneAtATime(syncMorningDigestNow);
+export const syncAppointmentNotifications = oneAtATime(syncAppointmentNotificationsNow);
+export const syncPocketMoneyNotifications = oneAtATime(syncPocketMoneyNotificationsNow);
+export const syncTrialReminder = oneAtATime(syncTrialReminderNow);
+
+/** On sign-out: this phone no longer announces the tasks and birthdays of the account that left. */
+export const cancelAllReminders = oneAtATime(async () => {
+  if (Platform.OS === "web") return;
+  await Notifications.cancelAllScheduledNotificationsAsync().catch(() => {});
+});

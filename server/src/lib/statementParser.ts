@@ -83,7 +83,9 @@ export function findReferenceDate(texts: string[], fallback: Date): Date {
     const m = MONTHS.indexOf(long[2]);
     if (m >= 0) return new Date(Date.UTC(Number(long[3]), m, Number(long[1])));
   }
-  const dates = [...all.matchAll(/\b(\d{1,2})[./](\d{1,2})[./](20\d{2})\b/g)].map((m) => new Date(Date.UTC(Number(m[3]), Number(m[2]) - 1, Number(m[1]))));
+  const dates = [...all.matchAll(/\b(\d{1,2})[./](\d{1,2})[./](20\d{2})\b/g)].map((m) => new Date(Date.UTC(Number(m[3]), Number(m[2]) - 1, Number(m[1]))))
+    // Une échéance ou une fin de contrat à venir n'est pas la date du relevé.
+    .filter((d) => d.getTime() <= fallback.getTime() + 86_400_000);
   if (dates.length > 0) return new Date(Math.max(...dates.map((d) => d.getTime())));
   return fallback;
 }

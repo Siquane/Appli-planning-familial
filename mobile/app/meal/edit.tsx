@@ -42,6 +42,10 @@ export default function MealEditScreen() {
   const saving = setMeal.isPending || deleteMeal.isPending;
 
   async function onSave() {
+    if (!title.trim() && !recipeId) {
+      useToastStore.getState().show("Écris le nom du plat, ou choisis une recette.");
+      return;
+    }
     try {
       await setMeal.mutateAsync({ week, weekday, type, title: title.trim(), recipeId, notes });
       useToastStore.getState().show("Repas enregistré.");
@@ -56,9 +60,13 @@ export default function MealEditScreen() {
       router.back();
       return;
     }
-    await deleteMeal.mutateAsync(existing.id);
-    useToastStore.getState().show("Repas supprimé.");
-    router.back();
+    try {
+      await deleteMeal.mutateAsync(existing.id);
+      useToastStore.getState().show("Repas supprimé.");
+      router.back();
+    } catch (e) {
+      useToastStore.getState().show(errorText(e, "supprimer le repas"));
+    }
   }
 
   return (

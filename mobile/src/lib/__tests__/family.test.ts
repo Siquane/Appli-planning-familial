@@ -69,6 +69,7 @@ describe("what an account holds before joining a family", () => {
   it("lists it in plain words, only what is there", () => {
     expect(describeContent({ tasks: 3, expenses: 1, documents: 2, meals: 0 })).toBe("3 tâches, 1 dépense et 2 documents");
     expect(describeContent({ tasks: 1 })).toBe("1 tâche");
+    expect(describeContent({ notes: 1, splits: 2, birthdays: 1 })).toBe("1 note, 2 comptes partagés et 1 anniversaire");
     expect(describeContent({ tasks: 0 })).toBeNull();
     expect(describeContent(undefined)).toBeNull();
   });

@@ -5,6 +5,7 @@ import { Pressable } from "../../src/components/Touchable";
 import { Text } from "../../src/components/Text";
 import { Card } from "../../src/components/Card";
 import { Button } from "../../src/components/Button";
+import { useRefresh } from "../../src/hooks/useRefresh";
 import { TopBar } from "../../src/components/TopBar";
 import { PlusIcon } from "../../src/components/icons";
 import { splitsApi } from "../../src/api/resources";
@@ -21,7 +22,8 @@ import type { SplitTransfer } from "../../src/api/types";
 // virements possible), et toutes les dépenses.
 export default function GroupScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data: g, refetch, isRefetching } = useSplitGroup(id);
+  const { data: g } = useSplitGroup(id);
+  const refresh = useRefresh();
   const user = useAuthStore((s) => s.user);
   const settle = useSplitMutation((t: SplitTransfer) => splitsApi.settle(id!, t));
   const removeTransfer = useSplitMutation((eid: string) => splitsApi.removeExpense(id!, eid));
@@ -53,7 +55,7 @@ export default function GroupScreen() {
       <TopBar title={`${g.emoji} ${g.name}`} onBack={() => router.back()} onEdit={() => router.push(`/comptes/settings?id=${g.id}`)} />
       <ScrollView
         contentContainerStyle={{ padding: gutter, paddingBottom: 100, gap: space.lg }}
-        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} tintColor={color.accent} />}
+        refreshControl={<RefreshControl {...refresh} tintColor={color.accent} />}
       >
         <Card style={{ gap: space.xs, alignItems: "center", paddingVertical: space.lg }}>
           <Text size={13} tone="muted">

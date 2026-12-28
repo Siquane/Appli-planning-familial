@@ -12,7 +12,13 @@ export interface ImportedRecipe {
   notes: string;
 }
 
-const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+const ENTITIES: Record<string, string> = {
+  amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ",
+  agrave: "à", acirc: "â", aelig: "æ", ccedil: "ç", egrave: "è", eacute: "é", ecirc: "ê", euml: "ë", icirc: "î", iuml: "ï",
+  ocirc: "ô", ouml: "ö", oelig: "œ", ugrave: "ù", ucirc: "û", uuml: "ü",
+  deg: "°", frac12: "½", frac14: "¼", frac34: "¾", times: "×", euro: "€", laquo: "«", raquo: "»", hellip: "…",
+  rsquo: "’", lsquo: "‘", rdquo: "”", ldquo: "“", ndash: "–", mdash: "—",
+};
 
 function clean(text: unknown): string {
   if (typeof text !== "string") return "";
@@ -21,9 +27,11 @@ function clean(text: unknown): string {
     .replace(/&(#x?[0-9a-f]+|\w+);/gi, (m, code: string) => {
       if (code[0] === "#") {
         const n = code[1].toLowerCase() === "x" ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10);
-        return Number.isFinite(n) ? String.fromCodePoint(n) : m;
+        return n >= 0 && n <= 0x10ffff ? String.fromCodePoint(n) : m;
       }
-      return ENTITIES[code.toLowerCase()] ?? m;
+      const letter = ENTITIES[code.toLowerCase()];
+      // « &Eacute; » : la majuscule de « é ».
+      return letter ? (/^[A-Z]/.test(code) ? letter.toUpperCase() : letter) : m;
     })
     .replace(/\s+/g, " ")
     .replace(/\s+([.,])/g, "$1")
@@ -105,6 +113,17 @@ export class ImportError extends Error {}
 
 const MAX_BYTES = 3 * 1024 * 1024;
 
+const MAX_REDIRECTS = 4;
+
+/** Refuses anything but a public http(s) address. */
+async function checkPublic(url: URL): Promise<void> {
+  if (url.protocol !== "https:" && url.protocol !== "http:") throw new ImportError("Seules les adresses http(s) sont acceptées.");
+  const host = url.hostname.replace(/^\[|\]$/g, "");
+  const addresses = isIP(host) ? [host] : (await lookup(host, { all: true }).catch(() => [])).map((a) => a.address);
+  if (addresses.length === 0) throw new ImportError("Site introuvable.");
+  if (addresses.some(isPrivateAddress)) throw new ImportError("Adresse non autorisée.");
+}
+
 /**
  * Downloads the page and extracts its recipe. Refuses anything but public
  * http(s) addresses so the server can't be pointed at internal services.
@@ -116,19 +135,25 @@ export async function importRecipeFromUrl(raw: string, fetchImpl: typeof fetch =
   } catch {
     throw new ImportError("Adresse invalide.");
   }
-  if (url.protocol !== "https:" && url.protocol !== "http:") throw new ImportError("Seules les adresses http(s) sont acceptées.");
-  const host = url.hostname.replace(/^\[|\]$/g, "");
-  const addresses = isIP(host) ? [host] : (await lookup(host, { all: true }).catch(() => [])).map((a) => a.address);
-  if (addresses.length === 0) throw new ImportError("Site introuvable.");
-  if (addresses.some(isPrivateAddress)) throw new ImportError("Adresse non autorisée.");
 
-  const res = await fetchImpl(url, {
-    redirect: "error",
-    signal: AbortSignal.timeout(8000),
-    headers: { "User-Agent": "Mozilla/5.0 (compatible; PasserelleRecipeImport/1.0)", Accept: "text/html" },
-  }).catch(() => {
-    throw new ImportError("La page n'a pas pu être chargée.");
-  });
+  // Redirections (http → https, « www »…) suivies à la main : chaque adresse
+  // est vérifiée avant d'être ouverte.
+  const signal = AbortSignal.timeout(8000);
+  let res: Response;
+  for (let hop = 0; ; hop++) {
+    await checkPublic(url);
+    res = await fetchImpl(url, {
+      redirect: "manual",
+      signal,
+      headers: { "User-Agent": "Mozilla/5.0 (compatible; PasserelleRecipeImport/1.0)", Accept: "text/html" },
+    }).catch(() => {
+      throw new ImportError("La page n'a pas pu être chargée.");
+    });
+    const next = res.status >= 300 && res.status < 400 ? res.headers.get("location") : null;
+    if (!next) break;
+    if (hop >= MAX_REDIRECTS || !URL.canParse(next, url.href)) throw new ImportError("La page n'a pas pu être chargée.");
+    url = new URL(next, url);
+  }
   if (!res.ok) throw new ImportError("La page n'a pas pu être chargée.");
   const length = Number(res.headers.get("content-length") ?? 0);
   if (length > MAX_BYTES) throw new ImportError("Page trop lourde.");

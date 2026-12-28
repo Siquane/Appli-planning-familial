@@ -31,9 +31,10 @@ import { errorText } from "../../src/lib/errors";
 import { weekKey } from "../../src/lib/stars";
 import { useAuthStore, useIsChildAccount } from "../../src/state/authStore";
 import { color, space } from "../../src/theme/tokens";
-import { dayOfWeek, progressLine, todayWeekday, WEEKDAYS_FULL } from "../../src/lib/weekdays";
+import { dayOfWeek, progressLine, WEEKDAYS_FULL } from "../../src/lib/weekdays";
 import { daysUntilBirthday } from "../../src/lib/notifications";
-import type { Weekday } from "../../src/api/types";
+import { useRefresh } from "../../src/hooks/useRefresh";
+import { useSelectedDay } from "../../src/hooks/useSelectedDay";
 import { de } from "../../src/lib/elision";
 
 const BIRTHDAY_LOOKAHEAD_DAYS = 7;
@@ -41,16 +42,16 @@ const BIRTHDAY_LOOKAHEAD_DAYS = 7;
 export default function HomeScreen() {
   const user = useAuthStore((s) => s.user);
   const isChild = useIsChildAccount();
-  const today = todayWeekday();
-  const [selected, setSelected] = useState<Weekday>(today);
-  // Le contenu du jour glisse du côté du jour choisi.
-  const dayDir = useDirection(selected);
   // 0 = cette semaine, 1 = la suivante, -1 = la précédente…
   const [weekOffset, setWeekOffset] = useState(0);
+  const { today, selected, setSelected } = useSelectedDay(weekOffset === 0);
+  // Le contenu du jour glisse du côté du jour choisi.
+  const dayDir = useDirection(selected);
   const currentWeek = weekKey();
   const week = shiftWeek(currentWeek, weekOffset);
   const isCurrentWeek = weekOffset === 0;
-  const { data: tasks = [], isLoading, refetch, isRefetching } = useTasks();
+  const { data: tasks = [], isLoading } = useTasks();
+  const refresh = useRefresh();
   const { data: members = [] } = useMembers();
 
   // Semaine type (chaque semaine) + rendez-vous datés de cette semaine.
@@ -162,7 +163,7 @@ export default function HomeScreen() {
     if (done && doneCount + 1 === checkable.length)
       useToastStore
         .getState()
-        .show(selected === today && isCurrentWeek ? "Tout est fait pour aujourd'hui, bravo la famille !" : "Tout est fait pour ce jour-là, bravo !", "party");
+        .show(!isToday ? "Tout est fait pour ce jour-là, bravo !" : selectedMember ? `Tout est fait pour aujourd'hui, bravo ${selectedMember.name} !` : "Tout est fait pour aujourd'hui, bravo la famille !", "party");
     toggleDone.mutate(
       { taskId, day, done },
       {
@@ -187,7 +188,7 @@ export default function HomeScreen() {
       techGrid
       edges={["top"]}
       style={{ gap: space.xl }}
-      refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} tintColor={color.accent} />}
+      refreshControl={<RefreshControl {...refresh} tintColor={color.accent} />}
     >
       <TabHeader title="Planning" />
 

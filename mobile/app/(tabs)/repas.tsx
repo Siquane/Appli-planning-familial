@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { ScrollView } from "react-native";
 import { Screen } from "../../src/components/Screen";
 import { Segmented } from "../../src/components/Segmented";
@@ -18,7 +18,10 @@ export default function RepasTab() {
   // The shopping-list widget opens /repas?tab=courses.
   const { tab, w } = useLocalSearchParams<{ tab?: string; w?: string }>();
   useEffect(() => {
-    if (tab === "menu" || tab === "recettes" || tab === "courses") setView(tab);
+    if (tab !== "menu" && tab !== "recettes" && tab !== "courses") return;
+    setView(tab);
+    // Oublié une fois appliqué : le même lien doit marcher encore la fois suivante.
+    router.setParams({ tab: undefined, w: undefined });
   }, [tab, w]);
 
   const { data: shopping = [] } = useShoppingList();

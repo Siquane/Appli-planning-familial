@@ -11,6 +11,8 @@ describe("what the screen shows for changes made offline", () => {
     expect(task).toMatchObject({ id: "tmp_1", duration: 30, priority: "medium", memberIds: [], externalProvider: null });
     expect(patchTask(task, { weekday: 4 }, NOW).date).toBe(dateForWeekday(4, NOW));
     expect(patchTask(task, { title: "Autre" }, NOW).date).toBe(task.date);
+    // An appointment moves within its own week.
+    expect(patchTask({ ...task, weekday: 2, appointmentDate: "2027-01-06" }, { weekday: 4 }, NOW).appointmentDate).toBe("2027-01-08");
   });
 
   it("replaces the meal of a slot instead of doubling it", () => {

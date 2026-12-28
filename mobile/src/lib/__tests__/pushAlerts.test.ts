@@ -8,6 +8,8 @@ describe("alertRoute", () => {
     expect(alertRoute({ url: "/home" })).toBe("/home");
     expect(alertRoute({ url: "/repas?tab=courses" })).toBe("/repas?tab=courses");
     expect(alertRoute({ url: "/budget" })).toBe("/budget");
+    expect(alertRoute({ url: "/budget?tab=partages" })).toBe("/budget?tab=partages");
+    expect(alertRoute({ url: "/pocket-money" })).toBe("/pocket-money");
     expect(alertRoute({ url: "/comptes/ckx12ab" })).toBe("/comptes/ckx12ab");
     expect(alertRoute({ url: "/comptes/../documents" })).toBeNull();
     expect(alertRoute({ url: "/cervelle-quiz/ckq1" })).toBe("/cervelle-quiz/ckq1");

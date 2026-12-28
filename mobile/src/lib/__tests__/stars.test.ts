@@ -9,7 +9,9 @@ describe("weekKey", () => {
 });
 
 describe("isChild", () => {
-  it("uses the age, else the birthday", () => {
+  it("uses the birthday, else the typed age", () => {
+    // The age typed years ago no longer counts once the birthday is known.
+    expect(memberAge({ age: 9, birthday: "2012-12-01" }, new Date(2026, 10, 15))).toBe(13);
     expect(isChild({ age: 14, birthday: null })).toBe(true);
     expect(isChild({ age: 15, birthday: null })).toBe(false);
     expect(memberAge({ age: null, birthday: "2012-12-01" }, new Date(2026, 10, 15))).toBe(13);

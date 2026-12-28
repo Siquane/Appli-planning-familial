@@ -28,12 +28,20 @@ export class ApiError extends Error {
   }
 }
 
+/** What the host answers in place of a server that is asleep or restarting. */
+const AWAY_STATUSES = [502, 503, 504];
+
+/** True when the server never saw the request (no network, or it is still waking up): it can be sent again later. */
+export function isServerAway(e: unknown) {
+  return e instanceof ApiError && (e.status === 0 || (AWAY_STATUSES.includes(e.status) && !e.code));
+}
+
 /** True when the request was refused because it needs Premium (feature or quota). */
 export function needsPremium(e: unknown) {
   return e instanceof ApiError && (e.code === "premium_required" || e.code === "quota_exceeded");
 }
 
-async function request<T>(path: string, options: RequestInit = {}, retry = true): Promise<T> {
+async function request<T>(path: string, options: RequestInit = {}, retry = true, childSpace = useChildSpaceStore.getState().memberId): Promise<T> {
   const { accessToken } = useAuthStore.getState();
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -41,7 +49,6 @@ async function request<T>(path: string, options: RequestInit = {}, retry = true)
   };
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
   // « Espace de Jules » ouvert : le budget et les documents sont ceux de l'enfant.
-  const childSpace = useChildSpaceStore.getState().memberId;
   if (childSpace) headers["X-Child-Space"] = childSpace;
 
   let res: Response;
@@ -59,7 +66,7 @@ async function request<T>(path: string, options: RequestInit = {}, retry = true)
     throw new ApiError(0, OFFLINE_MESSAGE);
   }
   clearTimeout(timer);
-  useNetworkStore.getState().setOnline(true);
+  if (!AWAY_STATUSES.includes(res.status)) useNetworkStore.getState().setOnline(true);
 
   if (res.status === 401 && !accessToken && !useAuthStore.getState().refreshToken) {
     // No session at all: sign out so the app returns to the login screen.
@@ -75,7 +82,7 @@ async function request<T>(path: string, options: RequestInit = {}, retry = true)
       if (e instanceof UnreachableError) throw new ApiError(0, OFFLINE_MESSAGE);
       throw e;
     }
-    if (refreshed) return request<T>(path, options, false);
+    if (refreshed) return request<T>(path, options, false, childSpace);
     useAuthStore.getState().signOut();
     throw new ApiError(401, statusMessage(401));
   }
@@ -96,6 +103,10 @@ let beforeRead: (() => Promise<void>) | null = null;
 export const setBeforeRead = (fn: (() => Promise<void>) | null) => {
   beforeRead = fn;
 };
+
+/** Sends a change that was waiting on the phone. It was made in the person's own space, whatever child's space is open now. */
+export const sendQueued = (method: "POST" | "PATCH" | "DELETE", path: string, body?: unknown) =>
+  request<unknown>(path, { method, body: body !== undefined ? JSON.stringify(body) : undefined }, true, null);
 
 export const api = {
   get: async <T>(path: string) => {

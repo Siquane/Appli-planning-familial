@@ -24,10 +24,17 @@ export const isTempId = (id: string) => TEMP_RE.test(id);
 const tempIdIn = (path: string) => path.match(TEMP_RE)?.[0] ?? null;
 const mentions = (item: OutboxItem, temp: string) => item.path.includes(temp) || JSON.stringify(item.body ?? null).includes(temp);
 
-/** Adds a change to the line, folding it into earlier ones when that gives the same result with less to send. */
-export function enqueueInto(queue: OutboxItem[], item: OutboxItem): OutboxItem[] {
+/**
+ * Adds a change to the line, folding it into earlier ones when that gives the same result with less to send.
+ * `sendingId` is the change on its way to the server right now: too late to alter or cancel that one.
+ */
+export function enqueueInto(queue: OutboxItem[], item: OutboxItem, sendingId: string | null = null): OutboxItem[] {
   const temp = tempIdIn(item.path);
-  if (temp) {
+  const creationLeft = !!temp && queue.some((q) => q.tempId === temp && q.id === sendingId);
+  if (temp && creationLeft) {
+    // The creation is already leaving: a deletion must follow it, the other waiting changes are pointless.
+    if (item.method === "DELETE") return [...queue.filter((q) => q.id === sendingId || !mentions(q, temp)), item];
+  } else if (temp) {
     // Deleting something that only ever existed on this phone: neither is sent.
     if (item.method === "DELETE") return queue.filter((q) => q.tempId !== temp && !mentions(q, temp));
     if (item.method === "PATCH") {

@@ -49,7 +49,7 @@ export async function leaveFamilyBehind(ownerId: string, ownerName: string, heir
   }
 
   const heir = others.find((u) => u.id === heirId)!;
-  const owner = await prisma.user.findUnique({ where: { id: ownerId }, select: { foodHealthConsentAt: true } });
+  const owner = await prisma.user.findUnique({ where: { id: ownerId }, select: { foodHealthConsentAt: true, outingCity: true, schoolZone: true, birthdayRemindDays: true } });
   const move = { where: { userId: ownerId }, data: { userId: heirId } };
   // Tables with one row per user (or per slot): the heir has none worth keeping,
   // since a full account works inside the owner's data.
@@ -63,6 +63,7 @@ export async function leaveFamilyBehind(ownerId: string, ownerName: string, heir
     prisma.importRule.deleteMany(clear),
     prisma.capAlert.deleteMany(clear),
     prisma.driftAlert.deleteMany(clear),
+    prisma.familyGoal.deleteMany(clear),
     prisma.familyMember.updateMany(move),
     prisma.task.updateMany(move),
     prisma.recipe.updateMany(move),
@@ -85,6 +86,15 @@ export async function leaveFamilyBehind(ownerId: string, ownerName: string, heir
     prisma.reward.updateMany(move),
     prisma.rewardRedemption.updateMany(move),
     prisma.rewardRequest.updateMany(move),
+    prisma.starClaim.updateMany(move),
+    prisma.familyGoal.updateMany(move),
+    prisma.birthdayContact.updateMany(move),
+    prisma.giftIdea.updateMany(move),
+    prisma.splitGroup.updateMany(move),
+    prisma.notification.updateMany(move),
+    // Cervelle : les profils des enfants (fiches, étoiles…) suivent la famille.
+    prisma.learner.updateMany(move),
+    prisma.aiUsage.updateMany(move),
     // Seules les notes « Famille » passent à l'héritier ; les notes perso partent avec le compte.
     prisma.note.updateMany({ where: { userId: ownerId, shared: true }, data: { userId: heirId } }),
     prisma.familyInvite.deleteMany({ where: { ownerId } }),
@@ -98,6 +108,9 @@ export async function leaveFamilyBehind(ownerId: string, ownerName: string, heir
         familyOwnerId: null,
         familyRole: "owner",
         foodHealthConsentAt: owner?.foodHealthConsentAt ?? null,
+        outingCity: owner?.outingCity ?? null,
+        schoolZone: owner?.schoolZone ?? null,
+        ...(owner ? { birthdayRemindDays: owner.birthdayRemindDays } : {}),
         familyNotice: notice({ kind: "heir", from: ownerName }),
       },
     }),

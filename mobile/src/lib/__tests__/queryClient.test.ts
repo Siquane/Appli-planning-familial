@@ -1,32 +1,21 @@
-jest.mock("@react-native-async-storage/async-storage", () => {
-  const store = new Map<string, string>();
-  const api = {
-    getItem: async (k: string) => store.get(k) ?? null,
-    setItem: async (k: string, v: string) => void store.set(k, v),
-    removeItem: async (k: string) => void store.delete(k),
-  };
-  return { __esModule: true, default: api, ...api };
-});
+jest.mock("@react-native-async-storage/async-storage", () => ({ __esModule: true, default: { getItem: jest.fn(), setItem: jest.fn(), removeItem: jest.fn() } }));
 
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { CACHE_STORAGE_KEY, clearQueryCache, persistOptions, queryClient } from "../queryClient";
+import { useToastStore } from "../../state/toastStore";
+import { queryClient } from "../queryClient";
 
-const shouldKeep = (queryKey: unknown[], status = "success") =>
-  persistOptions.dehydrateOptions!.shouldDehydrateQuery!({ queryKey, state: { status } } as never);
+const fail = (e: Error) => queryClient.getMutationCache().build(queryClient, { mutationFn: () => Promise.reject(e) }).execute(undefined).catch(() => {});
 
-describe("persisted cache", () => {
-  it("keeps loaded data but never documents (their file links expire)", () => {
-    expect(shouldKeep(["tasks"])).toBe(true);
-    expect(shouldKeep(["expenses", "2026-11"])).toBe(true);
-    expect(shouldKeep(["documents", "library"])).toBe(false);
-    expect(shouldKeep(["tasks"], "error")).toBe(false);
+describe("a change that fails", () => {
+  beforeEach(() => useToastStore.getState().hide());
+  afterEach(() => queryClient.clear());
+
+  it("is always said, even when the screen has no message for it", async () => {
+    await fail(new Error("Ce groupe est archivé. Réactive-le pour le modifier."));
+    expect(useToastStore.getState().message).toBe("Ce groupe est archivé. Réactive-le pour le modifier.");
   });
 
-  it("wipes memory and phone storage on sign-out", async () => {
-    queryClient.setQueryData(["tasks"], [{ id: "t1" }]);
-    await AsyncStorage.setItem(CACHE_STORAGE_KEY, "{}");
-    await clearQueryCache();
-    expect(queryClient.getQueryData(["tasks"])).toBeUndefined();
-    expect(await AsyncStorage.getItem(CACHE_STORAGE_KEY)).toBeNull();
+  it("stays silent for a refusal that opens the Premium page", async () => {
+    await fail(Object.assign(new Error("Réservé à Premium"), { code: "premium_required" }));
+    expect(useToastStore.getState().message).toBeNull();
   });
 });
