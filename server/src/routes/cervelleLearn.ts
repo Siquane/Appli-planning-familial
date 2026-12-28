@@ -221,7 +221,7 @@ export function mountLearn(router: Router, d: Deps) {
     const learner = await d.loadLearner(req, res);
     if (!learner) return;
     const revision = await prisma.revision.findFirst({ where: { id: String(req.params.revisionId), learnerId: learner.id, status: "ready" } });
-    if (!revision) return res.status(404).json({ error: "Cette révision n'existe plus. Elle a peut-être été supprimée." });
+    if (!revision) return res.status(404).json({ error: "Cette leçon n'existe plus. Elle a peut-être été supprimée." });
     const leaves = await prisma.notion.findMany({ where: { revisionId: revision.id, children: { none: {} } }, select: { id: true, title: true, mastery: true, nextReviewAt: true } });
     const mastery = Object.fromEntries(leaves.map((n) => [n.id, displayedMastery(n)]));
     if (revision.mindMap) return res.json({ map: revision.mindMap, mastery });

@@ -71,7 +71,7 @@ describe("game", () => {
 
   it("with lessons, the three daily missions are about revising; without, they change with the day", () => {
     const ctx = {
-      sessions: [{ mode: "fiches", correct: 0, total: 0 }, { mode: "qcm", correct: 7, total: 10 }],
+      sessions: [{ mode: "fiches", correct: 0, total: 0 }, { mode: "qcm", correct: 2, total: 10 }], // un quiz fini suffit, quel que soit le score
       answersToday: 12,
       focusMinutes: 0,
       habitsChecked: 0,

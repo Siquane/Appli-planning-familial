@@ -67,7 +67,7 @@ export function mountDuels(router: Router, d: { loadLearner: (req: Request, res:
     const learner = await d.loadLearner(req, res);
     if (!learner) return;
     const revision = await prisma.revision.findFirst({ where: { id: String(req.params.revisionId), learnerId: learner.id, status: "ready" }, select: { title: true } });
-    if (!revision) return res.status(404).json({ error: "Cette révision n'existe plus. Elle a peut-être été supprimée." });
+    if (!revision) return res.status(404).json({ error: "Cette leçon n'existe plus. Elle a peut-être été supprimée." });
     const pool = await prisma.question.findMany({ where: { revisionId: String(req.params.revisionId), type: { in: ["qcm", "vrai_faux"] } }, select: { id: true, type: true, prompt: true, choices: true, answer: true, explanation: true } });
     if (pool.length < 4) return res.status(400).json({ error: "Pas assez de questions dans ce cours. Choisis-en un autre." });
     res.json({ title: revision.title, questions: shuffle(pool).slice(0, 12) });
@@ -81,7 +81,7 @@ export function mountDuels(router: Router, d: { loadLearner: (req: Request, res:
     const revisionId = String(req.body?.revisionId ?? "");
     if (!(await areFriends(learner, friendId))) return res.status(404).json({ error: "Cet ami n'est plus dans ta liste." });
     const revision = await prisma.revision.findFirst({ where: { id: revisionId, learnerId: learner.id, status: "ready" }, select: { title: true } });
-    if (!revision) return res.status(404).json({ error: "Cette révision n'existe plus. Elle a peut-être été supprimée." });
+    if (!revision) return res.status(404).json({ error: "Cette leçon n'existe plus. Elle a peut-être été supprimée." });
     const pool = await prisma.question.findMany({ where: { revisionId, type: { in: ["qcm", "vrai_faux"] } }, select: { id: true } });
     if (pool.length < 5) return res.status(400).json({ error: "Pas assez de questions dans ce cours pour un défi. Choisis-en un autre." });
     const open = await prisma.quizDuel.count({ where: { fromId: learner.id, toId: friendId, status: "open" } });
