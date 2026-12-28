@@ -9,6 +9,7 @@ import { syncBirthdayReminders, syncEveningDigest, syncMorningDigest, syncTaskRe
 import { applyWorkWeeksAhead } from "../../src/lib/workWeeks";
 import { applyHolidayModeAhead, holidayNotifications } from "../../src/lib/schoolHolidays";
 import { useSettingsStore } from "../../src/state/settingsStore";
+import { usePhoneCalendarSync } from "../../src/hooks/usePhoneCalendar";
 import { useWidgetSync } from "../../src/widgets/sync";
 import { takeWidgetRoute } from "../../src/widgets/links";
 import { syncUser } from "../../src/lib/account";
@@ -26,6 +27,7 @@ export default function TabsLayout() {
   const { data: rawTasks } = useTasks();
   const { data: members } = useMembers();
   useWidgetSync();
+  usePhoneCalendarSync();
 
   // Opened from a widget while the app was closed: the start-up redirect
   // lands on Planning, so go on to the screen the widget asked for.

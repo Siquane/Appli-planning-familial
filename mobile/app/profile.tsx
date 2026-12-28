@@ -9,6 +9,7 @@ import { Card } from "../src/components/Card";
 import { Button } from "../src/components/Button";
 import { TextField } from "../src/components/TextField";
 import { updateName } from "../src/lib/account";
+import { PhoneCalendarRow } from "../src/components/PhoneCalendarRow";
 import { Avatar } from "../src/components/Avatar";
 import { CalendarIcon, ChevronRightIcon, ClockIcon, SparkleIcon } from "../src/components/icons";
 import { workSummary } from "../src/lib/workHours";
@@ -16,18 +17,15 @@ import { useCalendarStatus, useConstraints, useDisconnectCalendar, usePlan } fro
 import { useAuthStore, useIsChildAccount } from "../src/state/authStore";
 import { errorText } from "../src/lib/errors";
 import { useToastStore } from "../src/state/toastStore";
-import { connectAppleCalendar, startOAuthConnect } from "../src/lib/calendarConnect";
+import { startOAuthConnect } from "../src/lib/calendarConnect";
 import { color, space } from "../src/theme/tokens";
 import { useThemeStore } from "../src/state/themeStore";
 import type { Scheme } from "../src/theme/tokens";
 
 
-import { Platform } from "react-native";
-
-const PROVIDERS: { key: "google" | "outlook" | "apple"; label: string }[] = [
+const PROVIDERS: { key: "google" | "outlook"; label: string }[] = [
   { key: "google", label: "Google Agenda" },
   { key: "outlook", label: "Outlook" },
-  { key: "apple", label: Platform.OS === "ios" ? "Apple Calendar" : "Calendrier du téléphone" },
 ];
 
 export default function ProfileScreen() {
@@ -79,12 +77,12 @@ export default function ProfileScreen() {
 
   // Google/Outlook need OAuth credentials on the server (see /calendar/status).
   // Without them, connecting would only open a raw error page in the browser.
-  function isUnavailable(provider: "google" | "outlook" | "apple") {
-    if (!status || provider === "apple") return false;
+  function isUnavailable(provider: "google" | "outlook") {
+    if (!status) return false;
     return provider === "google" ? !status.googleConfigured : !status.microsoftConfigured;
   }
 
-  async function onConnect(provider: "google" | "outlook" | "apple") {
+  async function onConnect(provider: "google" | "outlook") {
     if (isUnavailable(provider)) {
       const name = provider === "google" ? "Google Agenda" : "Outlook";
       useToastStore.getState().show(`La synchronisation avec ${name} arrive bientôt.`);
@@ -92,21 +90,11 @@ export default function ProfileScreen() {
     }
     setConnecting(provider);
     try {
-      if (provider === "apple") {
-        if (Platform.OS === "web") {
-          useToastStore.getState().show("Le calendrier du téléphone n'est disponible que dans l'appli mobile.");
-        } else {
-          const res = await connectAppleCalendar();
-          useToastStore.getState().show(res.ok ? "Accès au calendrier du téléphone autorisé." : res.reason!);
-          refetch();
-        }
-      } else {
-        // The server's OAuth route segment is "microsoft"; the stored/display
-        // provider key is "outlook" (see app/server/src/routes/calendar.ts).
-        const res = await startOAuthConnect(provider === "outlook" ? "microsoft" : "google");
-        if (res.ok) useToastStore.getState().show(`${provider === "google" ? "Google Agenda" : "Outlook"} connecté.`);
-        refetch();
-      }
+      // The server's OAuth route segment is "microsoft"; the stored/display
+      // provider key is "outlook" (see app/server/src/routes/calendar.ts).
+      const res = await startOAuthConnect(provider === "outlook" ? "microsoft" : "google");
+      if (res.ok) useToastStore.getState().show(`${provider === "google" ? "Google Agenda" : "Outlook"} connecté.`);
+      refetch();
     } catch (e) {
       // Sans message, le bouton semblait ne rien faire.
       useToastStore.getState().show(errorText(e, "connecter le calendrier"));
@@ -224,6 +212,7 @@ export default function ProfileScreen() {
               </View>
             );
           })}
+          <PhoneCalendarRow />
         </Card>
       </View>
 

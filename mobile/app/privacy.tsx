@@ -167,6 +167,9 @@ export default function PrivacyScreen() {
           <Section title="Où">
             Base de données en Europe (Neon, Francfort), serveur Render, fichiers chez Cloudflare R2 (privés, liens temporaires). Les e-mails de mot de passe oublié passent par Brevo.
           </Section>
+          <Section title="Calendrier du téléphone">
+            Si tu le connectes (Mon profil), ton planning est copié dans un calendrier « Passerelle » de ton téléphone, et les rendez-vous du téléphone s'affichent dans ton Planning. Ils restent sur ce téléphone : rien n'est envoyé à notre serveur ni montré à ta famille.
+          </Section>
           <Section title="Alertes de la famille">
             Pour te prévenir quand quelqu'un d'autre modifie le planning, les repas ou les courses, nous gardons un identifiant de notification de ton téléphone (fourni par Expo et Google Firebase). Le message contient seulement le prénom et ce qui a changé. L'identifiant est effacé à la déconnexion ; l'interrupteur est dans Notifications.
           </Section>
