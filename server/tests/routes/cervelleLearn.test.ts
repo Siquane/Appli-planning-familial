@@ -96,6 +96,12 @@ describe("Cervelle — journal de fierté", () => {
     const revision = await prisma.revision.create({ data: { learnerId, title: "R", status: "ready" } });
     await prisma.notion.create({ data: { revisionId: revision.id, title: "Le pluriel des noms", mastery: "mastered", masteredAt: new Date() } });
 
+    // Dimanche soir à Paris (23 h 30) : dans sa semaine, pas dans la suivante.
+    await prisma.notion.create({ data: { revisionId: revision.id, title: "Dimanche soir", mastery: "mastered", masteredAt: new Date("2026-12-13T22:30:00Z") } });
+    const notionsOf = async (week: string) => (await request(app).get(`/cervelle/learners/${learnerId}/pride?week=${week}`).set(auth)).body.pride.notions;
+    expect(await notionsOf("2026-12-07")).toEqual(["Dimanche soir"]);
+    expect(await notionsOf("2026-12-14")).toEqual([]);
+
     const pride = (await request(app).get(`/cervelle/learners/${learnerId}/pride`).set(auth)).body.pride;
     expect(pride).toMatchObject({ week: mondayOf(today), notions: ["Le pluriel des noms"], sent: false });
     expect(pride.proud[0].text).toContain("exposé");

@@ -100,10 +100,9 @@ export async function prideOf(learner: Learner, monday: string) {
     weeklyReport(learner, monday),
     prisma.journalEntry.findMany({ where: { learnerId: learner.id, day: { gte: monday, lte: sunday } }, orderBy: { day: "asc" } }),
     prisma.notion.findMany({
-      where: { revision: { learnerId: learner.id }, children: { none: {} }, masteredAt: { gte: beforeParisDay(monday), lt: beforeParisDay(addDays(sunday, 1)) } },
+      where: { revision: { learnerId: learner.id }, children: { none: {} }, masteredAt: { gte: beforeParisDay(monday), lt: beforeParisDay(addDays(sunday, 2)) } },
       orderBy: { masteredAt: "asc" },
-      take: 12,
-      select: { title: true },
+      select: { title: true, masteredAt: true },
     }),
     prisma.prideShare.findUnique({ where: { learnerId_week: { learnerId: learner.id, week: monday } } }),
   ]);
@@ -113,7 +112,14 @@ export async function prideOf(learner: Learner, monday: string) {
     to: sunday,
     learned: journal.filter((j) => j.learned.trim()).map((j) => ({ day: j.day, text: j.learned.trim() })),
     proud: journal.filter((j) => j.proud.trim()).map((j) => ({ day: j.day, text: j.proud.trim() })),
-    notions: mastered.map((n) => n.title),
+    // Bornes larges ci-dessus, puis le vrai jour à Paris : le dimanche soir compte dans sa semaine.
+    notions: mastered
+      .filter((n) => {
+        const day = parisDay(n.masteredAt!);
+        return day >= monday && day <= sunday;
+      })
+      .slice(0, 12)
+      .map((n) => n.title),
     activeDays: report.activeDays,
     /** Les jours travaillés, « AAAA-MM-JJ ». */
     days: report.days,
