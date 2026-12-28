@@ -122,11 +122,13 @@ function fileBlocks(files: CourseFile[]): Anthropic.Beta.BetaContentBlockParam[]
   );
 }
 
-function wrapApiError(e: unknown): never {
+function wrapApiError(e: unknown, say: { badRequest?: string; incomplete?: string } = {}): never {
   if (e instanceof Anthropic.RateLimitError) throw new CervelleAiError("Trop de demandes en même temps. Réessaie dans une minute.");
   if (e instanceof Anthropic.AuthenticationError) throw new CervelleAiError("Cervelle ne peut pas préparer de révision pour le moment. Préviens tes parents.");
-  if (e instanceof Anthropic.BadRequestError) throw new CervelleAiError("Ces fichiers n'ont pas pu être lus. Essaie avec d'autres photos.");
+  if (e instanceof Anthropic.BadRequestError) throw new CervelleAiError(say.badRequest ?? "Ces fichiers n'ont pas pu être lus. Essaie avec d'autres photos.");
   if (e instanceof Anthropic.APIError) throw new CervelleAiError("Le service est indisponible pour le moment. Réessaie dans quelques minutes.");
+  // Not an API error: the SDK couldn't read the JSON, cut short by max_tokens.
+  if (e instanceof Anthropic.AnthropicError) throw new CervelleAiError(say.incomplete ?? "La réponse est arrivée incomplète. Réessaie.");
   throw e;
 }
 
@@ -240,7 +242,7 @@ export async function generateRevision(input: GenerationInput): Promise<Generate
       ],
     });
   } catch (e) {
-    wrapApiError(e);
+    wrapApiError(e, { incomplete: "Ce cours est trop long d'un coup. Découpe-le en deux révisions." });
   }
   if (response) meterResponse(response);
   if (response.stop_reason === "max_tokens") throw new CervelleAiError("Ce cours est trop long d'un coup. Découpe-le en deux révisions.");
@@ -272,9 +274,13 @@ export function cleanQuestion(q: z4.infer<typeof QuestionSchema>): CleanQuestion
   const base = { type: q.type, prompt, choices: [] as string[], answer: "", acceptable: [] as string[], items: [] as string[], explanation };
   switch (q.type) {
     case "qcm": {
-      const choices = q.choix.map((c) => clip(c, 200)).filter(Boolean).slice(0, 5);
-      const idx = Number.parseInt(q.reponse, 10);
-      if (choices.length < 2 || !Number.isInteger(idx) || idx < 0 || idx >= choices.length) return null;
+      const all = q.choix.map((c) => clip(c, 200));
+      const right = all[Number.parseInt(q.reponse, 10)];
+      if (!right || all.filter((c) => c === right).length > 1) return null;
+      // The index is found again after empty choices are dropped: they would shift it.
+      const choices = all.filter(Boolean).slice(0, 5);
+      const idx = choices.indexOf(right);
+      if (choices.length < 2 || idx < 0) return null;
       return { ...base, choices, answer: String(idx) };
     }
     case "vrai_faux": {
@@ -338,7 +344,7 @@ Sois juste et bienveillant : accepte une réponse correcte même mal orthographi
       ],
     });
   } catch (e) {
-    wrapApiError(e);
+    wrapApiError(e, { badRequest: "Ça n'a pas marché. Réessaie dans un instant." });
   }
   if (response) meterResponse(response);
   if (response.stop_reason === "refusal" || !response.parsed_output) return null;
@@ -442,7 +448,11 @@ const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 /** Keeps the slots that make sense: a known day, times in order, a subject. */
 export function cleanSlots(raw: { jour: number; debut: string; fin: string; matiere: string; salle: string }[]): TimetableSlot[] {
-  const pad = (t: string) => (/^\d:\d\d$/.test(t.trim()) ? `0${t.trim()}` : t.trim().replace("h", ":"));
+  // « 8:30 », « 8h30 », « 8 h » → « 08:30 », « 08:00 ».
+  const pad = (t: string) => {
+    const m = /^(\d{1,2})\s*[:h]\s*(\d{2})?$/i.exec(t.trim());
+    return m ? `${m[1].padStart(2, "0")}:${m[2] ?? "00"}` : t.trim();
+  };
   return raw
     .map((c) => ({ weekday: c.jour, start: pad(c.debut), end: pad(c.fin), title: clip(c.matiere, 60), room: clip(c.salle, 30) }))
     .filter((c) => Number.isInteger(c.weekday) && c.weekday >= 0 && c.weekday <= 6 && HHMM.test(c.start) && HHMM.test(c.end) && c.start < c.end && c.title)
@@ -502,7 +512,7 @@ Ne demande jamais d'informations personnelles (nom, adresse, école, photo de so
       messages,
     });
   } catch (e) {
-    wrapApiError(e);
+    wrapApiError(e, { badRequest: "Ça n'a pas marché. Réessaie dans un instant." });
   }
   if (response) meterResponse(response);
   if (response.stop_reason === "refusal") return "Je ne peux pas t'aider sur ce sujet. Parlons plutôt de tes révisions !";
@@ -583,7 +593,7 @@ Si elle est juste (même formulée autrement ou avec une petite faute d'orthogra
       messages: [{ role: "user", content: `<question>${p.question}</question>\n<solution_cachee>${p.solution}</solution_cachee>\n<reponse_eleve>${p.answer.slice(0, 800)}</reponse_eleve>` }],
     });
   } catch (e) {
-    wrapApiError(e);
+    wrapApiError(e, { badRequest: "Ça n'a pas marché. Réessaie dans un instant." });
   }
   if (response) meterResponse(response);
   if (response.stop_reason === "refusal" || !response.parsed_output) throw new CervelleAiError("Je n'ai pas réussi à vérifier. Réessaie dans un instant.");
@@ -638,7 +648,7 @@ Appuie-toi d'abord sur les cours que l'élève a révisés, puis sur le programm
       ],
     });
   } catch (e) {
-    wrapApiError(e);
+    wrapApiError(e, { badRequest: "Ça n'a pas marché. Réessaie dans un instant." });
   }
   if (response) meterResponse(response);
   if (response.stop_reason === "max_tokens" || response.stop_reason === "refusal" || !response.parsed_output) throw new CervelleAiError("Le sujet n'a pas pu être préparé. Réessaie.");

@@ -2,14 +2,15 @@ import type { Learner } from "@prisma/client";
 import type { Request, Response, Router } from "express";
 import { prisma } from "../db";
 import { BADGE_LABELS } from "../lib/cervelle/badges";
+import { currentStreak } from "../lib/cervelle/game";
+import { realDay } from "../lib/validation";
+import { shelteredFor } from "./cervelleHolidays";
 import { addDays, beforeParisDay, mondayOf, parisDay } from "../lib/cervelle/days";
 
 // The week's report for a parent (« Bilan de la semaine »): time spent,
 // days worked, quiz results, notions mastered, what to review, interros
 // coming up, badges won. Computed on demand: the parent's phone reminds them
 // every Sunday evening (local notification), nothing is sent from here.
-
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 export async function weeklyReport(learner: Learner, monday: string) {
   const id = learner.id;
@@ -20,11 +21,11 @@ export async function weeklyReport(learner: Learner, monday: string) {
     prisma.studySession.findMany({ where: { learnerId: id, day: { gte: monday, lte: sunday } }, select: { day: true, seconds: true, mode: true, correct: true, total: true, label: true, revision: { select: { subject: true } } } }),
     prisma.studySession.aggregate({ where: { learnerId: id, day: { gte: prevMonday, lt: monday } }, _sum: { seconds: true } }),
     prisma.notion.findMany({
-      where: { revision: { learnerId: id }, mastery: "mastered", children: { none: {} }, lastAnsweredAt: { gte: beforeParisDay(monday), lt: beforeParisDay(addDays(sunday, 2)) } },
-      select: { lastAnsweredAt: true },
+      where: { revision: { learnerId: id }, children: { none: {} }, masteredAt: { gte: beforeParisDay(monday), lt: beforeParisDay(addDays(sunday, 2)) } },
+      select: { masteredAt: true },
     }),
     prisma.notion.findMany({
-      where: { revision: { learnerId: id, status: "ready" }, mastery: "review", children: { none: {} } },
+      where: { revision: { learnerId: id, status: "ready" }, children: { none: {} }, OR: [{ mastery: "review" }, { mastery: "mastered", nextReviewAt: { lte: new Date() } }] },
       orderBy: { nextReviewAt: "asc" },
       take: 5,
       select: { title: true, revision: { select: { id: true, title: true, subject: true } } },
@@ -60,12 +61,12 @@ export async function weeklyReport(learner: Learner, monday: string) {
     quizzes: scored.length,
     quizAverage: scored.length ? Math.round((scored.reduce((n, s) => n + s.correct / s.total, 0) / scored.length) * 100) : null,
     answers: scored.reduce((n, s) => n + s.total, 0),
-    mastered: mastered.filter((n) => inWeek(n.lastAnsweredAt)).length,
+    mastered: mastered.filter((n) => inWeek(n.masteredAt)).length,
     toReview: weak.map((n) => ({ title: n.title, revisionId: n.revision.id, revision: n.revision.title, subject: n.revision.subject })),
     exams: exams.map((e) => ({ id: e.id, title: e.title, subject: e.subject, day: parisDay(e.examDate!), examBest: e.examBest === null ? null : Math.round(e.examBest / 5), quizBest: e.quizBest })),
     subjects: [...subjects.entries()].map(([subject, s]) => ({ subject, minutes: Math.round(s / 60) })).filter((x) => x.minutes > 0).sort((a, b) => b.minutes - a.minutes),
     badges: badges.filter((b) => inWeek(b.earnedAt)).map((b) => ({ key: b.key, label: BADGE_LABELS(b.key) })),
-    streak: learner.streak,
+    streak: currentStreak(learner.lastStudyDay, learner.streak, today, learner.streakFreezes, await shelteredFor(learner, today)),
     /** Days of this week a streak freeze kept (a day off, not a fault). */
     frozenDays: learner.frozenDays.filter((day) => day >= monday && day <= sunday).length,
   };
@@ -77,7 +78,7 @@ export function mountWeekly(router: Router, d: { loadLearner: (req: Request, res
     if (!learner) return;
     const asked = String(req.query.week ?? "");
     // Default: the week that ends this Sunday (or the one just ended, on Monday morning before any work).
-    const monday = mondayOf(DAY.test(asked) ? asked : parisDay());
+    const monday = mondayOf(realDay.safeParse(asked).success ? asked : parisDay());
     res.json(await weeklyReport(learner, monday));
   });
 }

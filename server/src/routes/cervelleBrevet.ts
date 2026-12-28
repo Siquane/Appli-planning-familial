@@ -63,6 +63,14 @@ export function serializeSujet(s: BrevetSubject) {
   };
 }
 
+/** A paper still « processing » after this was cut off by a server restart. */
+const STALE_MS = 15 * 60 * 1000;
+const failStaleSujets = (learnerId: string) =>
+  prisma.brevetSubject.updateMany({
+    where: { learnerId, status: "processing", createdAt: { lt: new Date(Date.now() - STALE_MS) } },
+    data: { status: "failed", error: "La préparation du sujet a été interrompue. Demande un nouveau sujet." },
+  });
+
 type Limited = "brevet";
 export function mountBrevet(
   router: Router,
@@ -78,6 +86,7 @@ export function mountBrevet(
   router.get("/learners/:learnerId/brevet", async (req, res) => {
     const learner = await d.loadLearner(req, res);
     if (!learner) return;
+    await failStaleSujets(learner.id);
     const [revisions, sujets] = await Promise.all([
       prisma.revision.findMany({ where: { learnerId: learner.id, status: "ready" }, select: { subject: true } }),
       prisma.brevetSubject.findMany({ where: { learnerId: learner.id }, orderBy: { createdAt: "desc" }, take: 20 }),
@@ -109,6 +118,7 @@ export function mountBrevet(
   router.get("/learners/:learnerId/brevet/sujets/:sujetId", async (req, res) => {
     const learner = await d.loadLearner(req, res);
     if (!learner) return;
+    await failStaleSujets(learner.id);
     const sujet = await prisma.brevetSubject.findFirst({ where: { id: String(req.params.sujetId), learnerId: learner.id } });
     if (!sujet) return res.status(404).json({ error: "Ce sujet n'existe plus." });
     res.json({ sujet: serializeSujet(sujet) });
