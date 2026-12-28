@@ -192,7 +192,7 @@ export const withUsage = <T>(usageId: string, fn: () => Promise<T>) =>
 
 export function aiConfigured(res: Response) {
   if (isMealAiConfigured()) return true;
-  res.status(503).json({ error: "Cervelle ne peut pas préparer de révision pour le moment. Préviens tes parents." });
+  res.status(503).json({ error: "Cervelle ne peut pas préparer ta leçon pour le moment. Préviens tes parents." });
   return false;
 }
 
@@ -522,7 +522,7 @@ cervelleRouter.get("/learners/:learnerId/programme", async (req, res) => {
       verified: s.verifie,
       cycleWide: !!s.cycleWide,
       chapters: s.chapters.map((c) => {
-        const revisions = cards.filter((r) => r.programmeChapterId === c.id).map((r) => ({ id: r.id, title: r.title, progress: r.progress }));
+        const revisions = cards.filter((r) => r.programmeChapterId === c.id).map((r) => ({ id: r.id, title: r.title, progress: r.progress, counts: r.counts }));
         const best = Math.max(-1, ...revisions.map((r) => r.progress));
         return { id: c.id, title: c.title, notions: c.notions, competences: c.competences ?? [], revisions, status: best < 0 ? "todo" : best >= 80 ? "mastered" : "started" };
       }),
@@ -533,7 +533,7 @@ cervelleRouter.get("/learners/:learnerId/programme", async (req, res) => {
 async function loadRevision(req: Request, res: Response, learner: Learner) {
   const revision = await prisma.revision.findFirst({ where: { id: String(req.params.revisionId), learnerId: learner.id } });
   if (!revision) {
-    res.status(404).json({ error: "Cette révision n'existe plus. Elle a peut-être été supprimée." });
+    res.status(404).json({ error: "Cette leçon n'existe plus. Elle a peut-être été supprimée." });
     return null;
   }
   return failStale(revision);
@@ -753,7 +753,7 @@ async function saveGenerated(revisionId: string, out: ai.GeneratedRevision, hint
         data: {
           status: "ready",
           error: null,
-          title: hint.title || out.titre.trim().slice(0, 120) || "Révision",
+          title: hint.title || out.titre.trim().slice(0, 120) || "Leçon",
           subject: hint.subject || chapter?.subject.subject || out.matiere.trim().slice(0, 60),
           icon: REVISION_ICONS.includes(out.icone) ? out.icone : "livre",
           summary: out.resume.trim().slice(0, 800),
@@ -803,9 +803,9 @@ cervelleRouter.post("/learners/:learnerId/revisions/:revisionId/retry", async (r
   if (!aiConfigured(res)) return;
   const revision = await loadRevision(req, res, learner);
   if (!revision) return;
-  if (revision.status !== "failed") return res.status(409).json({ error: "Cette révision n'a pas échoué." });
+  if (revision.status !== "failed") return res.status(409).json({ error: "Cette leçon n'a pas besoin d'être relancée." });
   const files = await loadStoredFiles(revision.photoKeys);
-  if (!files) return res.status(410).json({ error: "Je n'ai plus les photos de ce cours. Ajoute une nouvelle révision avec les photos." });
+  if (!files) return res.status(410).json({ error: "Je n'ai plus les photos de ce cours. Ajoute une nouvelle leçon avec les photos." });
   if (!(await underDailyLimit(req.cervelle!.familyId, "revision", res))) return;
   // Conditional: two taps at once prepare it only once.
   const started = await prisma.revision.updateMany({ where: { id: revision.id, status: "failed" }, data: { status: "processing", error: null } });
@@ -824,14 +824,14 @@ cervelleRouter.post("/learners/:learnerId/revisions/:revisionId/pages", async (r
   if (!aiConfigured(res)) return;
   const revision = await loadRevision(req, res, learner);
   if (!revision) return;
-  if (revision.status !== "ready") return res.status(409).json({ error: "Attends que la révision soit prête pour ajouter des pages." });
+  if (revision.status !== "ready") return res.status(409).json({ error: "Attends que la leçon soit prête pour ajouter des pages." });
   const parsed = addPagesSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message });
   const added = decodeFiles(parsed.data.files);
   if (typeof added === "string") return res.status(400).json({ error: added });
   if (revision.photoKeys.length + added.length > MAX_FILES) return res.status(400).json({ error: `${MAX_FILES} pages au plus par cours : ce cours en a déjà ${revision.photoKeys.length}.` });
   const kept = await loadStoredFiles(revision.photoKeys);
-  if (!kept) return res.status(410).json({ error: "Je n'ai plus les photos de ce cours. Ajoute une nouvelle révision avec toutes les pages." });
+  if (!kept) return res.status(410).json({ error: "Je n'ai plus les photos de ce cours. Ajoute une nouvelle leçon avec toutes les pages." });
   const familyId = req.cervelle!.familyId;
   if (!(await underDailyLimit(familyId, "revision", res))) return;
   const newKeys = await storeFiles(`cervelle/${familyId}/${revision.id}`, added, revision.photoKeys.length);
@@ -842,7 +842,7 @@ cervelleRouter.post("/learners/:learnerId/revisions/:revisionId/pages", async (r
   const started = await prisma.revision.updateMany({ where: { id: revision.id, status: "ready" }, data: { status: "processing", error: null } });
   if (started.count === 0) {
     await removeObjects(newKeys).catch(() => {});
-    return res.status(409).json({ error: "Attends que la révision soit prête pour ajouter des pages." });
+    return res.status(409).json({ error: "Attends que la leçon soit prête pour ajouter des pages." });
   }
   const usage = await recordUsage(familyId, "revision", learner.id);
   void withUsage(usage.id, () => processRevision(revision.id, [...kept, ...added], learner, { title: revision.title, subject: revision.subject }, { photoKeys: revision.photoKeys, newKeys }));
@@ -949,7 +949,7 @@ cervelleRouter.get("/learners/:learnerId/quiz", async (req, res) => {
   const revisionId = typeof req.query.revisionId === "string" ? req.query.revisionId : null;
   if (!revisionId && mode !== "a_revoir") return res.status(400).json({ error: "Ça n'a pas marché. Réessaie dans un instant." });
   if (revisionId && !(await prisma.revision.findFirst({ where: { id: revisionId, learnerId: learner.id, status: "ready" } }))) {
-    return res.status(404).json({ error: "Cette révision n'existe plus. Elle a peut-être été supprimée." });
+    return res.status(404).json({ error: "Cette leçon n'existe plus. Elle a peut-être été supprimée." });
   }
   const now = new Date();
   // Seulement les questions de ces notions : une branche de carte mentale (QCM,
@@ -1100,7 +1100,7 @@ cervelleRouter.post("/learners/:learnerId/sessions", async (req, res) => {
   const d = parsed.data;
   if (d.correct > d.total) return res.status(400).json({ error: "Ça n'a pas marché. Réessaie dans un instant." });
   const revision = d.revisionId ? await prisma.revision.findFirst({ where: { id: d.revisionId, learnerId: learner.id } }) : null;
-  if (d.revisionId && !revision) return res.status(404).json({ error: "Cette révision n'existe plus. Elle a peut-être été supprimée." });
+  if (d.revisionId && !revision) return res.status(404).json({ error: "Cette leçon n'existe plus. Elle a peut-être été supprimée." });
 
   const today = parisDay();
   const percent = d.total > 0 ? Math.round((d.correct / d.total) * 100) : null;
@@ -1411,7 +1411,7 @@ cervelleRouter.post("/learners/:learnerId/exam-reviews", async (req, res) => {
   const files = decodeFiles(parsed.data.files);
   if (typeof files === "string") return res.status(400).json({ error: files });
   const revisionId = parsed.data.revisionId ?? null;
-  if (revisionId && !(await prisma.revision.findFirst({ where: { id: revisionId, learnerId: learner.id } }))) return res.status(404).json({ error: "Cette révision n'existe plus. Elle a peut-être été supprimée." });
+  if (revisionId && !(await prisma.revision.findFirst({ where: { id: revisionId, learnerId: learner.id } }))) return res.status(404).json({ error: "Cette leçon n'existe plus. Elle a peut-être été supprimée." });
   const familyId = req.cervelle!.familyId;
   if (!(await underDailyLimit(familyId, "exam", res))) return;
   const exam = await prisma.examReview.create({ data: { learnerId: learner.id, revisionId } });

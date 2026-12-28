@@ -287,7 +287,7 @@ export function mountOrganize(router: Router, d: OrganizeDeps) {
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message });
     const b = parsed.data;
     const revision = b.revisionId ? await prisma.revision.findFirst({ where: { id: b.revisionId, learnerId: learner.id } }) : null;
-    if (b.revisionId && !revision) return res.status(404).json({ error: "Cette révision n'existe plus. Elle a peut-être été supprimée." });
+    if (b.revisionId && !revision) return res.status(404).json({ error: "Cette leçon n'existe plus. Elle a peut-être été supprimée." });
     const todo = b.todoId ? await prisma.todoItem.findFirst({ where: { id: b.todoId, learnerId: learner.id } }) : null;
     if (b.todoId && !todo) return res.status(404).json({ error: "Cette tâche n'existe plus. Elle a peut-être été supprimée." });
 
@@ -798,7 +798,7 @@ export function mountOrganize(router: Router, d: OrganizeDeps) {
     const other = await prisma.learner.findUnique({ where: { friendCode: code } });
     if (!other) return res.status(404).json({ error: "Aucun élève avec ce code. Vérifie les lettres." });
     if (other.id === learner.id) return res.status(400).json({ error: "C'est ton propre code !" });
-    if (other.userId === learner.userId) return res.status(400).json({ error: "C'est quelqu'un de ta famille : vous êtes déjà dans le même classement." });
+    if (other.userId === learner.userId) return res.status(400).json({ error: "C'est quelqu'un de ta famille : vous avancez déjà ensemble." });
     const exists = await prisma.friendship.findFirst({ where: { OR: [{ fromId: learner.id, toId: other.id }, { fromId: other.id, toId: learner.id }] } });
     if (exists) return res.status(409).json({ error: exists.fromApproved && exists.toApproved ? "Vous êtes déjà amis !" : "Demande déjà envoyée. Vos parents doivent dire oui." });
     const count = await prisma.friendship.count({ where: { OR: [{ fromId: learner.id }, { toId: learner.id }] } });

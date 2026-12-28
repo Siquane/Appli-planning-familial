@@ -97,7 +97,7 @@ export function mountTeach(router: Router, d: { loadLearner: (req: Request, res:
     const parsed = teachSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: "Ça n'a pas marché. Réessaie dans un instant." });
     const revision = await prisma.revision.findFirst({ where: { id: parsed.data.revisionId, learnerId: learner.id, status: "ready" } });
-    if (!revision) return res.status(404).json({ error: "Cette révision n'existe plus. Elle a peut-être été supprimée." });
+    if (!revision) return res.status(404).json({ error: "Cette leçon n'existe plus. Elle a peut-être été supprimée." });
     await dropOrphans({ learnerId: learner.id });
     const pending = await prisma.teachQuiz.count({ where: { learnerId: learner.id, answeredAt: null } });
     if (pending >= MAX_PENDING) return res.status(400).json({ error: `Tu as déjà ${MAX_PENDING} quiz qui attendent une réponse. Attends que tes parents y répondent !` });

@@ -27,7 +27,7 @@ export const ADVENT: AdventReward[] = [
   item("nez_renne"),
   defi("Écris 3 mots nouveaux que tu as appris cette semaine."),
   stars(5),
-  defi("Pose une question de ta révision à un adulte. Est-ce qu'il sait répondre ?"),
+  defi("Pose une question de ta leçon à un adulte. Est-ce qu'il sait répondre ?"),
   item("sucre_orge"),
   stars(3),
   defi("Dessine ce que tu as révisé aujourd'hui."),

@@ -124,7 +124,7 @@ function fileBlocks(files: CourseFile[]): Anthropic.Beta.BetaContentBlockParam[]
 
 function wrapApiError(e: unknown, say: { badRequest?: string; incomplete?: string } = {}): never {
   if (e instanceof Anthropic.RateLimitError) throw new CervelleAiError("Trop de demandes en même temps. Réessaie dans une minute.");
-  if (e instanceof Anthropic.AuthenticationError) throw new CervelleAiError("Cervelle ne peut pas préparer de révision pour le moment. Préviens tes parents.");
+  if (e instanceof Anthropic.AuthenticationError) throw new CervelleAiError("Cervelle ne peut pas préparer ta leçon pour le moment. Préviens tes parents.");
   if (e instanceof Anthropic.BadRequestError) throw new CervelleAiError(say.badRequest ?? "Ces fichiers n'ont pas pu être lus. Essaie avec d'autres photos.");
   if (e instanceof Anthropic.APIError) throw new CervelleAiError("Le service est indisponible pour le moment. Réessaie dans quelques minutes.");
   // Not an API error: the SDK couldn't read the JSON, cut short by max_tokens.
@@ -242,12 +242,12 @@ export async function generateRevision(input: GenerationInput): Promise<Generate
       ],
     });
   } catch (e) {
-    wrapApiError(e, { incomplete: "Ce cours est trop long d'un coup. Découpe-le en deux révisions." });
+    wrapApiError(e, { incomplete: "Ce cours est trop long d'un coup. Découpe-le en deux leçons." });
   }
   if (response) meterResponse(response);
-  if (response.stop_reason === "max_tokens") throw new CervelleAiError("Ce cours est trop long d'un coup. Découpe-le en deux révisions.");
+  if (response.stop_reason === "max_tokens") throw new CervelleAiError("Ce cours est trop long d'un coup. Découpe-le en deux leçons.");
   if (response.stop_reason === "refusal" || !response.parsed_output) {
-    throw new CervelleAiError("Impossible de préparer cette révision. Essaie avec d'autres photos.");
+    throw new CervelleAiError("Impossible de préparer cette leçon. Essaie avec d'autres photos.");
   }
   const out = response.parsed_output;
   if (!out.lisible) throw new CervelleAiError(out.probleme.trim() || "Je n'arrive pas à lire ce cours. Reprends les photos bien à plat, avec de la lumière.");

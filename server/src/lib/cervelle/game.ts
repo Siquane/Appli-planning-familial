@@ -214,8 +214,9 @@ const MISSIONS: MissionDef[] = [
   {
     id: "quiz",
     available: (c) => c.hasRevisions,
-    label: () => "Réussir un quiz à 60 % ou plus",
-    done: (c) => c.sessions.some((s) => s.mode !== "fiches" && s.mode !== "minuteur" && s.total > 0 && s.correct / s.total >= 0.6),
+    // Le travail compte, pas le score : un quiz fini suffit.
+    label: () => "Finir un quiz",
+    done: (c) => c.sessions.some((s) => s.mode !== "fiches" && s.mode !== "minuteur" && s.total > 0),
   },
   { id: "questions", available: (c) => c.hasRevisions, label: () => "Répondre à 15 questions", done: (c) => c.answersToday >= 15, progress: (c) => `${Math.min(c.answersToday, 15)}/15` },
   {
