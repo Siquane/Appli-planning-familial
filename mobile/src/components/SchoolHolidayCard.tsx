@@ -7,7 +7,7 @@ import { Text } from "./Text";
 import { Pressable } from "./Touchable";
 import { ChevronRightIcon, GiftIcon, PartyIcon, SchoolBagIcon, SunIcon } from "./icons";
 import { useSchoolHolidays, useSetSchoolZone } from "../hooks/useApi";
-import { bannerLine, holidayBanner } from "../lib/schoolHolidays";
+import { bannerLines, holidayBanner, shortDays } from "../lib/schoolHolidays";
 import { useToastStore } from "../state/toastStore";
 import { errorText } from "../lib/errors";
 import { color, space } from "../theme/tokens";
@@ -37,8 +37,8 @@ function ZonePicker({ zone, onPicked }: { zone: SchoolZone | "none" | null; onPi
   );
 }
 
-// Une seule ligne fine au-dessus des tâches : vacances (ou dernier jour d'école)
-// et anniversaire proche. Le détail et les réglages s'ouvrent en la touchant,
+// Un seul bandeau fin au-dessus des tâches : vacances (ou dernier jour d'école)
+// et anniversaire proche, chacun sur sa ligne. Le détail et les réglages s'ouvrent en la touchant,
 // pour que la première tâche du jour reste haut dans l'écran.
 export function DayBanner({ day, canEdit, birthday }: { day: string; canEdit: boolean; birthday: BirthdayLine | null }) {
   const { data } = useSchoolHolidays();
@@ -50,8 +50,9 @@ export function DayBanner({ day, canEdit, birthday }: { day: string; canEdit: bo
   const birthdays = () => router.push("/birthdays");
   // Rien à déplier : l'anniversaire seul ouvre sa page, les vacances seules d'un enfant sont juste une info.
   const expandable = !!banner && (canEdit || !!birthday);
-  const Icon = !banner ? (birthday!.today ? PartyIcon : GiftIcon) : banner.during ? SunIcon : SchoolBagIcon;
-  const line = bannerLine(banner, birthday?.text ?? null);
+  const lines = bannerLines(banner, birthday?.text ?? null);
+  // Une icône par sujet ; le détail des vacances (« Rentrée… ») s'aligne dessous, sans icône.
+  const icons = [banner ? (banner.during ? SunIcon : SchoolBagIcon) : null, birthday ? (birthday.today ? PartyIcon : GiftIcon) : null].filter((i) => i !== null);
   const shown = expandable && open;
 
   return (
@@ -61,13 +62,22 @@ export function DayBanner({ day, canEdit, birthday }: { day: string; canEdit: bo
         disabled={!expandable && !birthday}
         accessibilityRole={expandable || birthday ? "button" : "text"}
         accessibilityState={expandable ? { expanded: open } : undefined}
-        accessibilityLabel={line}
+        accessibilityLabel={lines.join(", ")}
         style={{ minHeight: 44, paddingVertical: space.xs, flexDirection: "row", alignItems: "center", gap: space.sm }}
       >
-        <Icon size={16} color={color.amber} />
-        <Text size={13} weight="medium" style={{ flex: 1 }}>
-          {line}
-        </Text>
+        <View style={{ flex: 1, gap: space.xs }}>
+          {lines.map((line, i) => {
+            const Icon = icons[i];
+            return (
+              <View key={line} style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+                <View style={{ width: 16 }}>{Icon ? <Icon size={16} color={color.amber} /> : null}</View>
+                <Text size={13} weight="medium" style={{ flex: 1 }}>
+                  {shortDays(line)}
+                </Text>
+              </View>
+            );
+          })}
+        </View>
         {expandable || birthday ? (
           <View style={{ transform: [{ rotate: expandable ? (open ? "-90deg" : "90deg") : "0deg" }] }}>
             <ChevronRightIcon size={14} color={color.neutral500} />

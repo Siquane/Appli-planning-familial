@@ -1,4 +1,4 @@
-import { applyHolidayMode, applyHolidayModeAhead, bannerLine, holidayBanner, holidayChoice, holidayPatch, shiftTime, holidayEffect, holidayNotifications, isHoliday } from "../schoolHolidays";
+import { applyHolidayMode, applyHolidayModeAhead, bannerLines, holidayBanner, holidayChoice, holidayPatch, shiftTime, holidayEffect, holidayNotifications, isHoliday, shortDays } from "../schoolHolidays";
 import type { Task } from "../../api/types";
 
 const HOLIDAYS = [
@@ -22,12 +22,17 @@ describe("holidayBanner", () => {
   });
 });
 
-describe("bannerLine", () => {
+describe("bannerLines", () => {
   const banner = holidayBanner(HOLIDAYS, "2026-12-21");
-  it("joins the holiday and the birthday in one line", () => {
-    expect(bannerLine(banner, "Anniversaire de Jules dans 4 jours")).toBe("Vacances de Noël · Anniversaire de Jules dans 4 jours");
-    expect(bannerLine(banner, null)).toBe("Vacances de Noël · Rentrée lundi 4 janv.");
-    expect(bannerLine(null, "Anniversaire de Jules demain")).toBe("Anniversaire de Jules demain");
+  it("puts each piece of information on its own line", () => {
+    expect(bannerLines(banner, "Anniversaire de Jules dans 4 jours")).toEqual(["Vacances de Noël", "Anniversaire de Jules dans 4 jours"]);
+    expect(bannerLines(banner, null)).toEqual(["Vacances de Noël", "Rentrée lundi 4 janv."]);
+    expect(bannerLines(null, "Anniversaire de Jules demain")).toEqual(["Anniversaire de Jules demain"]);
+  });
+
+  it("shortens the days on screen so the line fits", () => {
+    expect(shortDays("Anniversaire d'Edouard dans 7 jours")).toBe("Anniversaire d'Edouard dans\u00a07\u00a0j");
+    expect(shortDays("Anniversaire de Jules demain")).toBe("Anniversaire de Jules demain");
   });
 });
 

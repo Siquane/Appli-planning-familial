@@ -12,10 +12,15 @@ export interface HolidayBanner {
   during: boolean;
 }
 
-/** La ligne du haut du planning : vacances et anniversaire réunis, ou le détail des vacances seules. */
-export function bannerLine(banner: HolidayBanner | null, birthday: string | null): string {
-  if (!banner) return birthday ?? "";
-  return `${banner.title} · ${birthday ?? banner.detail}`;
+/** Le haut du planning, une information par ligne : vacances puis anniversaire, ou le détail des vacances seules. */
+export function bannerLines(banner: HolidayBanner | null, birthday: string | null): string[] {
+  if (!banner) return birthday ? [birthday] : [];
+  return [banner.title, birthday ?? banner.detail];
+}
+
+/** À l'écran, « dans 7 jours » devient « dans 7 j » (insécable) pour tenir sur une ligne ; la lecture à voix haute garde la phrase entière. */
+export function shortDays(line: string): string {
+  return line.replace(/dans (\d+) jours$/, "dans\u00a0$1\u00a0j");
 }
 
 /** « vacances de Noël » au milieu d'une phrase. */
