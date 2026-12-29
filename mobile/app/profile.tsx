@@ -3,22 +3,23 @@ import { Pressable } from "../src/components/Touchable";
 import { View } from "react-native";
 import { router } from "expo-router";
 import { Screen } from "../src/components/Screen";
-import { BackHeader } from "../src/components/PageHeader";
+import { TopBar } from "../src/components/TopBar";
+import { KeyboardScrollView } from "../src/components/KeyboardScrollView";
 import { Text } from "../src/components/Text";
 import { Card } from "../src/components/Card";
 import { Button } from "../src/components/Button";
 import { TextField } from "../src/components/TextField";
 import { updateName } from "../src/lib/account";
 import { PhoneCalendarRow } from "../src/components/PhoneCalendarRow";
-import { Avatar } from "../src/components/Avatar";
-import { CalendarIcon, ChevronRightIcon, ClockIcon, SparkleIcon } from "../src/components/icons";
+import { MyAvatar } from "../src/components/MemberAvatar";
+import { CalendarIcon, ChevronRightIcon, ClockIcon, ListIcon, LockIcon, SparkleIcon } from "../src/components/icons";
 import { workSummary } from "../src/lib/workHours";
 import { useCalendarStatus, useConstraints, useDisconnectCalendar, usePlan } from "../src/hooks/useApi";
 import { useAuthStore, useIsChildAccount } from "../src/state/authStore";
 import { errorText } from "../src/lib/errors";
 import { useToastStore } from "../src/state/toastStore";
 import { startOAuthConnect } from "../src/lib/calendarConnect";
-import { color, space } from "../src/theme/tokens";
+import { color, gutter, space } from "../src/theme/tokens";
 import { useThemeStore } from "../src/state/themeStore";
 import type { Scheme } from "../src/theme/tokens";
 
@@ -104,10 +105,11 @@ export default function ProfileScreen() {
   }
 
   return (
-    <Screen>
-      <BackHeader title="Mon profil" />
+    <Screen scroll={false} padded={false}>
+      <TopBar onBack={() => router.back()} title="Mon profil" />
+      <KeyboardScrollView contentContainerStyle={{ padding: gutter, gap: gutter }} showsVerticalScrollIndicator={false}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-        <Avatar initials={user?.initials ?? ""} bg={color.accent800} fg={color.accent100} size={56} />
+        <MyAvatar size={56} />
         <View style={{ flex: 1 }}>
           <Text heading weight="semibold" size={17} tone={hasName ? undefined : "muted"}>
             {hasName ? user!.name : "Prénom non renseigné"}
@@ -116,7 +118,7 @@ export default function ProfileScreen() {
             {user?.email}
           </Text>
         </View>
-        {!editingName && <Button label={hasName ? "Modifier" : "Ajouter"} variant="ghost" onPress={startEditName} />}
+        {!editingName && <Button label={hasName ? "Modifier" : "Ajouter"} variant="ghost" style={{ marginRight: -space.sm * 1.2 }} onPress={startEditName} />}
       </View>
 
       {editingName && (
@@ -140,7 +142,7 @@ export default function ProfileScreen() {
 
       {/* Deux choix côte à côte : on voit tout de suite lequel est actif. */}
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-        <Text weight="medium" size={13} tone="muted" style={{ flex: 1 }}>
+        <Text heading weight="semibold" size={16} style={{ flex: 1 }}>
           Apparence
         </Text>
         <View accessibilityRole="radiogroup" style={{ flexDirection: "row", gap: 4, padding: 4, borderRadius: 999, backgroundColor: color.neutral900 }}>
@@ -168,7 +170,7 @@ export default function ProfileScreen() {
       {!isChild && (
         <>
       <View style={{ gap: space.sm }}>
-        <Text weight="medium" size={13} tone="muted">
+        <Text heading weight="semibold" size={16}>
           Synchronisation calendrier
         </Text>
         <Card>
@@ -205,6 +207,7 @@ export default function ProfileScreen() {
                   <Button
                     label={connection ? "Déconnecter" : "Connecter"}
                     variant={connection ? "secondary" : "ghost"}
+                    style={connection ? undefined : { marginRight: -space.sm * 1.2 }}
                     loading={connecting === p.key}
                     onPress={() => (connection ? disconnect.mutate(p.key) : onConnect(p.key))}
                   />
@@ -218,7 +221,7 @@ export default function ProfileScreen() {
 
       <Pressable onPress={() => router.push("/premium")}>
         <Card row style={{ alignItems: "center" }}>
-          <SparkleIcon size={20} color={color.accent400} />
+          <SparkleIcon size={16} color={color.accent400} />
           <Text size={15} style={{ flex: 1 }}>
             {packLabel}
           </Text>
@@ -244,6 +247,7 @@ export default function ProfileScreen() {
 
       <Pressable onPress={() => router.push("/privacy")}>
         <Card row style={{ alignItems: "center" }}>
+          <LockIcon size={16} color={color.neutral400} />
           <Text size={15} style={{ flex: 1 }}>
             Confidentialité et données
           </Text>
@@ -253,6 +257,7 @@ export default function ProfileScreen() {
 
       <Pressable onPress={() => router.push("/suggestions")}>
         <Card row style={{ alignItems: "center" }}>
+          <ListIcon size={16} color={color.neutral400} />
           <Text size={15} style={{ flex: 1 }}>
             Suggestions de tâches selon l'âge
           </Text>
@@ -269,6 +274,7 @@ export default function ProfileScreen() {
           router.replace("/");
         }}
       />
+      </KeyboardScrollView>
     </Screen>
   );
 }

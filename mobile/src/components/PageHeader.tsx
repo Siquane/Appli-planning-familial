@@ -1,13 +1,12 @@
 import type { ReactNode } from "react";
 import { Pressable, hitSlopFor } from "./Touchable";
-import { View } from "react-native";
+import { useWindowDimensions, View } from "react-native";
 import { router } from "expo-router";
-import { Text } from "./Text";
-import { Avatar } from "./Avatar";
+import { Text, scaled } from "./Text";
+import { MyAvatar } from "./MemberAvatar";
 import { GradientFill, PasserelleArch } from "./Brand";
-import { BellIcon, ChevronLeftIcon, SearchIcon } from "./icons";
+import { BellIcon, SearchIcon } from "./icons";
 import { useNotifications } from "../hooks/useApi";
-import { useAuthStore } from "../state/authStore";
 import { color, space, gutter } from "../theme/tokens";
 
 const iconButton = {
@@ -24,16 +23,20 @@ const iconButton = {
 // search, notifications (dot when unread) and the profile avatar — they used
 // to be tabs themselves. A gradient line across the whole screen closes the header.
 export function TabHeader({ title, subtitle, subtitleIcon }: { title: string; subtitle?: string; subtitleIcon?: ReactNode }) {
-  const user = useAuthStore((s) => s.user);
   const { data: notifications = [] } = useNotifications();
   const hasUnread = notifications.some((n) => n.unread);
+
+  // Gros caractères ou écran étroit : l'arche laisse sa place pour que le titre reste entier.
+  const { width, fontScale } = useWindowDimensions();
+  const titleWidth = title.length * 0.6 * scaled(22) * Math.min(fontScale || 1, 1.4);
+  const showArch = width - 2 * gutter - 3 * (36 + space.sm) - (42 + space.sm) >= titleWidth;
 
   return (
     <View style={{ gap: space.md }}>
     <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
       <View style={{ flex: 1 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-          <PasserelleArch width={42} />
+          {showArch && <PasserelleArch width={42} />}
           <View style={{ flexShrink: 1 }}>
             <Text heading weight="semibold" size={22} numberOfLines={1}>
               {title}
@@ -51,7 +54,7 @@ export function TabHeader({ title, subtitle, subtitleIcon }: { title: string; su
         )}
       </Pressable>
       <Pressable hitSlop={hitSlopFor(36)} onPress={() => router.push("/profile")} accessibilityLabel="Mon profil">
-        <Avatar initials={user?.initials ?? ""} bg={color.accent800} fg={color.accent100} size={36} />
+        <MyAvatar size={36} />
       </Pressable>
     </View>
     {/* Edge to edge: cancels the 22 px side padding of the tab screens. */}
@@ -67,22 +70,6 @@ export function TabHeader({ title, subtitle, subtitleIcon }: { title: string; su
         {subtitleIcon}
       </View>
     ) : null}
-    </View>
-  );
-}
-
-// Secondary pages opened from those icons: back button + title (+ an optional action).
-export function BackHeader({ title, right }: { title: string; right?: ReactNode }) {
-  return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-      <Pressable hitSlop={hitSlopFor(34)} onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Retour" style={{ ...iconButton, width: 34, height: 34 }}>
-        <ChevronLeftIcon size={17} color={color.text} />
-      </Pressable>
-      {/* Même taille de titre que les autres pages secondaires (TopBar). */}
-      <Text heading weight="medium" size={17} style={{ flex: 1 }} numberOfLines={1}>
-        {title}
-      </Text>
-      {right}
     </View>
   );
 }

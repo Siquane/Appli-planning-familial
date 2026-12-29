@@ -92,7 +92,7 @@ export default function MealEditScreen() {
         <TextField label="Notes" value={notes} onChangeText={setNotes} multiline placeholder="Allergies, portions, à préparer la veille..." />
 
         <Button label="Enregistrer" variant="primary" block onPress={onSave} loading={saving} />
-        {existing && <Button label="Supprimer ce repas" variant="secondary" block onPress={onClear} loading={saving} />}
+        {existing && <Button label="Supprimer ce repas" variant="danger" block onPress={onClear} loading={saving} />}
       </KeyboardScrollView>
     </Screen>
   );

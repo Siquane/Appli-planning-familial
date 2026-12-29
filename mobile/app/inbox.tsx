@@ -1,13 +1,14 @@
-import { Linking, Platform, Switch, View } from "react-native";
+import { Linking, Platform, ScrollView, Switch, View } from "react-native";
+import { router } from "expo-router";
 import { Pressable } from "../src/components/Touchable";
 import { Screen } from "../src/components/Screen";
-import { BackHeader } from "../src/components/PageHeader";
+import { TopBar } from "../src/components/TopBar";
 import { Text } from "../src/components/Text";
 import { Card } from "../src/components/Card";
 import { Button } from "../src/components/Button";
 import { useFamily, useFamilyAlerts, useMarkAllNotificationsRead, useMarkNotificationRead, useNotifications, useSetFamilyAlerts } from "../src/hooks/useApi";
 import { registerPushToken } from "../src/lib/pushAlerts";
-import { color, space } from "../src/theme/tokens";
+import { color, gutter, space } from "../src/theme/tokens";
 import { useSettingsStore } from "../src/state/settingsStore";
 import { confirmReminderPermission, DIGEST_HOUR } from "../src/lib/notifications";
 import { EmptyState } from "../src/components/Playful";
@@ -57,8 +58,9 @@ export default function NotificationsScreen() {
   }
 
   return (
-    <Screen>
-      <BackHeader title="Notifications" right={hasUnread ? <Button label="Tout marquer lu" variant="ghost" onPress={() => markAllRead.mutate()} /> : undefined} />
+    <Screen scroll={false} padded={false}>
+      <TopBar onBack={() => router.back()} title="Notifications" right={hasUnread ? <Button label="Tout marquer lu" variant="ghost" style={{ marginVertical: -5, marginRight: -space.sm * 1.2 }} onPress={() => markAllRead.mutate()} /> : undefined} />
+      <ScrollView contentContainerStyle={{ padding: gutter, gap: gutter }} showsVerticalScrollIndicator={false}>
 
       <Pressable onPress={() => toggleTaskReminders(!taskReminders)} accessibilityRole="switch" accessibilityState={{ checked: taskReminders }}>
         <Card row style={{ alignItems: "center" }}>
@@ -166,6 +168,7 @@ export default function NotificationsScreen() {
           {week.length > 0 && <NotificationGroup title="Cette semaine" items={week} onRead={(id) => markRead.mutate(id)} />}
         </>
       )}
+      </ScrollView>
     </Screen>
   );
 }
@@ -181,7 +184,7 @@ function NotificationGroup({
 }) {
   return (
     <View style={{ gap: space.sm }}>
-      <Text weight="medium" size={13} tone="muted">
+      <Text heading weight="semibold" size={16}>
         {title}
       </Text>
       {items.map((n) => (

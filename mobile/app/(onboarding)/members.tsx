@@ -8,18 +8,14 @@ import { TextField } from "../../src/components/TextField";
 import { Button } from "../../src/components/Button";
 import { Card } from "../../src/components/Card";
 import { StepDots } from "../../src/components/StepDots";
-import { Avatar } from "../../src/components/Avatar";
+import { MemberAvatar } from "../../src/components/MemberAvatar";
 import { TrashIcon } from "../../src/components/icons";
 
 import { useCreateMember, useDeleteMember, useMembers } from "../../src/hooks/useApi";
 import { color, space } from "../../src/theme/tokens";
 import type { Tint } from "../../src/api/types";
 
-const TINTS: { tint: Tint; bg: string; fg: string }[] = [
-  { tint: "accent", get bg() { return color.accent800; }, get fg() { return color.accent100; } },
-  { tint: "accent2", get bg() { return color.accent800; }, get fg() { return color.accent100; } },
-  { tint: "neutral", get bg() { return color.neutral700; }, get fg() { return color.neutral100; } },
-];
+const TINTS: Tint[] = ["accent", "accent2", "neutral"];
 
 export default function MembersOnboardingScreen() {
   const { data: members = [] } = useMembers();
@@ -30,8 +26,7 @@ export default function MembersOnboardingScreen() {
 
   function addMember() {
     if (!name.trim()) return;
-    const t = TINTS[tintIndex % TINTS.length];
-    createMember.mutate({ name: name.trim(), tint: t.tint });
+    createMember.mutate({ name: name.trim(), tint: TINTS[tintIndex % TINTS.length] });
     setName("");
     setTintIndex((i) => i + 1);
   }
@@ -57,14 +52,13 @@ export default function MembersOnboardingScreen() {
 
         <View style={{ gap: space.sm }}>
           {members.map((m) => {
-            const t = TINTS.find((x) => x.tint === m.tint) ?? TINTS[0];
             return (
               <Card key={m.id} row style={{ alignItems: "center" }}>
-                <Avatar initials={m.initials} bg={t.bg} fg={t.fg} size={32} />
+                <MemberAvatar member={m} size={32} />
                 <Text weight="medium" size={15} style={{ flex: 1, marginLeft: space.sm }}>
                   {m.name}
                 </Text>
-                <Pressable onPress={() => deleteMember.mutate(m.id)} accessibilityLabel={`Supprimer ${m.name}`}>
+                <Pressable hitSlop={14} onPress={() => deleteMember.mutate(m.id)} accessibilityLabel={`Supprimer ${m.name}`}>
                   <TrashIcon size={16} color={color.neutral500} />
                 </Pressable>
               </Card>

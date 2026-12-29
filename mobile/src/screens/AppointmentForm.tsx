@@ -185,7 +185,8 @@ export function AppointmentForm({ event = false, existing, source, prefillTitle,
   return (
     <Screen scroll={false} padded={false}>
       <TopBar
-        title={existing ? `Modifier ${the}` : source ? `Dupliquer ${the}` : event ? "Nouvel événement" : "Nouveau rendez-vous"}
+        // Titre court : il reste entier à côté d'« Enregistrer ».
+        title={existing ? "Modifier" : source ? "Dupliquer" : event ? "Événement" : "Rendez-vous"}
         onBack={() => goBack()}
         save={{ onPress: onSave, disabled: !isValid, loading: saving }}
       />
@@ -201,6 +202,7 @@ export function AppointmentForm({ event = false, existing, source, prefillTitle,
               accessibilityRole="switch"
               accessibilityLabel="Toute la journée"
               accessibilityState={{ checked: allDay }}
+              hitSlop={4}
               style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}
             >
               <View style={{ flex: 1 }}>
@@ -216,25 +218,25 @@ export function AppointmentForm({ event = false, existing, source, prefillTitle,
                 thumbColor={allDay ? color.accent300 : color.neutral300}
               />
             </Pressable>
-            <View style={{ flexDirection: "row", gap: space.md, alignItems: "flex-end" }}>
+            <View style={{ flexDirection: "row", gap: space.md, alignItems: "flex-start" }}>
               <View style={{ flex: 1 }}>
-                <DateField label={wholeDay ? "Du" : "Début"} placeholder="Choisir" value={date} onChange={changeDate} future />
+                <DateField block label={wholeDay ? "Du" : "Début"} placeholder="Choisir" value={date} onChange={changeDate} future />
               </View>
               <View style={{ flex: 1 }}>
                 {wholeDay ? (
-                  <DateField label="Au" placeholder="Choisir" value={last} onChange={setEndDate} future min={date ?? undefined} />
+                  <DateField block label="Au" placeholder="Choisir" value={last} onChange={setEndDate} future min={date ?? undefined} />
                 ) : (
-                  <TimeField label="Heure de début" value={time} onChange={setTime} />
+                  <TimeField block label="Heure de début" value={time} onChange={setTime} />
                 )}
               </View>
             </View>
             {!wholeDay && (
-              <View style={{ flexDirection: "row", gap: space.md, alignItems: "flex-end" }}>
+              <View style={{ flexDirection: "row", gap: space.md, alignItems: "flex-start" }}>
                 <View style={{ flex: 1 }}>
-                  <DateField label="Fin" placeholder="Choisir" value={last} onChange={setEndDate} future min={date ?? undefined} />
+                  <DateField block label="Fin" placeholder="Choisir" value={last} onChange={setEndDate} future min={date ?? undefined} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <TimeField label="Heure de fin" value={endTime} onChange={setEndTime} />
+                  <TimeField block label="Heure de fin" value={endTime} onChange={setEndTime} />
                 </View>
               </View>
             )}
@@ -242,12 +244,12 @@ export function AppointmentForm({ event = false, existing, source, prefillTitle,
           </View>
         ) : (
           <>
-            <View style={{ flexDirection: "row", gap: space.md, alignItems: "flex-end" }}>
+            <View style={{ flexDirection: "row", gap: space.md, alignItems: "flex-start" }}>
               <View style={{ flex: 1 }}>
-                <DateField label="Date" value={date} onChange={changeDate} future />
+                <DateField block label="Date" placeholder="Choisir" value={date} onChange={changeDate} future />
               </View>
               <View style={{ flex: 1 }}>
-                <TimeField label="Heure" value={time} onChange={setTime} />
+                <TimeField block label="Heure" value={time} onChange={setTime} />
               </View>
             </View>
 
@@ -273,12 +275,12 @@ export function AppointmentForm({ event = false, existing, source, prefillTitle,
               </View>
               {custom && (
                 <>
-                  <View style={{ flexDirection: "row", gap: space.md, alignItems: "flex-end", marginTop: space.sm }}>
+                  <View style={{ flexDirection: "row", gap: space.md, alignItems: "flex-start", marginTop: space.sm }}>
                     <View style={{ flex: 1 }}>
-                      <DateField label="Date de fin" value={endDate} onChange={setEndDate} future min={date ?? undefined} />
+                      <DateField block label="Date de fin" placeholder="Choisir" value={endDate} onChange={setEndDate} future min={date ?? undefined} />
                     </View>
                     <View style={{ flex: 1 }}>
-                      <TimeField label="Heure de fin" value={endTime} onChange={setEndTime} />
+                      <TimeField block label="Heure de fin" value={endTime} onChange={setEndTime} />
                     </View>
                   </View>
                   {endHint}

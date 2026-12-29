@@ -122,7 +122,7 @@ export default function PocketMoneyScreen() {
 
         {canEdit && (
           <View style={{ gap: space.md }}>
-            <Text weight="medium" size={15}>
+            <Text heading weight="semibold" size={16}>
               Versement automatique
             </Text>
             <TextField label="Montant (€)" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="5" />
@@ -153,7 +153,7 @@ export default function PocketMoneyScreen() {
 
         {canEdit && (
           <View style={{ gap: space.md }}>
-            <Text weight="medium" size={15}>
+            <Text heading weight="semibold" size={16}>
               Versement ponctuel
             </Text>
             <TextField label="Pour quoi ?" value={creditLabel} onChangeText={setCreditLabel} placeholder="Ex. Anniversaire de mamie" maxLength={80} />
@@ -165,7 +165,7 @@ export default function PocketMoneyScreen() {
         {data ? <AdvancesSection advances={data.advances ?? []} owedCents={data.owedCents ?? 0} balanceCents={data.balanceCents} canEdit={canEdit} childName={childName ?? null} /> : null}
 
         <View style={{ gap: space.sm }}>
-          <Text weight="medium" size={15}>
+          <Text heading weight="semibold" size={16}>
             Historique
           </Text>
           {!isLoading && (data?.credits.length ?? 0) === 0 && (

@@ -372,7 +372,7 @@ export default function TaskFormScreen() {
         {members.some((m) => memberIds.includes(m.id) && isChild(m)) && (
           <View style={{ gap: space.sm }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
-              <StarIcon size={14} color={color.pillar3} />
+              <StarIcon size={14} color={color.amber} />
               <Text size={13} tone="muted">
                 Étoiles gagnées quand c'est fait : {stars === 0 ? "aucune" : starsLabel(stars)}
               </Text>

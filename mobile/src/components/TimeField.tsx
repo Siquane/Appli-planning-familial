@@ -22,12 +22,14 @@ interface Props {
   label?: string;
   value: string;
   onChange: (value: string) => void;
+  /** Prend toute la largeur de sa colonne (deux champs côte à côte). */
+  block?: boolean;
 }
 
 // Android shows its native clock-face dialog directly; iOS has no clock
 // face, so the spinner wheel is wrapped in a bottom-sheet-style modal with
 // an explicit confirm button (spinner doesn't dismiss on its own there).
-export function TimeField({ label, value, onChange }: Props) {
+export function TimeField({ label, value, onChange, block }: Props) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(() => parseTime(value));
 
@@ -62,14 +64,17 @@ export function TimeField({ label, value, onChange }: Props) {
         accessibilityRole="button"
         accessibilityLabel={label ? `${label} : ${value}` : value}
         style={{
-          paddingVertical: space.md,
-          paddingHorizontal: space.lg,
+          // Même hauteur que TextField.
+          minHeight: 44,
+          justifyContent: "center",
+          paddingVertical: space.xs,
+          paddingHorizontal: space.md,
           borderRadius: radius.md,
           backgroundColor: color.surface,
           borderWidth: 1,
           borderColor: color.divider,
-          alignSelf: "flex-start",
-          minWidth: 96,
+          alignSelf: block ? "stretch" : "flex-start",
+          minWidth: block ? undefined : 96,
         }}
       >
         <Text mono size={15}>

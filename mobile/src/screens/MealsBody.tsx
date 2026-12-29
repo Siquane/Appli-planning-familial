@@ -9,6 +9,7 @@ import { ChevronRightIcon, PlusIcon, SchoolBagIcon, SparkleIcon } from "../compo
 import { Button } from "../components/Button";
 import { WeekNav } from "../components/WeekNav";
 import { AvatarStack } from "../components/Avatar";
+import { memberAvatarColors } from "../lib/planningView";
 import { useMeals, useMembers, useRecipes, useSchoolHolidays, useShoppingList } from "../hooks/useApi";
 import { isHoliday } from "../lib/schoolHolidays";
 import { useSelectedDay } from "../hooks/useSelectedDay";
@@ -128,7 +129,7 @@ export function MealsBody({ onOpenShopping }: { onOpenShopping?: () => void }) {
                     <AvatarStack
                       size={20}
                       bgBehind={color.surface}
-                      avatars={canteen.map((m) => ({ initials: m.initials, bg: m.tint === "neutral" ? color.neutral700 : color.accent800, fg: m.tint === "neutral" ? color.neutral100 : color.accent100 }))}
+                      avatars={canteen.map((m) => ({ initials: m.initials, ...memberAvatarColors(members, m.id) }))}
                     />
                   )}
                 </View>

@@ -1,4 +1,4 @@
-import { View, ViewProps, ViewStyle } from "react-native";
+import { StyleSheet, View, ViewProps, ViewStyle } from "react-native";
 import { color, radius, space } from "../theme/tokens";
 
 interface Props extends ViewProps {
@@ -14,13 +14,15 @@ interface Props extends ViewProps {
 // the one card each screen puts forward (summary, tonight's meal, month total):
 // on every card they read as noise.
 export function Card({ row, gap = space.sm, padded = true, bracket = false, bg = color.surface, style, children, ...rest }: Props) {
+  // Le contour prend sa place sur la marge : le contenu reste aligné avec les cartes sans contour.
+  const border = Number(StyleSheet.flatten(style)?.borderWidth ?? 0);
   return (
     <View
       style={[
         {
           flexDirection: row ? "row" : "column",
           gap,
-          padding: padded ? space.md : 0,
+          padding: padded ? space.md - border : 0,
           borderRadius: radius.md,
           backgroundColor: bg,
         },

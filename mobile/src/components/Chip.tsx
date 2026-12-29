@@ -37,8 +37,11 @@ export function Chip({ label, selected, onPress, size = "md", mono, squareRadius
           // Un filet : la pastille se voit comme un bouton, même posée sur une carte.
           borderWidth: 1,
           borderColor: selected ? color.accent700 : color.divider,
+          // Un libellé très court (« 0 », « 1h ») reste facile à toucher.
+          minWidth: 44,
+          alignItems: "center",
         },
-        fill && { flex: 1, minWidth: 0, paddingHorizontal: 2, alignItems: "center" },
+        fill && { flex: 1, minWidth: 0, paddingHorizontal: 2 },
         style,
       ]}
     >

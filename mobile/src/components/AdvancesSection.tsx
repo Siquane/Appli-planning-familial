@@ -51,7 +51,7 @@ export function AdvancesSection({ advances, owedCents, balanceCents, canEdit, ch
 
   return (
     <View style={{ gap: space.sm }}>
-      <Text weight="medium" size={15}>
+      <Text heading weight="semibold" size={16}>
         Avances {owedCents > 0 ? `· ${canEdit ? `${you} doit` : "tu dois"} ${formatEuros(owedCents)}` : ""}
       </Text>
       {open.map((a) => (

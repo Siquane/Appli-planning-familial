@@ -8,7 +8,7 @@ import { Card } from "../src/components/Card";
 import { Button } from "../src/components/Button";
 import { TopBar } from "../src/components/TopBar";
 import { TextField } from "../src/components/TextField";
-import { Avatar } from "../src/components/Avatar";
+import { MemberAvatar } from "../src/components/MemberAvatar";
 import { useMembers, useTasks, useUpdateMember } from "../src/hooks/useApi";
 import { memberAge } from "../src/lib/stars";
 import { AGE_BRACKETS, bracketForAge, transversalTasksForAge } from "../src/lib/ageTasks";
@@ -24,12 +24,7 @@ function AgeSetter({ member }: { member: Member }) {
 
   return (
     <Card row style={{ alignItems: "center" }}>
-      <Avatar
-        initials={member.initials}
-        bg={member.tint === "neutral" ? color.neutral700 : color.accent800}
-        fg={member.tint === "neutral" ? color.neutral100 : color.accent100}
-        size={28}
-      />
+      <MemberAvatar member={member} size={28} />
       <Text size={15} style={{ flex: 1, marginLeft: space.sm }}>
         {member.name}
       </Text>
@@ -85,7 +80,7 @@ export default function SuggestionsScreen() {
 
         {withoutAge.length > 0 && (
           <View style={{ gap: space.sm }}>
-            <Text weight="medium" size={13} tone="muted">
+            <Text heading weight="semibold" size={16}>
               Renseigne l'âge pour voir des suggestions
             </Text>
             {withoutAge.map((m) => (
@@ -108,12 +103,7 @@ export default function SuggestionsScreen() {
           return (
             <View key={member.id} style={{ gap: space.sm }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-                <Avatar
-                  initials={member.initials}
-                  bg={member.tint === "neutral" ? color.neutral700 : color.accent800}
-                  fg={member.tint === "neutral" ? color.neutral100 : color.accent100}
-                  size={28}
-                />
+                <MemberAvatar member={member} size={28} />
                 <Text weight="medium" size={15}>
                   {member.name}
                 </Text>

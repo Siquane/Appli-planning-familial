@@ -167,7 +167,7 @@ export default function GroupSettingsScreen() {
             onPress={() => update.mutate({ archived: !g.archived }, { onError: (e) => toast(e, "archiver le groupe") })}
             block
           />
-          <Button label="Supprimer le groupe" variant="ghost" onPress={confirmDelete} block />
+          <Button label="Supprimer le groupe" variant="danger" onPress={confirmDelete} block />
         </View>
       </KeyboardScrollView>
     </Screen>

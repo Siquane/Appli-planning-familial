@@ -65,8 +65,8 @@ export default function AllTasksScreen() {
     <Screen scroll={false} padded={false}>
       <TopBar title="Toutes les tâches" onBack={() => router.back()} />
       <ScrollView contentContainerStyle={{ padding: gutter, paddingBottom: 80, gap: space.md }} showsVerticalScrollIndicator={false}>
-        {/* Boutons « nouveau » : contour + « + » partout ; le dégradé reste pour l'action principale d'un écran. */}
-        <Button label="Nouvelle tâche" icon={<PlusIcon size={18} color={color.text} />} variant="secondary" block onPress={() => router.push("/task/new")} />
+        {/* « Nouvelle… », « Ajouter… » en haut d'une liste : toujours le bouton principal. */}
+        <Button label="Nouvelle tâche" icon={<PlusIcon size={18} color={color.onGradient} />} variant="primary" block onPress={() => router.push("/task/new")} />
 
         {members.length > 1 && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.xs, paddingVertical: space.xs }}>
@@ -88,7 +88,7 @@ export default function AllTasksScreen() {
         {byWeekday.some((d) => d.length) && (
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs, marginTop: space.md }}>
             <RecurringIcon size={14} color={color.accent400} />
-            <Text weight="semibold" size={15}>
+            <Text heading weight="semibold" size={16}>
               Chaque semaine
             </Text>
           </View>
@@ -109,7 +109,7 @@ export default function AllTasksScreen() {
         {upcoming.length > 0 && (
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs, marginTop: space.lg }}>
             <CalendarIcon size={14} color={color.accent400} />
-            <Text weight="semibold" size={15}>
+            <Text heading weight="semibold" size={16}>
               Rendez-vous et événements à venir
             </Text>
           </View>

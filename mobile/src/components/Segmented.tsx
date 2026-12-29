@@ -51,7 +51,7 @@ export function Segmented<T extends string>({
             </Text>
             {it.badge ? (
               <View style={{ minWidth: 18, paddingHorizontal: 5, borderRadius: 9, backgroundColor: tint + "33", alignItems: "center" }}>
-                <Text size={10} weight="semibold" style={{ color: tint }}>
+                <Text size={11} weight="semibold">
                   {it.badge}
                 </Text>
               </View>

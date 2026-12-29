@@ -18,11 +18,11 @@ import { phoneEventsOn } from "../../src/lib/phoneCalendar";
 import { TabHeader } from "../../src/components/PageHeader";
 import { MemberBubbles, NowLine, PlanningHero, starsLine } from "../../src/components/PlanningParts";
 import { CervelleQuizCard } from "../../src/components/CervelleQuizCard";
-import { SchoolHolidayCard } from "../../src/components/SchoolHolidayCard";
+import { DayBanner, SchoolZoneSetup } from "../../src/components/SchoolHolidayCard";
 import { applyHolidayMode, isHoliday } from "../../src/lib/schoolHolidays";
 import { applyWorkWeeks } from "../../src/lib/workWeeks";
 import { Cascade, SlideIn, useDirection } from "../../src/components/motion";
-import { ChevronRightIcon, ListIcon, ReshuffleIcon, GiftIcon, PartyIcon, SunIcon } from "../../src/components/icons";
+import { ChevronRightIcon, ListIcon, ReshuffleIcon, SunIcon } from "../../src/components/icons";
 import { shiftWeek, shortDate, tasksOn } from "../../src/lib/appointments";
 import { useMeals, useMembers, useMonthlyBudget, useRecipes, useSchoolHolidays, useTaskDone, useTasks, useToggleTaskDone, useWorkWeeks } from "../../src/hooks/useApi";
 import { cheerLine, memberColor, memberProgress, nextTask, nowLineIndex, starsToWin, untilLabel } from "../../src/lib/planningView";
@@ -200,6 +200,12 @@ export default function HomeScreen() {
       .filter((b) => b.days <= BIRTHDAY_LOOKAHEAD_DAYS)
       .sort((a, b) => a.days - b.days)[0];
   }, [members]);
+  const birthday = upcomingBirthday
+    ? {
+        today: upcomingBirthday.days === 0,
+        text: `Anniversaire ${de(upcomingBirthday.member.name)} ${upcomingBirthday.days === 0 ? "aujourd'hui !" : upcomingBirthday.days === 1 ? "demain" : `dans ${upcomingBirthday.days} jours`}`,
+      }
+    : null;
 
   return (
     <Screen
@@ -208,7 +214,10 @@ export default function HomeScreen() {
       style={{ gap: space.xl }}
       refreshControl={<RefreshControl {...refresh} tintColor={color.accent} />}
     >
-      <TabHeader title="Planning" />
+      {/* Même écart sous la barre du titre que dans les autres onglets. */}
+      <View style={{ marginBottom: space.md - space.xl }}>
+        <TabHeader title="Planning" />
+      </View>
 
       {hidden && (
         <Card style={{ gap: space.sm, borderWidth: 1, borderColor: color.accent }}>
@@ -246,25 +255,13 @@ export default function HomeScreen() {
         )}
       </View>
 
-      {upcomingBirthday && (
-        <Card row style={{ alignItems: "center", backgroundColor: color.accent900 }}>
-          {upcomingBirthday.days === 0 ? <PartyIcon size={18} color={color.accent200} /> : <GiftIcon size={16} color={color.accent200} />}
-          <Text size={13} style={{ flex: 1, marginLeft: space.sm }}>
-            {upcomingBirthday.days === 0
-              ? `C'est l'anniversaire ${de(upcomingBirthday.member.name)} aujourd'hui !`
-              : `Anniversaire ${de(upcomingBirthday.member.name)} dans ${upcomingBirthday.days} jour${upcomingBirthday.days > 1 ? "s" : ""}`}
-          </Text>
-          <Button label="Voir" variant="ghost" onPress={() => router.push("/birthdays")} />
-        </Card>
-      )}
-
       <CervelleQuizCard />
 
       <View style={{ gap: space.sm }}>
         <WeekNav week={week} current={currentWeek} onPrev={() => goToWeek(weekOffset - 1)} onNext={() => goToWeek(weekOffset + 1)} />
         <WeekStrip selected={selected} onSelect={setSelected} today={isCurrentWeek ? today : null} week={week} />
         {!isCurrentWeek && (
-          <Pressable onPress={() => goToWeek(0)} accessibilityRole="button" style={{ alignSelf: "center", paddingVertical: space.xs }}>
+          <Pressable onPress={() => goToWeek(0)} accessibilityRole="button" style={{ alignSelf: "center", minHeight: 44, justifyContent: "center" }}>
             <Text size={13} tone="accent">
               Revenir à cette semaine
             </Text>
@@ -324,7 +321,7 @@ export default function HomeScreen() {
             <Chip label="Masquer les récurrentes" selected={hideRecurring} onPress={() => setHideRecurring(!hideRecurring)} size="sm" />
           </ScrollView>
         )}
-        <SchoolHolidayCard day={day} canEdit={!isChild} part="banner" />
+        <DayBanner day={day} canEdit={!isChild} birthday={birthday} />
         {!isLoading && rows.length === 0 && (
           <Card>
             <EmptyState
@@ -351,7 +348,7 @@ export default function HomeScreen() {
           </Cascade>
         ))}
         {nowAt === rows.length && rows.length > 0 && <NowLine time={now} />}
-        <SchoolHolidayCard day={day} canEdit={!isChild} part="setup" />
+        <SchoolZoneSetup canEdit={!isChild} />
       </SlideIn>
 
       <Pressable onPress={() => router.push("/tasks")} accessibilityRole="button">

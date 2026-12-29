@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Animated, View } from "react-native";
+import { Alert, Animated, View } from "react-native";
 import { useFill } from "./motion";
 import { Text } from "./Text";
 import { Card } from "./Card";
@@ -26,13 +26,13 @@ export function ClaimsToValidate({ claims, nameOf }: { claims: StarClaim[]; name
   if (claims.length === 0) return null;
   return (
     <View style={{ gap: space.sm }}>
-      <Text weight="medium" size={13} tone="muted">
+      <Text heading weight="semibold" size={16}>
         Tâches à valider ({claims.length})
       </Text>
       {claims.map((c) => (
         <Card key={c.id} style={{ gap: space.sm, borderColor: color.pillar3, borderWidth: 1 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-            <StarIcon size={18} color={color.pillar3} />
+            <StarIcon size={18} color={color.amber} />
             <Text size={15} style={{ flex: 1 }}>
               {nameOf(c.memberId)} a fini « {c.title} »
             </Text>
@@ -90,10 +90,21 @@ export function FamilyGoalCard({ goal, canEdit }: { goal: StarsState["goal"]; ca
 
   if (!goal && !canEdit) return null;
 
+  function confirmRemove() {
+    Alert.alert("Supprimer l'objectif", `Supprimer « ${goal!.title} » ? Les étoiles des enfants ne changent pas.`, [
+      { text: "Annuler", style: "cancel" },
+      {
+        text: "Supprimer",
+        style: "destructive",
+        onPress: () => setGoal.mutate(null, { onSuccess: () => setEditing(false), onError: (e) => toast(errorText(e, "supprimer l'objectif")) }),
+      },
+    ]);
+  }
+
   if (editing) {
     return (
       <Card style={{ gap: space.sm }}>
-        <Text weight="medium" size={15}>
+        <Text heading weight="semibold" size={16}>
           Objectif de la famille
         </Text>
         <Text size={13} tone="muted">
@@ -113,7 +124,7 @@ export function FamilyGoalCard({ goal, canEdit }: { goal: StarsState["goal"]; ca
             onPress={() => setGoal.mutate({ title: title.trim(), target: targetValue }, { onSuccess: () => setEditing(false), onError: (e) => toast(errorText(e, "enregistrer l'objectif")) })}
           />
         </View>
-        {goal ? <Button label="Supprimer l'objectif" variant="ghost" onPress={() => setGoal.mutate(null, { onSuccess: () => setEditing(false) })} /> : null}
+        {goal ? <Button label="Supprimer l'objectif" variant="danger" needsNetwork onPress={confirmRemove} /> : null}
       </Card>
     );
   }
@@ -134,7 +145,7 @@ export function FamilyGoalCard({ goal, canEdit }: { goal: StarsState["goal"]; ca
   }
 
   return (
-    <Card style={{ gap: space.sm, borderColor: goal.reached ? color.pillar3 : undefined, borderWidth: goal.reached ? 1 : undefined }}>
+    <Card style={{ gap: space.sm, borderColor: goal.reached ? color.amber : undefined, borderWidth: goal.reached ? 1 : undefined }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
         <Text weight="medium" size={15} style={{ flex: 1 }}>
           {goal.reached ? `Objectif atteint : ${goal.title} !` : `Objectif de la semaine : ${goal.title}`}
@@ -144,7 +155,7 @@ export function FamilyGoalCard({ goal, canEdit }: { goal: StarsState["goal"]; ca
         </Text>
       </View>
       <View style={{ height: 12, borderRadius: 6, backgroundColor: color.neutral800, overflow: "hidden" }}>
-        <Animated.View style={{ width: fill.interpolate({ inputRange: [0, 100], outputRange: ["0%", "100%"] }), height: "100%", borderRadius: 6, backgroundColor: color.pillar3 }} />
+        <Animated.View style={{ width: fill.interpolate({ inputRange: [0, 100], outputRange: ["0%", "100%"] }), height: "100%", borderRadius: 6, backgroundColor: color.amber }} />
       </View>
       <Text size={12} tone="faint">
         {goal.reached ? "Bravo à toute la famille ! La jauge repart à zéro lundi." : `Encore ${starsLabel(goal.target - goal.progress)} à gagner ensemble cette semaine.`}

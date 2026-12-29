@@ -1,6 +1,6 @@
 import { View } from "react-native";
 import { Text } from "./Text";
-import { color, radius, space } from "../theme/tokens";
+import { color, inkOn, radius, space } from "../theme/tokens";
 
 type Variant = "accent" | "neutral" | "outline";
 
@@ -13,7 +13,7 @@ const variants: Record<Variant, { bg?: string; fg: string; border?: string }> = 
 // `tint` colours the tag from one hue (text, faint fill, soft border) — used
 // for task categories, which follow the logo's ring colours.
 export function Tag({ label, variant = "outline", tint }: { label: string; variant?: Variant; tint?: string }) {
-  const v = tint ? { bg: `${tint}1f`, fg: tint, border: `${tint}59` } : variants[variant];
+  const v = tint ? { bg: `${tint}1f`, fg: inkOn(tint), border: `${tint}59` } : variants[variant];
   return (
     <View
       style={{

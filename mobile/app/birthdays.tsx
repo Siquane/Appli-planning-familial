@@ -10,6 +10,7 @@ import { Button } from "../src/components/Button";
 import { TextField } from "../src/components/TextField";
 import { TopBar } from "../src/components/TopBar";
 import { Avatar } from "../src/components/Avatar";
+import { MemberAvatar } from "../src/components/MemberAvatar";
 import { DateField } from "../src/components/DateField";
 import { CheckIcon, GiftIcon, PartyIcon, PlusIcon, TrashIcon } from "../src/components/icons";
 import { useBirthdays, useBirthdaysMutation, useMembers, useUpdateMember } from "../src/hooks/useApi";
@@ -66,7 +67,7 @@ function Gifts({ gifts, owner }: { gifts: GiftIdea[]; owner: { memberId?: string
             accessibilityState={{ checked: g.bought }}
             accessibilityLabel={`${g.title}, ${g.bought ? "acheté" : "pas encore acheté"}`}
             onPress={() => toggle.mutate(g)}
-            hitSlop={8}
+            hitSlop={14}
             style={{ width: 26, height: 26, borderRadius: 6, borderWidth: 2, borderColor: g.bought ? color.accent500 : color.neutral600, backgroundColor: g.bought ? color.accent600 : "transparent", alignItems: "center", justifyContent: "center" }}
           >
             {g.bought ? <CheckIcon size={14} color={color.neutral100} /> : null}
@@ -74,7 +75,7 @@ function Gifts({ gifts, owner }: { gifts: GiftIdea[]; owner: { memberId?: string
           <Text size={14} tone={g.bought ? "muted" : undefined} style={{ flex: 1, textDecorationLine: g.bought ? "line-through" : "none" }}>
             {g.title}
           </Text>
-          <Pressable accessibilityRole="button" accessibilityLabel={`Supprimer « ${g.title} »`} hitSlop={8} onPress={() => remove.mutate(g.id)}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Supprimer « ${g.title} »`} hitSlop={14} onPress={() => remove.mutate(g.id)}>
             <TrashIcon size={16} color={color.neutral500} />
           </Pressable>
         </View>
@@ -105,7 +106,7 @@ function ContactForm({ onDone }: { onDone: () => void }) {
   const add = useBirthdaysMutation((d: { name: string; relation: string; birthday: string; yearKnown: boolean }) => birthdaysApi.addContact(d));
   return (
     <Card style={{ gap: space.sm }}>
-      <Text weight="medium" size={15}>
+      <Text heading weight="semibold" size={16}>
         Ajouter un proche
       </Text>
       <TextField label="Prénom" value={name} onChangeText={setName} placeholder="Ex. Mamie, Tom" maxLength={60} />
@@ -176,7 +177,7 @@ export default function BirthdaysScreen() {
       <ScrollView contentContainerStyle={{ padding: gutter, gap: space.md, paddingBottom: 100 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         {!isChild && (
           <Card style={{ gap: space.sm }}>
-            <Text weight="medium" size={15}>
+            <Text heading weight="semibold" size={16}>
               Me prévenir
             </Text>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
@@ -196,7 +197,7 @@ export default function BirthdaysScreen() {
           </Card>
         )}
 
-        <Text weight="medium" size={13} tone="muted" style={{ marginTop: space.sm }}>
+        <Text heading weight="semibold" size={16} style={{ marginTop: space.sm }}>
           La famille
         </Text>
         {sorted.length === 0 && (
@@ -210,7 +211,7 @@ export default function BirthdaysScreen() {
         {sorted.map((member: Member) => (
           <Card key={member.id} style={{ gap: space.sm }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-              <Avatar initials={member.initials} bg={member.tint === "neutral" ? color.neutral700 : color.accent800} fg={member.tint === "neutral" ? color.neutral100 : color.accent100} size={32} />
+              <MemberAvatar member={member} size={32} />
               <Text weight="medium" size={15} style={{ flex: 1 }}>
                 {member.name}
               </Text>
@@ -231,7 +232,7 @@ export default function BirthdaysScreen() {
           </Card>
         ))}
 
-        <Text weight="medium" size={13} tone="muted" style={{ marginTop: space.md }}>
+        <Text heading weight="semibold" size={16} style={{ marginTop: space.md }}>
           Les proches
         </Text>
         {contacts.length === 0 && !adding && (
@@ -247,7 +248,7 @@ export default function BirthdaysScreen() {
               <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
                 <Avatar initials={c.name.slice(0, 1).toUpperCase()} bg={color.neutral700} fg={color.neutral100} size={32} />
                 <View style={{ flex: 1 }}>
-                  <Text weight="medium" size={15}>
+                  <Text heading weight="semibold" size={16}>
                     {c.name}
                   </Text>
                   <Text size={12} tone="faint">
@@ -262,7 +263,7 @@ export default function BirthdaysScreen() {
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={`Retirer ${c.name}`}
-                    hitSlop={8}
+                    hitSlop={14}
                     onPress={() =>
                       Alert.alert("Retirer ce proche", `Retirer ${c.name} et ses idées de cadeaux ?`, [
                         { text: "Annuler", style: "cancel" },

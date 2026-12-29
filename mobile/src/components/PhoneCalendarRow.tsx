@@ -50,7 +50,7 @@ export function PhoneCalendarRow() {
             </Text>
           )}
         </View>
-        <Button label={on ? "Déconnecter" : "Connecter"} variant={on ? "secondary" : "ghost"} loading={busy} onPress={toggle} />
+        <Button label={on ? "Déconnecter" : "Connecter"} variant={on ? "secondary" : "ghost"} style={on ? undefined : { marginRight: -space.sm * 1.2 }} loading={busy} onPress={toggle} />
       </View>
       {on && (
         <>

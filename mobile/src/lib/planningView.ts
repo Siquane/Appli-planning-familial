@@ -1,5 +1,5 @@
 import type { Task } from "../api/types";
-import { color } from "../theme/tokens";
+import { activeScheme, color, inkOn, mix } from "../theme/tokens";
 import { isCheckable } from "./planningFilter";
 
 // Calculs de l'écran Planning : couleur de chaque membre, avancement de
@@ -10,6 +10,12 @@ const PILLARS = ["pillar1", "pillar2", "pillar3", "pillar4"] as const;
 /** Couleur d'un membre : les 4 anneaux du logo, dans l'ordre de la famille. */
 export function memberColor(index: number): string {
   return color[PILLARS[((index % 4) + 4) % 4]];
+}
+
+/** Le rond d'un membre, le même sur tous les écrans : fond teinté de sa couleur, initiale lisible. */
+export function memberAvatarColors(members: { id: string }[], id: string): { bg: string; fg: string } {
+  const tint = memberColor(Math.max(0, members.findIndex((m) => m.id === id)));
+  return { bg: mix(tint, color.surface, activeScheme() === "light" ? 0.28 : 0.12), fg: inkOn(tint) };
 }
 
 const toMinutes = (time: string) => {

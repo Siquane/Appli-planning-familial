@@ -1,4 +1,4 @@
-import { applyHolidayMode, applyHolidayModeAhead, holidayBanner, holidayChoice, holidayPatch, shiftTime, holidayEffect, holidayNotifications, isHoliday } from "../schoolHolidays";
+import { applyHolidayMode, applyHolidayModeAhead, bannerLine, holidayBanner, holidayChoice, holidayPatch, shiftTime, holidayEffect, holidayNotifications, isHoliday } from "../schoolHolidays";
 import type { Task } from "../../api/types";
 
 const HOLIDAYS = [
@@ -19,6 +19,15 @@ describe("holidayBanner", () => {
     expect(holidayBanner(HOLIDAYS, "2026-12-17")).toBeNull();
     // Mercredi 5 mai, veille du pont (jeudi).
     expect(holidayBanner(HOLIDAYS, "2027-05-05")?.title).toBe("Dernier jour d'école");
+  });
+});
+
+describe("bannerLine", () => {
+  const banner = holidayBanner(HOLIDAYS, "2026-12-21");
+  it("joins the holiday and the birthday in one line", () => {
+    expect(bannerLine(banner, "Anniversaire de Jules dans 4 jours")).toBe("Vacances de Noël · Anniversaire de Jules dans 4 jours");
+    expect(bannerLine(banner, null)).toBe("Vacances de Noël · Rentrée lundi 4 janv.");
+    expect(bannerLine(null, "Anniversaire de Jules demain")).toBe("Anniversaire de Jules demain");
   });
 });
 

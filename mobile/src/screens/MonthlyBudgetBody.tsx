@@ -60,7 +60,7 @@ export function MonthlyBudgetBody({ onOpenShared }: { onOpenShared?: () => void 
           <MonthArrow onPress={() => setMonth(shiftMonth(month, -1))} label="Mois précédent">
             <ChevronLeftIcon size={16} color={color.text} />
           </MonthArrow>
-          <Pressable style={{ flex: 1 }} onPress={() => setMonth(currentMonth())} disabled={isCurrent} accessibilityLabel={isCurrent ? monthLabel(month) : `${monthLabel(month)}. Revenir au mois en cours`}>
+          <Pressable hitSlop={{ top: 11, bottom: 11 }} style={{ flex: 1 }} onPress={() => setMonth(currentMonth())} disabled={isCurrent} accessibilityLabel={isCurrent ? monthLabel(month) : `${monthLabel(month)}. Revenir au mois en cours`}>
             <Text heading weight="medium" size={17} center>
               {monthLabel(month)}
             </Text>
@@ -91,14 +91,11 @@ export function MonthlyBudgetBody({ onOpenShared }: { onOpenShared?: () => void 
           </Pressable>
         )}
 
-        <Card bracket style={{ flexDirection: "row", alignItems: "center", gap: space.lg, padding: space.md, borderWidth: 1, borderColor: color.pillar3 + "40" }}>
+        <Card bracket style={{ flexDirection: "row", alignItems: "center", gap: space.lg, borderWidth: 1, borderColor: color.pillar3 + "40" }}>
           {capTotal > 0 ? (
             <ProgressRing done={cappedSpent} total={capTotal} size={76} stroke={7} tint={overCount > 0 ? color.danger : color.pillar3}>
               <Text heading weight="semibold" size={14}>
                 {Math.round((cappedSpent / capTotal) * 100)} %
-              </Text>
-              <Text size={9} tone="faint">
-                des plafonds
               </Text>
             </ProgressRing>
           ) : (
@@ -106,7 +103,7 @@ export function MonthlyBudgetBody({ onOpenShared }: { onOpenShared?: () => void 
             <Pressable onPress={() => router.push("/budget-settings")} accessibilityRole="button" accessibilityLabel="Fixer un plafond pour le mois">
               <View style={{ width: 76, height: 76, borderRadius: 38, borderWidth: 2, borderStyle: "dashed", borderColor: color.pillar3, alignItems: "center", justifyContent: "center", gap: 2 }}>
                 <PlusIcon size={16} color={color.pillar3} />
-                <Text size={10} weight="semibold" center style={{ color: color.pillar3, lineHeight: 12 }}>
+                <Text size={11} weight="semibold" center style={{ color: color.pillar3, lineHeight: 14 }}>
                   {"Fixe un\nplafond"}
                 </Text>
               </View>
@@ -116,7 +113,7 @@ export function MonthlyBudgetBody({ onOpenShared }: { onOpenShared?: () => void 
             <Text size={12} tone="faint">
               Total du mois · {expenses.length} dépense{expenses.length !== 1 ? "s" : ""}
             </Text>
-            <Text heading weight="semibold" size={26} style={{ fontVariant: ["tabular-nums"] }}>
+            <Text heading weight="semibold" size={26} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontVariant: ["tabular-nums"] }}>
               {formatEuros(data?.totalCents ?? 0)}
             </Text>
             {overCount > 0 ? (
@@ -125,7 +122,7 @@ export function MonthlyBudgetBody({ onOpenShared }: { onOpenShared?: () => void 
               </Text>
             ) : capTotal > 0 ? (
               <Text size={13} tone="muted">
-                Il reste {formatEuros(Math.max(0, capTotal - cappedSpent))} dans tes plafonds
+                des plafonds utilisés · reste {formatEuros(Math.max(0, capTotal - cappedSpent))}
               </Text>
             ) : null}
           </View>

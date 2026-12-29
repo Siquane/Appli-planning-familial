@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { useIsOnline } from "../state/networkStore";
 import { Pressable, hitSlopFor } from "./Touchable";
@@ -16,23 +17,26 @@ interface Props {
    * ouvert (le bouton du bas, lui, peut se retrouver caché sous le clavier).
    */
   save?: { onPress: () => void; label?: string; disabled?: boolean; loading?: boolean; needsNetwork?: boolean };
+  /** Autre action à droite du titre (« Tout marquer lu »). */
+  right?: ReactNode;
 }
 
-export function TopBar({ title, onBack, onDuplicate, onEdit, onDelete, save }: Props) {
+export function TopBar({ title, onBack, onDuplicate, onEdit, onDelete, save, right }: Props) {
   const online = useIsOnline();
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: gutter, paddingVertical: space.md, borderBottomWidth: 1, borderBottomColor: color.divider }}>
-      <Pressable hitSlop={hitSlopFor(34)}
+      <Pressable hitSlop={hitSlopFor(36)}
         onPress={onBack}
         accessibilityRole="button"
         accessibilityLabel="Retour"
-        style={{ width: 34, height: 34, borderRadius: 8, borderWidth: 1, borderColor: color.divider, alignItems: "center", justifyContent: "center" }}
+        style={{ width: 36, height: 36, borderRadius: 8, borderWidth: 1, borderColor: color.divider, alignItems: "center", justifyContent: "center" }}
       >
         <ChevronLeftIcon size={17} color={color.text} />
       </Pressable>
-      <Text heading weight="medium" size={17} style={{ flex: 1 }} numberOfLines={1}>
+      <Text heading weight="medium" size={17} style={{ flex: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
         {title}
       </Text>
+      {right}
       {save && <SaveButton {...save} disabled={save.disabled || save.loading || (save.needsNetwork && !online)} />}
       {(onDuplicate || onEdit || onDelete) && (
         <View style={{ flexDirection: "row", gap: space.sm }}>
@@ -80,7 +84,7 @@ function SaveButton({ onPress, label = "Enregistrer", disabled, loading }: NonNu
       {loading ? (
         <ActivityIndicator size="small" color={color.text} />
       ) : (
-        <Text weight="semibold" size={14} style={{ color: disabled ? color.neutral500 : color.onGradient }}>
+        <Text weight="semibold" size={14} maxFontSizeMultiplier={1.2} style={{ color: disabled ? color.neutral500 : color.onAccent }}>
           {label}
         </Text>
       )}

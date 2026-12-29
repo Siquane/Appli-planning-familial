@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pressable } from "./Touchable";
+import { Pressable, hitSlopFor } from "./Touchable";
 import { View } from "react-native";
 import { Text } from "./Text";
 import { TextField } from "./TextField";
@@ -49,7 +49,7 @@ export function ListEditor({ label, placeholder, items, onChange, numbered }: Pr
               <Text size={15} style={{ flex: 1 }}>
                 {item}
               </Text>
-              <Pressable onPress={() => remove(i)} accessibilityLabel={`Supprimer la ligne ${i + 1}`}>
+              <Pressable hitSlop={hitSlopFor(14)} onPress={() => remove(i)} accessibilityLabel={`Supprimer la ligne ${i + 1}`}>
                 <TrashIcon size={14} color={color.neutral500} />
               </Pressable>
             </View>

@@ -3,7 +3,8 @@ import { Pressable } from "../src/components/Touchable";
 import { View } from "react-native";
 import { router } from "expo-router";
 import { Screen } from "../src/components/Screen";
-import { BackHeader } from "../src/components/PageHeader";
+import { TopBar } from "../src/components/TopBar";
+import { KeyboardScrollView } from "../src/components/KeyboardScrollView";
 import { Text } from "../src/components/Text";
 import { TextField } from "../src/components/TextField";
 import { Card } from "../src/components/Card";
@@ -12,7 +13,7 @@ import { BookIcon, DocumentIcon, MealIcon, SearchEmptyIcon, WalletIcon } from ".
 import { useDocuments, useMembers, useMonthlyBudget, useRecipes, useShoppingList, useTasks } from "../src/hooks/useApi";
 import { searchAll } from "../src/lib/search";
 import { currentMonth, formatEuros, shortDay } from "../src/lib/money";
-import { color, space } from "../src/theme/tokens";
+import { color, gutter, space } from "../src/theme/tokens";
 
 // One search box for the whole app: tasks, recipes (and their ingredients),
 // documents, this month's expenses and the shopping list.
@@ -32,8 +33,9 @@ export default function SearchScreen() {
   const hasQuery = query.trim().length > 0;
 
   return (
-    <Screen keyboard>
-      <BackHeader title="Recherche" />
+    <Screen scroll={false} padded={false}>
+      <TopBar onBack={() => router.back()} title="Recherche" />
+      <KeyboardScrollView contentContainerStyle={{ padding: gutter, gap: gutter }} showsVerticalScrollIndicator={false}>
       <TextField value={query} onChangeText={setQuery} placeholder="Tâche, recette, ingrédient, document…" autoCapitalize="none" autoFocus />
 
       {hasQuery && results.total === 0 && (
@@ -96,6 +98,7 @@ export default function SearchScreen() {
           ))}
         </Section>
       )}
+      </KeyboardScrollView>
     </Screen>
   );
 }
@@ -103,7 +106,7 @@ export default function SearchScreen() {
 function Section({ title, count, children }: { title: string; count: number; children: React.ReactNode }) {
   return (
     <View style={{ gap: space.sm }}>
-      <Text weight="medium" size={13} tone="muted">
+      <Text heading weight="semibold" size={16}>
         {title} ({count})
       </Text>
       {children}

@@ -188,7 +188,7 @@ export default function CervellePrideScreen() {
             {p.badges.map((b) => (
               <View key={b} style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
                 <View style={{ width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: color.accent900, borderWidth: 1.5, borderColor: color.pillar3 }}>
-                  <StarIcon size={18} color={color.pillar3} />
+                  <StarIcon size={18} color={color.amber} />
                 </View>
                 <Text size={15} style={{ flex: 1 }}>
                   {b}

@@ -92,7 +92,7 @@ export default function ShareScreen() {
         ))}
 
         <View style={{ gap: space.sm }}>
-          <Text weight="medium" size={13} tone="muted">
+          <Text heading weight="semibold" size={16}>
             Inviter quelqu'un
           </Text>
           <View style={{ flexDirection: "row", gap: space.sm }}>

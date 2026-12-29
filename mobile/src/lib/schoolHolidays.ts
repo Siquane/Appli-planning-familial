@@ -12,6 +12,12 @@ export interface HolidayBanner {
   during: boolean;
 }
 
+/** La ligne du haut du planning : vacances et anniversaire réunis, ou le détail des vacances seules. */
+export function bannerLine(banner: HolidayBanner | null, birthday: string | null): string {
+  if (!banner) return birthday ?? "";
+  return `${banner.title} · ${birthday ?? banner.detail}`;
+}
+
 /** « vacances de Noël » au milieu d'une phrase. */
 function lower(name: string): string {
   return name.charAt(0).toLowerCase() + name.slice(1);

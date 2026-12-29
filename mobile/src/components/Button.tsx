@@ -6,7 +6,7 @@ import { GradientFill } from "./Brand";
 import { hitSlopFor } from "./Touchable";
 import { useIsOnline } from "../state/networkStore";
 
-type Variant = "primary" | "secondary" | "ghost" | "icon";
+type Variant = "primary" | "secondary" | "ghost" | "danger" | "icon";
 
 interface Props {
   label?: string;
@@ -24,6 +24,7 @@ interface Props {
   needsNetwork?: boolean;
 }
 
+// `danger` : supprimer, quitter, effacer. Contour et texte rouges, jamais rempli.
 // Primary actions are filled with the logo's neon gradient (dark text on top);
 // primary and secondary buttons are « chunky »: a thicker bottom edge that
 // flattens under the finger, so the button sinks when pressed.
@@ -55,11 +56,12 @@ export function Button({ label, onPress, variant = "secondary", block, disabled,
           paddingHorizontal: isIcon ? 0 : space.sm * 1.2,
           width: isIcon ? 36 : block ? "100%" : undefined,
           height: isIcon ? 36 : undefined,
+          minHeight: isIcon ? undefined : 44,
           borderRadius: radius.md,
           borderWidth: variant === "ghost" || (variant === "primary" && !flatPrimary) ? 0 : 1,
-          borderColor: variant === "secondary" || isIcon || flatPrimary ? color.divider : "transparent",
+          borderColor: variant === "secondary" || isIcon || flatPrimary ? color.divider : variant === "danger" ? color.danger : "transparent",
           paddingVertical: isIcon ? 0 : variant === "primary" ? space.sm + 2 : space.sm,
-          backgroundColor: flatPrimary ? color.neutral900 : pressed && (variant === "secondary" || isIcon) ? color.pressed : "transparent",
+          backgroundColor: flatPrimary ? color.neutral900 : pressed && (variant === "secondary" || variant === "danger" || isIcon) ? color.pressed : "transparent",
           boxShadow: variant === "primary" && !disabled ? glow(color.glowSoft, 14) : undefined,
           opacity: disabled && !flatPrimary ? 0.45 : variant === "primary" && sunk ? 0.85 : 1,
           ...(chunky
@@ -76,7 +78,7 @@ export function Button({ label, onPress, variant = "secondary", block, disabled,
     >
       {variant === "primary" && !flatPrimary && <GradientFill radius={radius.md} />}
       {loading ? (
-        <ActivityIndicator size="small" color={variant === "primary" ? color.onGradient : color.text} />
+        <ActivityIndicator size="small" color={variant === "primary" ? color.onGradient : variant === "danger" ? color.danger : color.text} />
       ) : (
         <>
           {icon}
@@ -85,7 +87,7 @@ export function Button({ label, onPress, variant = "secondary", block, disabled,
               weight="semibold"
               heading
               size={15}
-              style={{ color: flatPrimary ? color.neutral400 : variant === "primary" ? color.onGradient : variant === "ghost" ? color.accent : color.text }}
+              style={{ color: flatPrimary ? color.neutral400 : variant === "primary" ? color.onGradient : variant === "ghost" ? color.accent : variant === "danger" ? color.danger : color.text }}
             >
               {label}
             </Text>

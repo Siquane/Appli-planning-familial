@@ -9,9 +9,9 @@ import { Text } from "../src/components/Text";
 import { Card } from "../src/components/Card";
 import { Button } from "../src/components/Button";
 import { Chip } from "../src/components/Chip";
-import { Avatar } from "../src/components/Avatar";
+import { AccountAvatar } from "../src/components/MemberAvatar";
 import { CloseIcon, CopyIcon } from "../src/components/icons";
-import { useCreateFamilyInvite, useFamily, useRemoveFamilyAccount, useRevokeFamilyInvite } from "../src/hooks/useApi";
+import { useMembers, useCreateFamilyInvite, useFamily, useRemoveFamilyAccount, useRevokeFamilyInvite } from "../src/hooks/useApi";
 import { joinFamily, leaveFamily } from "../src/lib/account";
 import { ApiError } from "../src/api/client";
 import { TextField } from "../src/components/TextField";
@@ -26,6 +26,7 @@ const toast = (m: string) => useToastStore.getState().show(m);
 // Who is in the family, and the code to add someone (15 years old or more).
 export default function FamilyAccessScreen() {
   const { data: family, isLoading } = useFamily();
+  const { data: members = [] } = useMembers();
   const create = useCreateFamilyInvite();
   const revoke = useRevokeFamilyInvite();
   const remove = useRemoveFamilyAccount();
@@ -114,13 +115,13 @@ export default function FamilyAccessScreen() {
         {family && !isOwner && (
           <Card style={{ gap: space.sm }}>
             <Text size={13}>{joinedSummary(family.role, ownerName)}</Text>
-            <Button label="Quitter la famille" variant="secondary" block onPress={onLeave} />
+            <Button label="Quitter la famille" variant="danger" block onPress={onLeave} />
           </Card>
         )}
 
         {family && (
           <View style={{ gap: space.sm }}>
-            <Text weight="medium" size={13} tone="muted">
+            <Text heading weight="semibold" size={16}>
               Comptes ({family.accounts.length} sur {family.maxAccounts})
             </Text>
             <Card>
@@ -129,7 +130,7 @@ export default function FamilyAccessScreen() {
                   key={a.id}
                   style={{ flexDirection: "row", alignItems: "center", gap: space.sm, paddingVertical: space.sm, borderTopWidth: i > 0 ? 1 : 0, borderTopColor: color.divider }}
                 >
-                  <Avatar initials={a.initials} bg={color.accent800} fg={color.accent100} size={30} />
+                  <AccountAvatar initials={a.initials} memberId={a.role === "child" ? members.find((m) => m.name === a.name)?.id : null} size={30} />
                   <View style={{ flex: 1 }}>
                     <Text size={15} numberOfLines={1}>
                       {a.name}
@@ -152,7 +153,7 @@ export default function FamilyAccessScreen() {
 
         {isOwner && family && family.accounts.length === 1 && (
           <View style={{ gap: space.sm }}>
-            <Text weight="medium" size={13} tone="muted">
+            <Text heading weight="semibold" size={16}>
               Rejoindre une autre famille
             </Text>
             <Text size={13} tone="faint">
@@ -181,7 +182,7 @@ export default function FamilyAccessScreen() {
 
         {isOwner && (
           <View style={{ gap: space.sm }}>
-            <Text weight="medium" size={13} tone="muted">
+            <Text heading weight="semibold" size={16}>
               Inviter quelqu'un
             </Text>
             <Text size={13} tone="faint">

@@ -203,7 +203,7 @@ export default function PrivacyScreen() {
         </Accordion>
 
         {!isChild && <Card style={{ gap: space.sm }}>
-          <Text size={15} weight="medium">
+          <Text heading weight="semibold" size={16}>
             Données de santé et régimes
           </Text>
           <Text size={13} tone="muted">
@@ -211,13 +211,13 @@ export default function PrivacyScreen() {
               ? `Accord donné le ${new Date(consentedAt).toLocaleDateString("fr-FR")}. Les régimes, allergies et aliments à limiter des membres peuvent être enregistrés.`
               : "Pas d'accord donné : les régimes, allergies et aliments à limiter ne sont pas enregistrés. Tu peux le donner depuis la fiche d'un membre (onglet Famille, rubrique Repas)."}
           </Text>
-          {consentedAt ? <Button label="Retirer mon accord et effacer ces données" variant="secondary" block loading={setConsent.isPending} onPress={onWithdraw} /> : null}
+          {consentedAt ? <Button label="Retirer mon accord et effacer ces données" variant="danger" block loading={setConsent.isPending} onPress={onWithdraw} /> : null}
         </Card>}
 
         <Button label="Lire la politique de confidentialité complète" variant="ghost" block onPress={() => Linking.openURL(PRIVACY_POLICY_URL).catch(() => {})} />
 
         <Card style={{ gap: space.sm }}>
-          <Text size={15} weight="medium">
+          <Text heading weight="semibold" size={16}>
             Tes droits
           </Text>
           <Text size={13} tone="muted">
@@ -227,7 +227,7 @@ export default function PrivacyScreen() {
 
         {isChild ? (
           <Card style={{ gap: space.sm }}>
-            <Text size={15} weight="medium">
+            <Text heading weight="semibold" size={16}>
               Supprimer mon accès
             </Text>
             <Text size={13} tone="muted">
@@ -244,7 +244,7 @@ export default function PrivacyScreen() {
           ) : (
             <TextField label="Mot de passe" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" />
           )}
-          <Button label="Supprimer mon compte" variant="secondary" block loading={deleting} disabled={!canConfirm} onPress={onDelete} />
+          <Button label="Supprimer mon compte" variant="danger" block loading={deleting} disabled={!canConfirm} onPress={onDelete} />
           {byCode ? (
             <Button label="Utiliser mon mot de passe" variant="ghost" block onPress={() => setByCode(false)} />
           ) : (
