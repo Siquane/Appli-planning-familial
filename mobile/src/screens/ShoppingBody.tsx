@@ -65,7 +65,8 @@ export function ShoppingBody() {
             color: color.text,
             fontFamily: font.body,
             fontSize: scaled(15),
-            paddingVertical: space.md,
+            minHeight: 44,
+            paddingVertical: space.sm,
             paddingHorizontal: space.md,
             borderRadius: radius.md,
             backgroundColor: color.surface,
@@ -107,10 +108,10 @@ export function ShoppingBody() {
       {inBasket.length > 0 && (
         <View style={{ gap: space.sm }}>
           <View style={{ flexDirection: "row", alignItems: "center" }}>
-            <Text size={13} tone="muted" style={{ flex: 1 }}>
+            <Text heading weight="semibold" size={16} style={{ flex: 1 }}>
               Dans le panier ({inBasket.length})
             </Text>
-            <Button label="Vider" variant="ghost" onPress={() => clearChecked.mutate()} loading={clearChecked.isPending} />
+            <Button label="Vider" variant="ghost" style={{ marginRight: -space.sm * 1.2 }} onPress={() => clearChecked.mutate()} loading={clearChecked.isPending} />
           </View>
           <Card style={{ gap: 0 }}>
             {inBasket.map((item, i) => (
@@ -125,13 +126,13 @@ export function ShoppingBody() {
 
 function Row({ label, checked, first, onToggle, onRemove }: { label: string; checked: boolean; first: boolean; onToggle: () => void; onRemove: () => void }) {
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", paddingVertical: space.sm, borderTopWidth: first ? 0 : 1, borderTopColor: color.divider }}>
+    <View style={{ flexDirection: "row", alignItems: "center", borderTopWidth: first ? 0 : 1, borderTopColor: color.divider }}>
       <Pressable
         onPress={onToggle}
         accessibilityRole="checkbox"
         accessibilityState={{ checked }}
         accessibilityLabel={label}
-        style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: space.sm }}
+        style={{ flex: 1, minHeight: 44, flexDirection: "row", alignItems: "center", gap: space.sm, paddingVertical: space.sm }}
       >
         <View
           style={{
@@ -151,7 +152,7 @@ function Row({ label, checked, first, onToggle, onRemove }: { label: string; che
           {label}
         </Text>
       </Pressable>
-      <Pressable hitSlop={hitSlopFor(26)} onPress={onRemove} accessibilityLabel={`Retirer ${label}`} style={{ padding: space.sm }}>
+      <Pressable hitSlop={hitSlopFor(26)} onPress={onRemove} accessibilityLabel={`Retirer ${label}`} style={{ paddingVertical: space.sm, paddingLeft: space.sm }}>
         <CloseIcon size={14} color={color.neutral500} />
       </Pressable>
     </View>

@@ -6,12 +6,12 @@ import { Screen } from "../../src/components/Screen";
 import { Text } from "../../src/components/Text";
 import { Card } from "../../src/components/Card";
 import { Avatar } from "../../src/components/Avatar";
+import { MemberAvatar } from "../../src/components/MemberAvatar";
 import { TextField } from "../../src/components/TextField";
 import { Button } from "../../src/components/Button";
 import { TabHeader } from "../../src/components/PageHeader";
 import { BookIcon, ChevronRightIcon, DocumentIcon, GiftIcon, LinkIcon, NoteIcon, PhoneIcon, PlusIcon, StarIcon } from "../../src/components/icons";
 import { useChildAccesses, useCreateMember, useFamily, useMembers, useStars } from "../../src/hooks/useApi";
-import { memberColor } from "../../src/lib/planningView";
 import { memberAge, weekKey } from "../../src/lib/stars";
 import { daysUntilBirthday, nextBirthdayOccurrence } from "../../src/lib/notifications";
 import { useIsChildAccount } from "../../src/state/authStore";
@@ -89,7 +89,7 @@ export default function FamilleTab() {
 
         {next && (
           <Pressable onPress={() => router.push("/birthdays")} accessibilityRole="button">
-            <Card style={{ flexDirection: "row", alignItems: "center", gap: space.md, padding: space.md, borderWidth: 1, borderColor: color.pillar4 + "40" }}>
+            <Card style={{ flexDirection: "row", alignItems: "center", gap: space.md, borderWidth: 1, borderColor: color.pillar4 + "40" }}>
               <View style={{ width: 52, height: 52, borderRadius: 16, backgroundColor: color.pillar4 + "29", alignItems: "center", justifyContent: "center" }}>
                 <GiftIcon size={26} color={color.pillar4} />
               </View>
@@ -160,7 +160,7 @@ export default function FamilleTab() {
                 accessibilityLabel={`Fiche ${de(m.name)}`}
                 style={{ flexDirection: "row", alignItems: "center", gap: space.sm, paddingVertical: space.sm, borderTopWidth: i > 0 || adults.length > 0 ? 1 : 0, borderTopColor: color.divider }}
               >
-                <Avatar initials={m.name.trim().charAt(0).toUpperCase()} bg={memberColor(i) + "29"} fg={memberColor(i)} size={34} />
+                <MemberAvatar member={m} size={34} />
                 <View style={{ flex: 1, gap: 1 }}>
                   <Text size={15} weight="medium">
                     {m.name}

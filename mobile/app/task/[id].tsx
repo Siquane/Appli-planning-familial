@@ -5,7 +5,7 @@ import { Text } from "../../src/components/Text";
 import { Card } from "../../src/components/Card";
 import { Tag } from "../../src/components/Tag";
 import { TopBar } from "../../src/components/TopBar";
-import { Avatar } from "../../src/components/Avatar";
+import { MemberAvatar } from "../../src/components/MemberAvatar";
 import { CalendarIcon, ClockIcon, DeadlineIcon, PinIcon, StarIcon } from "../../src/components/icons";
 import { appointmentDayLabel, appointmentEnd, datedKind, lastDay, shortDate, weekTitle } from "../../src/lib/appointments";
 import { Button } from "../../src/components/Button";
@@ -138,13 +138,13 @@ export default function TaskDetailScreen() {
 
         {assigned.length > 0 && (
           <View style={{ gap: space.sm }}>
-            <Text weight="medium" size={13} tone="muted">
+            <Text heading weight="semibold" size={16}>
               {task.isEvent ? "Pour" : "Assignée à"}
             </Text>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.md }}>
               {assigned.map((m) => (
                 <View key={m.id} style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-                  <Avatar initials={m.initials} bg={m.tint === "neutral" ? color.neutral700 : color.accent800} fg={m.tint === "neutral" ? color.neutral100 : color.accent100} size={32} />
+                  <MemberAvatar member={m} size={32} />
                   <Text size={15}>
                     {m.name}
                   </Text>
@@ -156,7 +156,7 @@ export default function TaskDetailScreen() {
 
         {!task.isEvent && (task.stars ?? 1) > 0 && !viewerIsChild && assigned.some((m) => isChild(m)) && (
           <View style={{ gap: space.sm }}>
-            <Text weight="medium" size={13} tone="muted">
+            <Text heading weight="semibold" size={16}>
               Étoiles cette semaine · {starsLabel(task.stars ?? 1)} par enfant
             </Text>
             {assigned
@@ -165,7 +165,7 @@ export default function TaskDetailScreen() {
                 const done = !!starsState?.completions.some((c) => c.taskId === task.id && c.memberId === m.id);
                 return (
                   <Card key={m.id} row style={{ alignItems: "center", gap: space.sm }}>
-                    <StarIcon size={18} color={done ? color.pillar3 : color.neutral600} />
+                    <StarIcon size={18} color={done ? color.amber : color.neutral600} />
                     <View style={{ flex: 1 }}>
                       <Text size={15}>{m.name}</Text>
                       {!done && starsState?.claims?.some((c) => c.taskId === task.id && c.memberId === m.id && c.status === "pending") ? (
@@ -201,7 +201,7 @@ export default function TaskDetailScreen() {
           return (
             <Card style={{ gap: space.sm }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-                <StarIcon size={18} color={done ? color.pillar3 : color.neutral600} />
+                <StarIcon size={18} color={done ? color.amber : color.neutral600} />
                 <Text size={15} weight="medium" style={{ flex: 1 }}>
                   {done ? `Validé : +${starsLabel(task.stars ?? 1)} cette semaine` : `${starsLabel(task.stars ?? 1)} à gagner`}
                 </Text>
@@ -241,7 +241,7 @@ export default function TaskDetailScreen() {
 
         {task.notes ? (
           <View style={{ gap: space.sm }}>
-            <Text weight="medium" size={13} tone="muted">
+            <Text heading weight="semibold" size={16}>
               Notes
             </Text>
             <Text size={15}>{task.notes}</Text>

@@ -40,8 +40,8 @@ export default function DocumentsScreen() {
         <PrivateNote what="documents" />
         <Button
           label={full ? "Documents illimités · voir les offres" : "Ajouter un document"}
-          icon={<PlusIcon size={18} color={color.text} />}
-          variant="secondary"
+          icon={<PlusIcon size={18} color={color.onGradient} />}
+          variant="primary"
           block
           onPress={() => router.push(full ? "/premium" : "/document/new")}
         />

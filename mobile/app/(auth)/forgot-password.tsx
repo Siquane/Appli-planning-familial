@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { View } from "react-native";
-import { router, Link, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { Screen } from "../../src/components/Screen";
 import { Text } from "../../src/components/Text";
 import { TextField } from "../../src/components/TextField";
 import { Button } from "../../src/components/Button";
+import { AuthLink } from "../../src/components/AuthLink";
 import { useAuthStore } from "../../src/state/authStore";
 import { WakeHint } from "../../src/components/WakeHint";
 import { space } from "../../src/theme/tokens";
@@ -101,11 +102,7 @@ export default function ForgotPasswordScreen() {
       </View>
 
       <View style={{ flexDirection: "row", justifyContent: "center" }}>
-        <Link href="/(auth)/login">
-          <Text tone="accent" size={13} weight="medium">
-            Retour à la connexion
-          </Text>
-        </Link>
+        <AuthLink href="/(auth)/login" label="Retour à la connexion" />
       </View>
     </Screen>
   );

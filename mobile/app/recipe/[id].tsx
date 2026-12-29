@@ -6,7 +6,7 @@ import { Text } from "../../src/components/Text";
 import { BulletIcon } from "../../src/components/icons";
 import { Card } from "../../src/components/Card";
 import { TopBar } from "../../src/components/TopBar";
-import { Avatar } from "../../src/components/Avatar";
+import { MemberAvatar } from "../../src/components/MemberAvatar";
 import { DocumentRow } from "../../src/components/DocumentRow";
 import { FileSourceButtons } from "../../src/components/FileSourceButtons";
 import { useDeleteDocument, useDeleteRecipe, useDocuments, useMembers, useRecipes, useUploadDocument } from "../../src/hooks/useApi";
@@ -79,13 +79,13 @@ export default function RecipeDetailScreen() {
       <ScrollView contentContainerStyle={{ padding: gutter, gap: space.md }} showsVerticalScrollIndicator={false}>
         {fans.length > 0 && (
           <View style={{ gap: space.sm }}>
-            <Text weight="medium" size={13} tone="muted">
+            <Text heading weight="semibold" size={16}>
               Qui aime ce plat
             </Text>
             <View style={{ flexDirection: "row", gap: space.sm }}>
               {fans.map((m) => (
                 <View key={m.id} style={{ alignItems: "center", gap: space.xs }}>
-                  <Avatar initials={m.initials} bg={m.tint === "neutral" ? color.neutral700 : color.accent800} fg={m.tint === "neutral" ? color.neutral100 : color.accent100} size={32} />
+                  <MemberAvatar member={m} size={32} />
                   <Text size={12} tone="muted">
                     {m.name}
                   </Text>
@@ -97,7 +97,7 @@ export default function RecipeDetailScreen() {
 
         {recipe.ingredients.length > 0 && (
           <View style={{ gap: space.sm }}>
-            <Text weight="medium" size={13} tone="muted">
+            <Text heading weight="semibold" size={16}>
               Ingrédients
             </Text>
             <Card style={{ gap: space.sm }}>
@@ -115,7 +115,7 @@ export default function RecipeDetailScreen() {
 
         {recipe.steps.length > 0 && (
           <View style={{ gap: space.sm }}>
-            <Text weight="medium" size={13} tone="muted">
+            <Text heading weight="semibold" size={16}>
               Étapes
             </Text>
             <Card style={{ gap: space.sm }}>
@@ -130,7 +130,7 @@ export default function RecipeDetailScreen() {
 
         {recipe.notes ? (
           <View style={{ gap: space.sm }}>
-            <Text weight="medium" size={13} tone="muted">
+            <Text heading weight="semibold" size={16}>
               Notes
             </Text>
             <Text size={15}>{recipe.notes}</Text>
@@ -138,7 +138,7 @@ export default function RecipeDetailScreen() {
         ) : null}
 
         <View style={{ gap: space.sm }}>
-          <Text weight="medium" size={13} tone="muted">
+          <Text heading weight="semibold" size={16}>
             Pièces jointes
           </Text>
           {attachments.map((doc) => (

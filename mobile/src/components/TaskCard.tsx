@@ -10,7 +10,7 @@ import { DoneCheck } from "./Playful";
 import { color, space } from "../theme/tokens";
 import { categoryColor, formatDuration } from "../lib/weekdays";
 import { isCheckable, NOT_CHECKABLE } from "../lib/planningFilter";
-import { endTime } from "../lib/planningView";
+import { endTime, memberAvatarColors } from "../lib/planningView";
 import { datedKind, spanLabel, spanTimes } from "../lib/appointments";
 import type { Member, Task } from "../api/types";
 
@@ -40,8 +40,7 @@ export function TaskCard({
     .filter((m): m is Member => !!m)
     .map((m) => ({
       initials: m.initials,
-      bg: m.tint === "neutral" ? color.neutral700 : color.accent800,
-      fg: m.tint === "neutral" ? color.neutral100 : color.accent100,
+      ...memberAvatarColors(members, m.id),
     }));
 
   // Lecteur d'écran : la carte est lue d'un bloc ; la case « fait » y est

@@ -60,7 +60,7 @@ export function ChildAccessCard({ memberId }: { memberId: string }) {
 
   return (
     <Card style={{ gap: space.sm }}>
-      <Text weight="medium" size={15}>
+      <Text heading weight="semibold" size={16}>
         Accès à Passerelle
       </Text>
       {entry.problemText ? (
@@ -116,7 +116,7 @@ export function ChildAccessCard({ memberId }: { memberId: string }) {
               />
             </View>
           )}
-          {hasAccess && <Button label="Supprimer l'accès" variant="ghost" block onPress={onRemove} loading={remove.isPending} needsNetwork />}
+          {hasAccess && <Button label="Supprimer l'accès" variant="danger" block onPress={onRemove} loading={remove.isPending} needsNetwork />}
         </>
       )}
     </Card>

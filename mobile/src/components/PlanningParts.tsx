@@ -5,7 +5,7 @@ import { Pressable } from "./Touchable";
 import { Text } from "./Text";
 import { Card } from "./Card";
 import { MealIcon, StarIcon, WalletIcon } from "./icons";
-import { color, gradient, radius, space } from "../theme/tokens";
+import { activeScheme, color, gradient, inkOn, mix, radius, space } from "../theme/tokens";
 import { starsLabel } from "../lib/stars";
 
 // Pièces du Planning : l'anneau d'avancement, les bulles des membres,
@@ -106,12 +106,12 @@ export function MemberBubbles({ bubbles, selectedId, onSelect }: { bubbles: Bubb
                 style={[
                   bubbleIn,
                   {
-                    backgroundColor: b.tint + (selected ? "4D" : "29"),
+                    backgroundColor: selected ? b.tint + "4D" : mix(b.tint, color.surface, activeScheme() === "light" ? 0.28 : 0.12),
                     ...(selected ? { boxShadow: `0 0 10px ${b.tint}80` } : null),
                   },
                 ]}
               >
-                <Text heading weight="semibold" size={13} style={{ color: selected ? color.text : b.tint }}>
+                <Text heading weight="semibold" size={13} style={{ color: selected ? color.text : inkOn(b.tint) }}>
                   {b.initial}
                 </Text>
               </View>
@@ -159,7 +159,7 @@ export function PlanningHero({
 }) {
   const ring = (
     <ProgressRing done={done} total={total} size={70} stroke={7} tint={tint}>
-      {/* École et Travail ne se cochent pas : l'anneau ne compte que les tâches à cocher, et le dit. */}
+      {/* École et Travail ne se cochent pas : l'anneau ne compte que les tâches à cocher. */}
       <View
         accessible
         accessibilityLabel={`${done} tâche${done > 1 ? "s" : ""} faite${done > 1 ? "s" : ""} sur ${total} à cocher`}
@@ -168,8 +168,8 @@ export function PlanningHero({
         <Text heading weight="semibold" size={17}>
           {done}/{total}
         </Text>
-        <Text size={9} tone="faint">
-          à cocher
+        <Text size={11} tone="faint">
+          {total > 1 ? "faites" : "faite"}
         </Text>
       </View>
     </ProgressRing>
@@ -178,8 +178,6 @@ export function PlanningHero({
     <Card
       bracket
       style={{
-        paddingVertical: space.md,
-        paddingHorizontal: space.md,
         borderWidth: 1,
         borderColor: (tint ?? color.accent) + "40",
       }}
@@ -192,7 +190,7 @@ export function PlanningHero({
         ) : (
           ring
         )}
-        <View style={{ flex: 1, gap: 4 }}>
+        <View style={{ flex: 1, gap: 2 }}>
           <Text heading weight="semibold" size={16}>
             {title}
           </Text>
@@ -227,7 +225,14 @@ export function PlanningHero({
               </View>
             );
             return l.onPress ? (
-              <Pressable key={i} onPress={l.onPress} accessibilityRole="button">
+              <Pressable
+                key={i}
+                onPress={l.onPress}
+                accessibilityRole="button"
+                // Deux lignes l'une sous l'autre : chacune s'étend du côté libre.
+                hitSlop={{ top: i === 0 ? 16 : 0, bottom: i === lines.length - 1 ? 16 : 0 }}
+                style={{ minHeight: 28, justifyContent: "center" }}
+              >
                 {row}
               </Pressable>
             ) : (

@@ -78,7 +78,7 @@ export default function SavingsScreen() {
         )}
 
         <View style={{ gap: space.sm }}>
-          <Text size={13} tone="muted" weight="medium">
+          <Text heading weight="semibold" size={16}>
             Nouvel objectif
           </Text>
           <TextField label="Nom" value={name} onChangeText={setName} placeholder="Ex. Vacances d'été, Noël…" />
@@ -133,7 +133,7 @@ function GoalCard({ goal, premium }: { goal: SavingsGoal; premium: boolean }) {
         <Text size={15} weight="medium" style={{ flex: 1 }}>
           {goal.name}
         </Text>
-        <Pressable onPress={onDelete} hitSlop={8} accessibilityLabel={`Supprimer ${goal.name}`}>
+        <Pressable onPress={onDelete} hitSlop={15} accessibilityLabel={`Supprimer ${goal.name}`}>
           <TrashIcon size={15} color={color.neutral500} />
         </Pressable>
       </View>

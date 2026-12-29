@@ -2,11 +2,12 @@ import { useState } from "react";
 import { View } from "react-native";
 import { Pressable } from "../../src/components/Touchable";
 import { CheckIcon } from "../../src/components/icons";
-import { router, Link, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { Screen } from "../../src/components/Screen";
 import { Text } from "../../src/components/Text";
 import { TextField } from "../../src/components/TextField";
 import { Button } from "../../src/components/Button";
+import { AuthLink } from "../../src/components/AuthLink";
 import { useAuthStore } from "../../src/state/authStore";
 import { WakeHint } from "../../src/components/WakeHint";
 import { color, space } from "../../src/theme/tokens";
@@ -64,6 +65,7 @@ export default function SignupScreen() {
         <TextField label="Mot de passe" value={password} onChangeText={setPassword} secureTextEntry placeholder="8 caractères minimum" />
         <Pressable
           onPress={() => setAge15(!age15)}
+          hitSlop={11}
           accessibilityRole="checkbox"
           accessibilityState={{ checked: age15 }}
           accessibilityLabel="J'ai 15 ans ou plus"
@@ -95,7 +97,7 @@ export default function SignupScreen() {
         {hasCode ? (
           <View style={{ gap: space.sm }}>
             <TextField label="Code famille" value={code} onChangeText={(v) => setCode(v.toUpperCase())} autoCapitalize="characters" autoCorrect={false} placeholder="K7F2-9QXA" maxLength={12} />
-            <Pressable onPress={() => setHasCode(false)} accessibilityLabel="Je n'ai pas de code">
+            <Pressable hitSlop={12} onPress={() => setHasCode(false)} accessibilityLabel="Je n'ai pas de code">
               <Text tone="accent" size={13} weight="medium">
                 Je n'ai pas de code famille
               </Text>
@@ -103,7 +105,7 @@ export default function SignupScreen() {
           </View>
         ) : (
           <View style={{ gap: space.xs }}>
-            <Pressable onPress={() => setHasCode(true)} accessibilityLabel="J'ai un code famille">
+            <Pressable hitSlop={12} onPress={() => setHasCode(true)} accessibilityLabel="J'ai un code famille">
               <Text tone="accent" size={13} weight="medium">
                 J'ai un code famille
               </Text>
@@ -131,11 +133,7 @@ export default function SignupScreen() {
         <Text tone="muted" size={13}>
           Déjà un compte ?
         </Text>
-        <Link href="/(auth)/login">
-          <Text tone="accent" size={13} weight="medium">
-            Se connecter
-          </Text>
-        </Link>
+        <AuthLink href="/(auth)/login" label="Se connecter" />
       </View>
     </Screen>
   );

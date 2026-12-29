@@ -45,7 +45,7 @@ export default function BudgetScreen() {
   const archived = groups.filter((g) => g.archived);
 
   return (
-    <Screen techGrid edges={["top"]} style={{ gap: space.lg }} refreshControl={<RefreshControl {...refresh} tintColor={color.accent} />}>
+    <Screen techGrid edges={["top"]} style={{ gap: space.md }} refreshControl={<RefreshControl {...refresh} tintColor={color.accent} />}>
       <TabHeader title="Budget" />
       <ChildSpaceBanner />
       <PocketMoneyCard />
@@ -71,7 +71,7 @@ export default function BudgetScreen() {
         <EmptyState title="Qui doit combien à qui ?" detail="Crée un groupe (les frais des enfants avec l'autre parent, des vacances entre amis…). Note qui a payé quoi, Passerelle fait les comptes." />
       ) : null}
 
-      <Button label="Nouveau groupe" variant="primary" block icon={<PlusIcon size={16} color={color.bg} />} onPress={() => router.push("/comptes/new")} />
+      <Button label="Nouveau groupe" variant="primary" block icon={<PlusIcon size={18} color={color.onGradient} />} onPress={() => router.push("/comptes/new")} />
 
       {kids.length > 0 && <AdvancesCard kids={kids} />}
 
@@ -83,7 +83,7 @@ export default function BudgetScreen() {
 
       {archived.length > 0 && (
         <View style={{ gap: space.sm }}>
-          <Text size={13} tone="muted" weight="medium">
+          <Text heading weight="semibold" size={16}>
             Archivés
           </Text>
           {archived.map((g) => (

@@ -15,7 +15,7 @@ export function RecipesBody() {
 
   return (
     <View style={{ gap: space.sm }}>
-        <Button label="Nouvelle recette" icon={<PlusIcon size={18} color={color.text} />} variant="secondary" block onPress={() => router.push("/recipe/new")} />
+        <Button label="Nouvelle recette" icon={<PlusIcon size={18} color={color.onGradient} />} variant="primary" block onPress={() => router.push("/recipe/new")} />
 
         {recipes.length === 0 && (
           <Card>

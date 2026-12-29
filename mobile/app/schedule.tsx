@@ -77,7 +77,7 @@ export default function ScheduleScreen() {
         </Text>
 
         <Card style={{ gap: space.sm }}>
-          <Text weight="medium" size={15}>
+          <Text heading weight="semibold" size={16}>
             Mon travail
           </Text>
           <Text size={12} tone="faint">
@@ -99,7 +99,7 @@ export default function ScheduleScreen() {
 
         {(constraints?.work?.days.length ?? 0) > 0 ? (
           <Card style={{ gap: space.sm }}>
-            <Text weight="medium" size={15}>
+            <Text heading weight="semibold" size={16}>
               Une semaine différente
             </Text>
             <Text size={12} tone="faint">
@@ -121,7 +121,7 @@ export default function ScheduleScreen() {
 
         <Card style={{ gap: space.md }}>
           <View style={{ gap: space.xs }}>
-            <Text weight="medium" size={15}>
+            <Text heading weight="semibold" size={16}>
               Plages de la famille
             </Text>
             <Text size={12} tone="faint">
@@ -145,11 +145,11 @@ function Range({ label, start, end, onStart, onEnd }: { label: string; start: st
       </Text>
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
         <View style={{ flex: 1 }}>
-          <TimeField value={start} onChange={onStart} />
+          <TimeField block value={start} onChange={onStart} />
         </View>
         <Text tone="faint">→</Text>
         <View style={{ flex: 1 }}>
-          <TimeField value={end} onChange={onEnd} />
+          <TimeField block value={end} onChange={onEnd} />
         </View>
       </View>
     </View>

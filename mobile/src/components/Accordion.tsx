@@ -23,13 +23,14 @@ export function Accordion({ title, summary, icon, defaultOpen = false, children 
       <Pressable
         onPress={() => setOpen((o) => !o)}
         accessibilityRole="button"
+        hitSlop={12}
         accessibilityState={{ expanded: open }}
         accessibilityLabel={`${title}, ${open ? "replier" : "déplier"}`}
         style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}
       >
         {icon}
         <View style={{ flex: 1, gap: 2 }}>
-          <Text size={15} weight="medium">
+          <Text heading weight="semibold" size={16}>
             {title}
           </Text>
           {!open && summary ? (

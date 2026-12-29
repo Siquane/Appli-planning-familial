@@ -57,13 +57,13 @@ export default function DebitsScreen() {
       <TopBar title="Prélèvements" onBack={() => router.back()} />
       <ScrollView contentContainerStyle={{ padding: gutter, gap: space.md }} showsVerticalScrollIndicator={false}>
         <View style={{ flexDirection: "row", alignItems: "center" }}>
-          <Pressable onPress={() => setMonth(shiftMonth(month, -1))} accessibilityLabel="Mois précédent" style={{ padding: space.sm }}>
+          <Pressable onPress={() => setMonth(shiftMonth(month, -1))} accessibilityLabel="Mois précédent" style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
             <ChevronLeftIcon size={16} color={color.text} />
           </Pressable>
           <Text heading weight="medium" size={17} center style={{ flex: 1 }}>
             {monthLabel(month)}
           </Text>
-          <Pressable onPress={() => setMonth(shiftMonth(month, 1))} accessibilityLabel="Mois suivant" style={{ padding: space.sm }}>
+          <Pressable onPress={() => setMonth(shiftMonth(month, 1))} accessibilityLabel="Mois suivant" style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
             <ChevronRightIcon size={16} color={color.text} />
           </Pressable>
         </View>
@@ -105,11 +105,11 @@ export default function DebitsScreen() {
                 {day}
               </Text>
             </View>
-            <Card style={{ flex: 1, gap: space.xs, opacity: list[0].passed ? 0.6 : 1 }}>
+            <Card style={{ flex: 1, gap: space.xs }}>
               {list.map((d, i) => (
                 <View key={`${d.label}-${i}`} style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
                   <View style={{ flex: 1 }}>
-                    <Text size={15} numberOfLines={1}>
+                    <Text size={15} numberOfLines={1} tone={d.passed ? "muted" : "text"}>
                       {d.label}
                     </Text>
                     <Text size={12} tone="faint">
@@ -117,7 +117,7 @@ export default function DebitsScreen() {
                       {d.passed ? " · passé" : ""}
                     </Text>
                   </View>
-                  <Text size={15} mono>
+                  <Text size={15} mono tone={d.passed ? "muted" : "text"}>
                     {formatEuros(d.amountCents)}
                   </Text>
                 </View>

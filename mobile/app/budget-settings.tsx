@@ -30,6 +30,7 @@ const inputStyle = {
   get color() { return color.text; },
   fontFamily: font.body,
   fontSize: scaled(15),
+  minHeight: 44,
   paddingVertical: space.sm,
   paddingHorizontal: space.md,
   borderRadius: radius.md,
@@ -97,7 +98,7 @@ export default function BudgetSettingsScreen() {
 function Section({ title, hint, children }: { title: string; hint: string; children: React.ReactNode }) {
   return (
     <View style={{ gap: space.sm }}>
-      <Text weight="medium" size={13} tone="muted">
+      <Text heading weight="semibold" size={16}>
         {title}
       </Text>
       <Text size={12} tone="faint">
@@ -190,7 +191,7 @@ function CustomCategoryRow({ id, name }: { id: string; name: string }) {
 
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-      <TextInput value={text} onChangeText={setText} onEndEditing={save} style={[inputStyle, { flex: 1 }]} accessibilityLabel={`Renommer ${name}`} />
+      <TextInput value={text} onChangeText={setText} onEndEditing={save} style={[inputStyle, { flex: 1, minWidth: 0 }]} accessibilityLabel={`Renommer ${name}`} />
       <Pressable hitSlop={hitSlopFor(26)} onPress={onDelete} accessibilityLabel={`Supprimer ${name}`} style={{ padding: space.sm }}>
         <TrashIcon size={16} color={color.neutral400} />
       </Pressable>
@@ -221,7 +222,7 @@ function AddCategory() {
         onSubmitEditing={add}
         placeholder="Ex. Jardin, Bricolage…"
         placeholderTextColor={color.neutral500}
-        style={[inputStyle, { flex: 1, paddingVertical: 9 }]}
+        style={[inputStyle, { flex: 1, minWidth: 0 }]}
       />
       <Button label="Ajouter" variant="secondary" onPress={add} disabled={!name.trim()} loading={create.isPending} />
     </View>

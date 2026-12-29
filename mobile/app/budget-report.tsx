@@ -129,7 +129,7 @@ export default function BudgetReportScreen() {
 
         {changes.length > 0 && (
           <View style={{ gap: space.sm }}>
-            <Text weight="medium" size={13} tone="muted">
+            <Text heading weight="semibold" size={16}>
               Ce qui a le plus changé
             </Text>
             <Card style={{ gap: space.sm }}>
@@ -151,7 +151,7 @@ export default function BudgetReportScreen() {
 
         {current && current.byCategory.length > 0 && (
           <View style={{ gap: space.sm }}>
-            <Text weight="medium" size={13} tone="muted">
+            <Text heading weight="semibold" size={16}>
               Répartition du mois
             </Text>
             <Card style={{ gap: space.sm }}>
@@ -204,7 +204,7 @@ function ExportSection() {
 
   return (
     <View style={{ gap: space.sm }}>
-      <Text weight="medium" size={13} tone="muted">
+      <Text heading weight="semibold" size={16}>
         Exporter les dépenses
       </Text>
       <Card style={{ gap: space.sm }}>

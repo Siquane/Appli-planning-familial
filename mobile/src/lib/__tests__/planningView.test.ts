@@ -1,4 +1,4 @@
-import { cheerLine, endTime, memberColor, memberProgress, nextTask, nowLineIndex, starsToWin, untilLabel } from "../planningView";
+import { cheerLine, endTime, memberAvatarColors, memberColor, memberProgress, nextTask, nowLineIndex, starsToWin, untilLabel } from "../planningView";
 import { color } from "../../theme/tokens";
 
 const t = (id: string, time: string, category = "Maison", memberIds: string[] = [], stars = 0) => ({ id, time, category: category as never, memberIds, stars });
@@ -8,6 +8,13 @@ describe("planningView", () => {
     expect(memberColor(0)).toBe(color.pillar1);
     expect(memberColor(3)).toBe(color.pillar4);
     expect(memberColor(4)).toBe(color.pillar1);
+  });
+
+  it("garde la même couleur pour un membre, quel que soit l'écran", () => {
+    const family = [{ id: "a" }, { id: "j" }, { id: "e" }];
+    expect(memberAvatarColors(family, "j").fg).toBe(color.pillar2);
+    expect(memberAvatarColors(family, "e").fg).toBe(color.pillar3);
+    expect(memberAvatarColors(family, "j").bg).toMatch(/^#[0-9a-f]{6}$/);
   });
 
   it("calcule l'heure de fin", () => {

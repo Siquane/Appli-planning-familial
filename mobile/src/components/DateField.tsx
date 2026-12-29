@@ -16,6 +16,8 @@ interface Props {
   label: string;
   value: Date | null;
   onChange: (value: Date) => void;
+  /** Prend toute la largeur de sa colonne (deux champs côte à côte). */
+  block?: boolean;
   placeholder?: string;
   /** Dates à venir permises (rendez-vous, échéance). Par défaut : jusqu'à aujourd'hui (naissance, dépense). */
   future?: boolean;
@@ -25,7 +27,7 @@ interface Props {
 
 // Same pattern as TimeField: Android's native dialog dismisses itself,
 // iOS's spinner is wrapped in a bottom-sheet modal with an explicit confirm.
-export function DateField({ label, value, onChange, placeholder = "Choisir une date", future = false, min }: Props) {
+export function DateField({ label, value, onChange, placeholder = "Choisir une date", future = false, min, block }: Props) {
   const maximumDate = future ? undefined : new Date();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(() => value ?? new Date());
@@ -58,17 +60,20 @@ export function DateField({ label, value, onChange, placeholder = "Choisir une d
         onPress={openPicker}
         accessibilityLabel={`${label} : ${value ? formatDate(value) : "à choisir"}`}
         style={{
-          paddingVertical: space.md,
-          paddingHorizontal: space.lg,
+          // Même hauteur que TextField.
+          minHeight: 44,
+          justifyContent: "center",
+          paddingVertical: space.xs,
+          paddingHorizontal: space.md,
           borderRadius: radius.md,
           backgroundColor: color.surface,
           borderWidth: 1,
           borderColor: color.divider,
-          alignSelf: "flex-start",
-          minWidth: 140,
+          alignSelf: block ? "stretch" : "flex-start",
+          minWidth: block ? undefined : 140,
         }}
       >
-        <Text size={15} tone={value ? undefined : "muted"}>
+        <Text size={15} numberOfLines={1} tone={value ? undefined : "muted"}>
           {value ? formatDate(value) : placeholder}
         </Text>
       </Pressable>

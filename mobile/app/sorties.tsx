@@ -97,7 +97,7 @@ export default function OutingsScreen() {
                 onPress={() => setPick(d)}
                 accessibilityRole="button"
                 accessibilityState={{ selected: on }}
-                style={{ paddingHorizontal: 14, minHeight: 40, justifyContent: "center", borderRadius: radius.lg, borderWidth: 1, borderColor: on ? color.accent : color.edgeSoft, backgroundColor: on ? color.accent900 : color.surface }}
+                style={{ paddingHorizontal: 14, minHeight: 44, justifyContent: "center", borderRadius: radius.lg, borderWidth: 1, borderColor: on ? color.accent : color.edgeSoft, backgroundColor: on ? color.accent900 : color.surface }}
               >
                 <Text size={14} weight={on ? "semibold" : "regular"}>
                   {d.label}

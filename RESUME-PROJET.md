@@ -578,3 +578,17 @@ Programmés d'après les maquettes validées, une demande de fusion par écran :
   toute l'appli. Marge intérieure de `Card` : `space.md` par défaut.
 - Écarts fixes à garder petits, sinon les textes sont coupés sur un écran
   étroit : les 7 jours (`WeekStrip`), les outils du Budget, « Échéance ».
+
+## Audit UI appliqué (29/12/2026)
+
+- Une couleur par membre, la même partout (`MemberAvatar`, `memberAvatarColors`
+  dans `lib/planningView.ts`) : sa place dans la famille, comme sa bulle du
+  Planning. Le champ `tint` du membre n'est plus lu par l'appli.
+- Planning : vacances et anniversaire dans une seule ligne (`DayBanner`), qui
+  se déplie. Zone scolaire : `SchoolZoneSetup`, sous les tâches.
+- Titres de rubrique : `heading`, semibold, 16. Libellés de champ : 13, `muted`.
+- Boutons : « Nouveau… / Ajouter… » en haut d'une liste = `primary` ; supprimer,
+  quitter, effacer = `danger` (contour rouge) avec confirmation.
+- Au moins 44 px à toucher ; champs de 44 px (`block` sur `DateField` et
+  `TimeField` côte à côte) ; contour de `Card` pris sur la marge.
+- Thème clair : texte sur sa propre teinte avec `inkOn` ; sur l'accent uni, `onAccent`.

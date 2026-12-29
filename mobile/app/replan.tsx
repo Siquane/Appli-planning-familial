@@ -45,7 +45,7 @@ export default function ReplanScreen() {
           </Text>
         </View>
 
-        <Pressable onPress={() => router.push("/schedule")} accessibilityRole="link">
+        <Pressable onPress={() => router.push("/schedule")} accessibilityRole="link" hitSlop={12}>
           <Text size={13} tone={work ? "faint" : "accent"}>
             {work ? `Ton travail : ${work} · Modifier` : "Indique tes horaires de travail pour ne rien recevoir pendant ces heures →"}
           </Text>
@@ -72,7 +72,7 @@ export default function ReplanScreen() {
               <Text weight="medium" size={15}>
                 {p.title}
               </Text>
-              <Text size={13} tone="faint" mono>
+              <Text size={13} tone="muted" mono>
                 Actuellement : {WEEKDAYS_FULL[p.currentWeekday]} {p.currentTime}
               </Text>
             </View>

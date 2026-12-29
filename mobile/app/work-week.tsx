@@ -146,7 +146,7 @@ function WeekForm({ week, nav, work, saved, tasks, members }: { week: string; na
         </Card>
 
         <Card style={{ gap: space.sm }}>
-          <Text weight="medium" size={15}>
+          <Text heading weight="semibold" size={16}>
             Dans le Planning
           </Text>
           {groups.length === 0 ? (

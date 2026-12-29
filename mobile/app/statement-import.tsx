@@ -92,7 +92,7 @@ export default function StatementImportScreen() {
               </Pressable>
             )}
             <Card style={{ gap: space.sm }}>
-              <Text size={15} weight="medium">
+              <Text heading weight="semibold" size={16}>
                 Comment ça marche
               </Text>
               <Text size={13} tone="muted">

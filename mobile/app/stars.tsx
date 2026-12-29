@@ -6,8 +6,9 @@ import { KeyboardScrollView } from "../src/components/KeyboardScrollView";
 import { Screen } from "../src/components/Screen";
 import { Text } from "../src/components/Text";
 import { Card } from "../src/components/Card";
+import { Accordion } from "../src/components/Accordion";
 import { Chip } from "../src/components/Chip";
-import { Avatar } from "../src/components/Avatar";
+import { MemberAvatar } from "../src/components/MemberAvatar";
 import { TextField } from "../src/components/TextField";
 import { Button } from "../src/components/Button";
 import { TopBar } from "../src/components/TopBar";
@@ -138,8 +139,8 @@ export default function StarsScreen() {
     <Screen scroll={false} padded={false}>
       <TopBar title="Étoiles et récompenses" onBack={() => router.back()} />
       <KeyboardScrollView contentContainerStyle={{ padding: gutter, gap: space.md }} showsVerticalScrollIndicator={false}>
-        <Text size={13} tone="faint">
-          Les enfants de moins de 15 ans gagnent des étoiles quand un adulte coche « C'est fait » sur la fiche d'une tâche qui leur est assignée (un ado avec son compte peut dire « J'ai fini ! », un adulte valide). Une tâche répétée faite 3 jours de suite rapporte 1 étoile en plus, 5 jours de suite 2 de plus. Les étoiles s'échangent contre les récompenses que tu choisis.
+        <Text size={13} tone="muted">
+          {viewerIsChild ? "Fais tes tâches, gagne des étoiles, choisis ta récompense." : "Les enfants gagnent des étoiles avec leurs tâches et les échangent contre des récompenses."}
         </Text>
 
         {!isLoading && children.length === 0 && (
@@ -157,7 +158,7 @@ export default function StarsScreen() {
 
         {!viewerIsChild && pending.length > 0 && (
           <View style={{ gap: space.sm }}>
-            <Text weight="medium" size={13} tone="muted">
+            <Text heading weight="semibold" size={16}>
               Demandes ({pending.length})
             </Text>
             {pending.map((r) => (
@@ -209,7 +210,7 @@ export default function StarsScreen() {
               return (
                 <Pressable key={m.id} onPress={() => setSelected(m.id)} accessibilityRole="button" accessibilityState={{ selected: active }}>
                   <Card row style={{ alignItems: "center", gap: space.sm, borderColor: active ? color.pillar3 : undefined, borderWidth: active ? 1 : undefined }}>
-                    <Avatar initials={m.initials} bg={m.tint === "neutral" ? color.neutral700 : color.accent800} fg={m.tint === "neutral" ? color.neutral100 : color.accent100} size={34} />
+                    <MemberAvatar member={m} size={34} />
                     <View style={{ flex: 1 }}>
                       <Text size={15} weight="medium">
                         {m.name}
@@ -218,7 +219,7 @@ export default function StarsScreen() {
                         +{info?.weekStars ?? 0} ★ cette semaine
                       </Text>
                     </View>
-                    <StarIcon size={20} color={color.pillar3} />
+                    <StarIcon size={20} color={color.amber} />
                     <Text size={22} weight="semibold" mono>
                       {info?.balance ?? 0}
                     </Text>
@@ -230,7 +231,7 @@ export default function StarsScreen() {
         )}
 
         <View style={{ gap: space.sm }}>
-          <Text weight="medium" size={13} tone="muted">
+          <Text heading weight="semibold" size={16}>
             Récompenses{chosen ? ` · pour ${chosen.name}` : ""}
           </Text>
           {children.length > 1 && (
@@ -289,7 +290,7 @@ export default function StarsScreen() {
 
         {myRequests.length > 0 && (
           <View style={{ gap: space.sm }}>
-            <Text weight="medium" size={13} tone="muted">
+            <Text heading weight="semibold" size={16}>
               Mes demandes
             </Text>
             <Card>
@@ -316,7 +317,7 @@ export default function StarsScreen() {
 
         {(state?.history ?? []).length > 0 && (
           <View style={{ gap: space.sm }}>
-            <Text weight="medium" size={13} tone="muted">
+            <Text heading weight="semibold" size={16}>
               Historique
             </Text>
             <Card>
@@ -350,6 +351,26 @@ export default function StarsScreen() {
             )}
           </View>
         )}
+        {/* Les règles, repliées en bas : on les lit une fois. */}
+        <Accordion title="Comment ça marche">
+          {(viewerIsChild
+            ? [
+                "Quand tu as fini une tâche, ouvre-la et touche « J'ai fini ! ». Un adulte valide et tu gagnes tes étoiles.",
+                "Une tâche faite 3 jours de suite : 1 étoile en plus. 5 jours de suite : 2 de plus.",
+                "Quand tu as assez d'étoiles, touche « Demander » à côté de la récompense.",
+              ]
+            : [
+                "Les étoiles sont pour les enfants de moins de 15 ans.",
+                "Sur la fiche d'une tâche qui leur est assignée, un adulte touche « C'est fait ». Un ado avec son compte peut dire « J'ai fini ! », un adulte valide.",
+                "Une tâche répétée faite 3 jours de suite rapporte 1 étoile en plus, 5 jours de suite 2 de plus.",
+                "Les étoiles s'échangent contre les récompenses que tu choisis.",
+              ]
+          ).map((t) => (
+            <Text key={t} size={13} tone="muted">
+              {t}
+            </Text>
+          ))}
+        </Accordion>
       </KeyboardScrollView>
     </Screen>
   );

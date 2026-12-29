@@ -52,7 +52,7 @@ export default function ConstraintsOnboardingScreen() {
         </View>
 
         <View style={{ gap: space.sm }}>
-          <Text weight="medium" size={13} tone="muted">
+          <Text size={13} tone="muted">
             Sommeil
           </Text>
           <View style={{ flexDirection: "row", gap: space.sm }}>
@@ -64,7 +64,7 @@ export default function ConstraintsOnboardingScreen() {
             </View>
           </View>
 
-          <Text weight="medium" size={13} tone="muted">
+          <Text size={13} tone="muted">
             Pause déjeuner
           </Text>
           <View style={{ flexDirection: "row", gap: space.sm }}>
@@ -76,7 +76,7 @@ export default function ConstraintsOnboardingScreen() {
             </View>
           </View>
 
-          <Text weight="medium" size={13} tone="muted">
+          <Text size={13} tone="muted">
             Ne pas déranger
           </Text>
           <View style={{ flexDirection: "row", gap: space.sm }}>

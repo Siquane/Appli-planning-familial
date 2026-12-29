@@ -48,6 +48,8 @@ const dark = {
   grid: "rgba(34,229,255,0.05)",
   // Texte et icônes posés sur le dégradé (boutons principaux).
   onGradient: "#070912",
+  // Texte posé sur la couleur d'accent unie (« Enregistrer » en haut des écrans).
+  onAccent: "#070912",
   // Couleur de note « ambre ».
   amber: "#ffb547",
   // Rebord « épais » sous les boutons, qui s'écrase quand on appuie.
@@ -71,7 +73,7 @@ const light: Palette = {
   accent100: "#05323b",
   accent200: "#08505e",
   accent300: "#0a7085",
-  accent400: "#0b86a1",
+  accent400: "#097a93",
   accent500: "#07788f",
   accent600: "#3cc4dc",
   accent700: "#86dfee",
@@ -82,17 +84,17 @@ const light: Palette = {
   neutral200: "#232c47",
   neutral300: "#3a4462",
   neutral400: "#4f5978",
-  neutral500: "#636d8d",
+  neutral500: "#5c6686",
   neutral600: "#8e97b3",
   neutral700: "#c2c9dc",
   neutral800: "#dfe4f0",
   neutral900: "#eef1f8",
 
   danger: "#d22f45",
-  success: "#13895a",
+  success: "#0f7a4f",
 
   pillar1: "#07788f",
-  pillar2: "#2f7fe0",
+  pillar2: "#246bc4",
   pillar3: "#5560e8",
   pillar4: "#8a3fe0",
 
@@ -102,7 +104,8 @@ const light: Palette = {
   scrim: "rgba(11,21,48,0.45)",
   grid: "rgba(8,150,179,0.06)",
   onGradient: "#0b1530",
-  amber: "#b56d00",
+  onAccent: "#ffffff",
+  amber: "#9a5c00",
   edge: "#5a2fb8",
   edgeSoft: "#c2c9dc",
 };
@@ -117,10 +120,23 @@ export type Scheme = "dark" | "light";
 let currentScheme: Scheme = "dark";
 export const activeScheme = () => currentScheme;
 
+/** `tint` posé à `alpha` sur `ground`, en couleur pleine (les ronds qui se chevauchent ne se voient pas à travers). */
+export function mix(tint: string, ground: string, alpha: number): string {
+  const part = (hex: string, i: number) => parseInt(hex.slice(i, i + 2), 16);
+  return `#${[1, 3, 5].map((i) => Math.round(part(tint, i) * alpha + part(ground, i) * (1 - alpha)).toString(16).padStart(2, "0")).join("")}`;
+}
+
+/**
+ * Couleur d'un texte posé sur un fond teinté de la même couleur (initiale d'un
+ * membre, étiquette de catégorie). En clair, la teinte sur elle-même se lit mal :
+ * le texte devient bleu nuit, le fond et le contour gardent la couleur.
+ */
+export const inkOn = (tint: string) => (currentScheme === "light" ? color.text : tint);
+
 // The logo's neon gradient, left to right (brand colours, independent of the
 // tab tints). Used for primary buttons, the + and the line under each tab header.
 const darkGradient = ["#22e5ff", "#3fb8ff", "#9b5cff"];
-const lightGradient = ["#12b8d6", "#3f8ff0", "#8a4cf0"];
+const lightGradient = ["#12b8d6", "#3f8ff0", "#9b66f4"];
 export const gradient: string[] = [...darkGradient];
 
 // A soft neon halo, like the glow around the logo's rings (RN boxShadow).

@@ -71,10 +71,10 @@ export default function GroupScreen() {
           ) : null}
         </Card>
 
-        <Button label="Ajouter une dépense" variant="primary" block icon={<PlusIcon size={16} color={color.bg} />} onPress={() => router.push(`/comptes/expense?group=${g.id}`)} />
+        <Button label="Ajouter une dépense" variant="primary" block icon={<PlusIcon size={18} color={color.onGradient} />} onPress={() => router.push(`/comptes/expense?group=${g.id}`)} />
 
         <View style={{ gap: space.sm }}>
-          <Text weight="semibold" size={16}>
+          <Text heading weight="semibold" size={16}>
             Qui doit combien à qui
           </Text>
           {g.transfers.length === 0 ? (
@@ -108,7 +108,7 @@ export default function GroupScreen() {
         </View>
 
         <View style={{ gap: space.sm }}>
-          <Text weight="semibold" size={16}>
+          <Text heading weight="semibold" size={16}>
             Soldes
           </Text>
           <Card style={{ gap: space.sm }}>
@@ -125,7 +125,7 @@ export default function GroupScreen() {
         </View>
 
         <View style={{ gap: space.sm }}>
-          <Text weight="semibold" size={16}>
+          <Text heading weight="semibold" size={16}>
             Dépenses ({g.expenseCount})
           </Text>
           {expenses.length === 0 ? (
