@@ -584,8 +584,8 @@ Programmés d'après les maquettes validées, une demande de fusion par écran :
 - Une couleur par membre, la même partout (`MemberAvatar`, `memberAvatarColors`
   dans `lib/planningView.ts`) : sa place dans la famille, comme sa bulle du
   Planning. Le champ `tint` du membre n'est plus lu par l'appli.
-- Planning : vacances et anniversaire dans une seule ligne (`DayBanner`), qui
-  se déplie. Zone scolaire : `SchoolZoneSetup`, sous les tâches.
+- Planning : vacances et anniversaire dans un seul bandeau (`DayBanner`), une
+  information par ligne, qui se déplie. Zone scolaire : `SchoolZoneSetup`, sous les tâches.
 - Titres de rubrique : `heading`, semibold, 16. Libellés de champ : 13, `muted`.
 - Boutons : « Nouveau… / Ajouter… » en haut d'une liste = `primary` ; supprimer,
   quitter, effacer = `danger` (contour rouge) avec confirmation.
